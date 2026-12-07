@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { needsDecision } from '@/domain/wishlist';
 import { SyncBadge } from '@/features/auth/SyncUI';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChevronsLeft, ChevronsRight, LayoutGrid, Plus, Search, X } from 'lucide-react';
@@ -39,6 +40,7 @@ export function useBadges() {
     return {
       '/tarefas': counts.hoje + counts.atrasadas,
       '/notas': data.notes.filter((n) => n.inbox).length,
+      '/wishlist': needsDecision(data.wishlist ?? [], now.slice(0, 10)).length,
       notifications: notif.atrasadas.length + notif.hoje.length,
     } as Record<string, number>;
   }, [data, now, settings.notifications.defaultOffsets]);

@@ -6,7 +6,7 @@ import { expandTasks } from './recurrence';
 import { summarize } from './medication';
 import { openInvoices, fmtMoney } from './finance';
 
-export type NotificationSource = 'tarefa' | 'medicamento' | 'shoyo' | 'financeiro' | 'show';
+export type NotificationSource = 'tarefa' | 'medicamento' | 'shoyo' | 'financeiro' | 'show' | 'wishlist';
 
 export interface NotificationItem {
   key: string;
@@ -145,6 +145,12 @@ export function buildNotifications(data: AppData, now: ISODateTime = nowISO(), d
     if (ev.date >= ref && diffDays(ev.date, ref) <= 1) {
       push({ key: `ed:${ev.id}`, title: ev.name, body: diffDays(ev.date, ref) === 0 ? 'É hoje!' : 'É amanhã!', at: combine(ev.date, '08:00'), eventAt: combine(ev.date, ev.showTime ?? '20:00'), level: 'importante', source: 'show', link: `/shows/${ev.id}` });
     }
+  }
+
+  // ---- Wishlist: tempo para pensar ----
+  for (const w of data.wishlist ?? []) {
+    if (w.status !== 'quero' || !w.thinkUntil || w.confirmedAt || w.thinkUntil > to) continue;
+    push({ key: `w:${w.id}:${w.thinkUntil}`, title: `Ainda quer "${w.title}"?`, body: w.thinkDays ? `Passaram ${w.thinkDays} dias desde que você colocou na wishlist. Confirme se continua.` : 'O tempo para pensar acabou. Confirme se continua.', at: combine(w.thinkUntil, '10:00'), eventAt: combine(w.thinkUntil, '10:00'), level: 'informativo', source: 'wishlist', link: '/wishlist' });
   }
 
   return items.sort((a, b) => a.at.localeCompare(b.at));

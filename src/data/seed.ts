@@ -166,6 +166,13 @@ export function seedData(base: string = today()): AppData {
   const data: AppData = {
     version: DATA_VERSION,
     hasDemoData: true,
+    wishCategories: ['Coleção', 'Roupas', 'Casa', 'Tech', 'Beleza', 'Livros', 'Presentes', 'Outros'],
+    wishlist: [
+      { id: 'w1', title: 'Figure de coleção (exemplo)', category: 'Coleção', price: 34990, store: 'loja exemplo', priority: 'alta', status: 'quero', createdAt: ts, thinkDays: 10, thinkUntil: d(4), demo: true },
+      { id: 'w2', title: 'Luminária de mesa (exemplo)', category: 'Casa', price: 12990, store: 'loja exemplo', priority: 'media', status: 'quero', createdAt: ts, thinkDays: 20, thinkUntil: d(-1), demo: true },
+      { id: 'w3', title: 'Fone sem fio (exemplo)', category: 'Tech', price: 49900, priority: 'baixa', status: 'quero', createdAt: ts, confirmedAt: ts, demo: true },
+      { id: 'w4', title: 'Hidratante (exemplo)', category: 'Beleza', price: 5990, status: 'comprado', purchasedAt: d(-3), createdAt: ts, demo: true },
+    ],
     tasks,
     lists: [
       { id: 'l1', name: 'Rotina do escritório', area: 'trabalho' },

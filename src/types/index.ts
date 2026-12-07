@@ -104,7 +104,7 @@ export interface FileMeta {
   type: string;
   size: number;
   createdAt: string;
-  owner: { kind: 'task' | 'subject' | 'note' | 'exam' | 'pet' | 'medication' | 'event' | 'ticket' | 'trip' | 'lodging'; id: ID };
+  owner: { kind: 'task' | 'subject' | 'note' | 'exam' | 'pet' | 'medication' | 'event' | 'ticket' | 'trip' | 'lodging' | 'wish'; id: ID };
 }
 
 export interface ActivityEntry { id: ID; at: string; area: Category | 'shoyo' | 'financeiro' | 'shows'; text: string }
@@ -443,6 +443,33 @@ export interface Settings {
   onboardingDismissed?: boolean;
 }
 
+// ---------- Wishlist ----------
+export interface WishItem {
+  id: ID;
+  title: string;
+  url?: string;
+  /** foto guardada nos arquivos (preferida) */
+  imageFileId?: ID;
+  /** foto direto da loja, se não deu para guardar */
+  imageUrl?: string;
+  /** centavos */
+  price?: number;
+  store?: string;
+  category: string;
+  priority?: 'alta' | 'media' | 'baixa';
+  notes?: string;
+  status: 'quero' | 'comprado' | 'desisti';
+  createdAt: string;
+  /** tempo para pensar: perguntar de novo nesta data */
+  thinkUntil?: ISODate;
+  thinkDays?: number;
+  /** respondeu "sim, ainda quero": não pergunta mais */
+  confirmedAt?: string;
+  purchasedAt?: ISODate;
+  droppedAt?: ISODate;
+  demo?: boolean;
+}
+
 export interface AppData {
   version: number;
   tasks: Task[];
@@ -465,6 +492,9 @@ export interface AppData {
   purchases: CardPurchase[];
   cardPayments: CardPayment[];
   events: ShowEvent[];
+  /** opcionais: dados salvos antes da wishlist existir não têm estes campos */
+  wishlist?: WishItem[];
+  wishCategories?: string[];
   notificationState: Record<string, NotificationState>;
   hasDemoData: boolean;
 }

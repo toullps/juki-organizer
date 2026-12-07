@@ -25,8 +25,8 @@ const MESSAGES = [
   'Seu ritmo é o ritmo certo.',
 ];
 
-const SOURCE_COLOR: Record<string, string> = { tarefa: 'var(--accent-400)', medicamento: '#8FA8D9', shoyo: '#8FA8D9', financeiro: '#7FB394', show: '#B96F91' };
-const SOURCE_LABEL: Record<string, string> = { tarefa: 'Agenda', medicamento: 'Shoyo · medicamento', shoyo: 'Shoyo', financeiro: 'Financeiro', show: 'Shows & Viagens' };
+const SOURCE_COLOR: Record<string, string> = { tarefa: 'var(--accent-400)', medicamento: '#8FA8D9', shoyo: '#8FA8D9', financeiro: '#7FB394', show: '#B96F91', wishlist: '#E9B8CC' };
+const SOURCE_LABEL: Record<string, string> = { tarefa: 'Agenda', medicamento: 'Shoyo · medicamento', shoyo: 'Shoyo', financeiro: 'Financeiro', show: 'Shows & Viagens', wishlist: 'Wishlist' };
 
 export default function Dashboard() {
   const { data, settings, setSettings, update } = useApp();

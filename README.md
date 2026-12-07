@@ -58,6 +58,7 @@ src/
 - URL e chave publishable ficam em `src/services/supabase.ts` (ou nas variáveis de `.env.example`). A chave publishable é pública por natureza; quem protege os dados são as políticas RLS.
 - Depois de criar sua conta, dá para desligar novos cadastros em **Authentication → Sign In / Providers → Allow new users to sign up**.
 - `save_app_state` só grava se a versão na nuvem for a mesma que o aparelho leu por último. Se outro aparelho gravou antes, o app pergunta qual versão manter, em vez de sobrescrever.
+- **Wishlist (foto, nome e preço do link):** a Edge Function `supabase/functions/link-preview/index.ts` lê a página da loja (JSON-LD, Open Graph, meta de preço) e devolve a foto para ser guardada no Storage. Crie em **Edge Functions → Deploy a new function → Via Editor**, com o nome `link-preview`, cole o arquivo e mantenha **Verify JWT** ligado. Sem ela, a wishlist funciona normalmente, só sem o preenchimento automático. Algumas lojas bloqueiam leitura automática; aí é só preencher à mão.
 - `VITE_CLOUD=off npm run build` gera uma versão só local, sem login.
 - A pasta `supabase/antigo/` guarda SQL da versão anterior do app e não é usada.
 

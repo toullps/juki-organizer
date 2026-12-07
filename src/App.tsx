@@ -26,6 +26,7 @@ const ContactPage = lazy(() => import('@/features/finance/ContactPage'));
 const CardPage = lazy(() => import('@/features/finance/CardPage'));
 const Shows = lazy(() => import('@/features/shows/ShowsPage'));
 const ShowDetail = lazy(() => import('@/features/shows/ShowDetail'));
+const Wishlist = lazy(() => import('@/features/wishlist/WishlistPage'));
 const Notifications = lazy(() => import('@/features/notifications/NotificationsPage'));
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'));
 
@@ -104,6 +105,7 @@ function Routed() {
             <Route path="/financeiro/:tab" element={<Finance />} />
             <Route path="/shows" element={<Shows />} />
             <Route path="/shows/:id" element={<ShowDetail />} />
+            <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/notificacoes" element={<Notifications />} />
             <Route path="/configuracoes" element={<SettingsPage />} />
             <Route path="*" element={<Dashboard />} />
