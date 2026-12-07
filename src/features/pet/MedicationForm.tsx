@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { Medication } from '@/types';
-import { Button, Field, Input, Modal, Notice, Select, Textarea } from '@/components/ui';
+import { Button, Field, Input, Modal, Notice, Select, Switch, Textarea } from '@/components/ui';
 import { WeekdayPicker, ReminderEditor } from '@/components/tasks/Editors';
 import { computeSchedule, plannedTotal } from '@/domain/medication';
-import { fmtDateTime, today } from '@/domain/dates';
+import { combine, fmtDateTime, nowISO, today } from '@/domain/dates';
 import { uid } from '@/lib/id';
 import { cn } from '@/lib/cn';
 
@@ -15,6 +15,9 @@ export function MedicationForm({ initial, onSave, onClose }: { initial?: Medicat
     initial ?? { id: uid(), name: '', startDate: today(), firstTime: '19:00', schedule: { type: 'intervalo', hours: 24 }, continuous: false, durationDays: 7, prescriptionFileIds: [], doses: [] },
   );
   const [mode, setMode] = useState<Mode>(initial ? (initial.continuous ? 'continuo' : initial.totalDoses ? 'quantidade' : initial.durationDays ? 'dias' : 'termino') : 'dias');
+  // Tratamento que já tinha começado antes do cadastro: doses passadas não ficam atrasadas.
+  const [inProgress, setInProgress] = useState(initial ? !!initial.trackedFrom : true);
+  const startedBefore = !!m.startDate && !!m.firstTime && combine(m.startDate, m.firstTime) < nowISO();
   const [more, setMore] = useState(!!initial && !!(initial.dose || initial.instructions || initial.route));
   const set = (p: Partial<Medication>) => setM((x) => ({ ...x, ...p }));
   const intervalPreset = m.schedule.type === 'intervalo' ? ([6, 8, 12, 24, 48, 72, 168].includes(m.schedule.hours) ? String(m.schedule.hours) : 'outro') : 'dias';
@@ -22,11 +25,12 @@ export function MedicationForm({ initial, onSave, onClose }: { initial?: Medicat
 
   const final: Medication = useMemo(() => {
     const base = { ...m, continuous: mode === 'continuo' };
+    base.trackedFrom = startedBefore && inProgress ? (initial?.trackedFrom ?? nowISO()) : undefined;
     if (mode !== 'quantidade') base.totalDoses = undefined;
     if (mode !== 'dias') base.durationDays = undefined;
     if (mode !== 'termino' && mode !== 'continuo') base.endDate = mode === 'quantidade' || mode === 'dias' ? base.endDate : undefined;
     return base;
-  }, [m, mode]);
+  }, [m, mode, startedBefore, inProgress, initial?.trackedFrom]);
   const preview = useMemo(() => (final.name || true) ? computeSchedule(final).slice(0, 4) : [], [final]);
   const total = plannedTotal(final);
   const valid = m.name.trim() && m.startDate && m.firstTime && (m.schedule.type === 'intervalo' ? m.schedule.hours > 0 : m.schedule.weekdays.length > 0) && (mode !== 'termino' || !!m.endDate);
@@ -41,6 +45,14 @@ export function MedicationForm({ initial, onSave, onClose }: { initial?: Medicat
           <Field label="Data de início"><Input type="date" value={m.startDate} onChange={(e) => set({ startDate: e.target.value })} /></Field>
           <Field label="Horário da 1ª administração"><Input type="time" value={m.firstTime} onChange={(e) => set({ firstTime: e.target.value })} /></Field>
         </div>
+        {startedBefore && (
+          <Switch
+            checked={inProgress}
+            onChange={setInProgress}
+            label="O tratamento já tinha começado antes de cadastrar"
+            description={inProgress ? 'As doses que já passaram contam como feitas e não aparecem como atrasadas. Você só confirma as próximas.' : 'Cada dose que já passou vai pedir revisão (dada ou não dada).'}
+          />
+        )}
         <Field label="Frequência">
           <Select value={intervalPreset} onChange={(e) => {
             const v = e.target.value;

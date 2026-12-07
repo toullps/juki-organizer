@@ -22,6 +22,28 @@ describe('Medicamentos', () => {
     expect(s[29].scheduledAt).toBe('2026-12-24T19:00');
   });
 
+  it('cadastrado com o tratamento já em andamento: doses anteriores não ficam atrasadas', () => {
+    // começou em 25/11, cadastrado em 01/12 às 10:00
+    const m = med({ durationDays: 30, trackedFrom: '2026-12-01T10:00' });
+    const s = summarize(m, '2026-12-01T10:05');
+    expect(s.needsReview).toHaveLength(0);
+    expect(s.before).toBe(6); // 25/11 a 30/11
+    expect(s.slots.slice(0, 6).every((x) => x.status === 'anterior')).toBe(true);
+    expect(s.remaining).toBe(24);
+    expect(s.next?.scheduledAt).toBe('2026-12-01T19:00');
+    // depois do cadastro, dose esquecida volta a pedir revisão
+    const later = summarize(m, '2026-12-02T09:00');
+    expect(later.needsReview.map((x) => x.scheduledAt)).toEqual(['2026-12-01T19:00']);
+  });
+
+  it('dose que ainda estava na janela no momento do cadastro continua pedindo confirmação', () => {
+    const m = med({ durationDays: 30, trackedFrom: '2026-12-01T20:00' });
+    const s = summarize(m, '2026-12-01T20:05');
+    expect(s.before).toBe(6);
+    expect(s.next?.scheduledAt).toBe('2026-12-01T19:00');
+    expect(s.next?.status).toBe('agora');
+  });
+
   it('Exemplo 2: intervalo de 48 horas, 4 aplicações', () => {
     const s = computeSchedule(med({ schedule: { type: 'intervalo', hours: 48 }, totalDoses: 4 }));
     expect(s.map((x) => x.scheduledAt)).toEqual(['2026-11-25T19:00', '2026-11-27T19:00', '2026-11-29T19:00', '2026-12-01T19:00']);

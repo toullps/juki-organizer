@@ -91,7 +91,7 @@ export function buildNotifications(data: AppData, now: ISODateTime = nowISO(), d
         level: med.reminder?.attention ?? 'importante',
         source: 'medicamento',
         link: `/shoyo/medicamentos/${med.id}`,
-        done: !!slot.record,
+        done: !!slot.record || slot.status === 'anterior',
         repeatMinutes: med.reminder?.repeatMinutes ?? 15,
         med: { medId: med.id, index: slot.index },
       });

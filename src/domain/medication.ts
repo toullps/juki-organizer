@@ -9,7 +9,8 @@ export interface DoseSlot {
   scheduledAt: ISODateTime;
 }
 
-export type SlotStatus = 'administrada' | 'nao_administrada' | 'revisao' | 'agora' | 'futura';
+/** 'anterior' = horário que já tinha passado quando o medicamento foi cadastrado. */
+export type SlotStatus = 'administrada' | 'nao_administrada' | 'anterior' | 'revisao' | 'agora' | 'futura';
 
 export interface DoseSlotView extends DoseSlot {
   status: SlotStatus;
@@ -76,8 +77,10 @@ export function computeSchedule(med: Medication, until?: ISODateTime): DoseSlot[
   return out;
 }
 
-export function slotStatus(slot: DoseSlot, record: DoseRecord | undefined, now: ISODateTime): SlotStatus {
+export function slotStatus(slot: DoseSlot, record: DoseRecord | undefined, now: ISODateTime, trackedFrom?: ISODateTime): SlotStatus {
   if (record) return record.status;
+  // Já tinha passado (fora da janela de confirmação) quando o medicamento foi cadastrado.
+  if (trackedFrom && diffMinutes(trackedFrom, slot.scheduledAt) > DUE_WINDOW_MIN) return 'anterior';
   const late = diffMinutes(now, slot.scheduledAt);
   if (late > DUE_WINDOW_MIN) return 'revisao';
   if (late >= -30) return 'agora';
@@ -89,6 +92,8 @@ export interface MedicationSummary {
   total?: number;
   given: number;
   skipped: number;
+  /** doses de antes do cadastro (contam como já feitas no progresso) */
+  before: number;
   remaining?: number;
   progress?: number; // 0..1
   next?: DoseSlotView;
@@ -104,11 +109,12 @@ export function summarize(med: Medication, now: ISODateTime = nowISO()): Medicat
   const byIndex = new Map(med.doses.map((d) => [d.index, d]));
   const slots: DoseSlotView[] = raw.map((s) => {
     const record = byIndex.get(s.index);
-    return { ...s, record, status: slotStatus(s, record, now) };
+    return { ...s, record, status: slotStatus(s, record, now, med.trackedFrom) };
   });
   const given = med.doses.filter((d) => d.status === 'administrada').length;
   const skipped = med.doses.filter((d) => d.status === 'nao_administrada').length;
-  const resolved = given + skipped;
+  const before = slots.filter((s) => s.status === 'anterior').length;
+  const resolved = given + skipped + before;
   const remaining = total !== undefined ? Math.max(0, total - resolved) : undefined;
   const next = slots.find((s) => s.status === 'agora' || s.status === 'futura');
   const needsReview = slots.filter((s) => s.status === 'revisao');
@@ -121,6 +127,7 @@ export function summarize(med: Medication, now: ISODateTime = nowISO()): Medicat
     total,
     given,
     skipped,
+    before,
     remaining,
     progress: total ? resolved / total : undefined,
     next,

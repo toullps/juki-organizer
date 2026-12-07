@@ -15,6 +15,7 @@ import { cn } from '@/lib/cn';
 const STATUS: Record<string, { label: string; tone: 'ok' | 'warn' | 'accent' | 'neutral' | 'danger' }> = {
   administrada: { label: 'Administrada', tone: 'ok' },
   nao_administrada: { label: 'Não administrada', tone: 'neutral' },
+  anterior: { label: 'Antes do cadastro', tone: 'neutral' },
   revisao: { label: 'Precisa de revisão', tone: 'warn' },
   agora: { label: 'Agora', tone: 'accent' },
   futura: { label: 'Prevista', tone: 'neutral' },
@@ -103,7 +104,7 @@ export default function MedicationDetail() {
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         <StatCard label="Próxima administração" value={sum.next ? relativeDayLabel(sum.next.scheduledAt.slice(0, 10)) : sum.finished ? 'Concluído' : '—'} hint={sum.next ? `${timeUntil(sum.next.scheduledAt, now)}` : undefined} icon={Clock} />
         <StatCard label="Horário" value={sum.next ? sum.next.scheduledAt.slice(11) : '—'} hint={sum.next ? `Dose ${sum.next.index + 1}${sum.total ? ` de ${sum.total}` : ''}` : undefined} icon={Clock} tone="info" />
-        <StatCard label="Já administradas" value={sum.given} hint={sum.skipped ? `${sum.skipped} não administrada(s)` : undefined} icon={CheckCircle2} tone="ok" />
+        <StatCard label="Já administradas" value={sum.given} hint={[sum.before ? `+ ${sum.before} antes do cadastro` : '', sum.skipped ? `${sum.skipped} não administrada(s)` : ''].filter(Boolean).join(' · ') || undefined} icon={CheckCircle2} tone="ok" />
         <StatCard label="Restantes" value={sum.remaining ?? 'Contínuo'} hint={sum.total ? `Total previsto: ${sum.total}` : 'Sem data final'} icon={ClipboardList} tone="warn" />
       </div>
 

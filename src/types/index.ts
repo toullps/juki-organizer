@@ -142,6 +142,11 @@ export interface Medication {
   name: string;
   startDate: ISODate;
   firstTime: Time;
+  /**
+   * Quando o medicamento foi cadastrado com o tratamento já em andamento:
+   * doses cujo horário já tinha passado nesse momento não pedem revisão.
+   */
+  trackedFrom?: ISODateTime;
   schedule: MedSchedule;
   /** total de administrações previstas (se não for contínuo) */
   totalDoses?: number;
