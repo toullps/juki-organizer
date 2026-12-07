@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { SyncBadge } from '@/features/auth/SyncUI';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChevronsLeft, ChevronsRight, LayoutGrid, Plus, Search, X } from 'lucide-react';
 import { NAV, MOBILE_MAIN } from './nav';
@@ -10,7 +11,7 @@ import { buildNotifications, groupNotifications } from '@/domain/notifications';
 import { useNow } from '@/lib/hooks';
 import { IconButton, Modal } from '@/components/ui';
 
-function Brand({ collapsed }: { collapsed?: boolean }) {
+export function Brand({ collapsed }: { collapsed?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <span className="grid size-9 shrink-0 place-items-center rounded-2xl bg-accent-400 text-white shadow-softsm">
@@ -120,6 +121,8 @@ function Sidebar() {
         </ul>
       </nav>
       <div className={cn('flex flex-col gap-0.5 border-t border-line p-3', collapsed && 'items-center')}>
+        <SyncBadge compact={collapsed} className={collapsed ? '' : 'hidden lg:flex'} />
+        {!collapsed && <SyncBadge compact className="lg:hidden" />}
         <NavLink
           to="/configuracoes"
           title="Configurações"
@@ -156,6 +159,7 @@ function MobileTopBar() {
       <div className="flex h-14 items-center justify-between px-4">
         <Brand />
         <div className="flex items-center gap-1">
+          <SyncBadge compact />
           <IconButton icon={Search} label="Buscar" onClick={() => setSearchOpen(true)} />
           <div className="relative">
             <IconButton icon={Bell} label="Notificações" onClick={() => navigate('/notificacoes')} />

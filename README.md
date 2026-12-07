@@ -2,7 +2,7 @@
 
 App pessoal em português do Brasil para organizar tarefas, faculdade, trabalho, o Shoyo, finanças, notas e shows/viagens. Funciona no celular, no iPad e no computador, com tema claro e escuro.
 
-> **Nesta etapa o app não usa Supabase nem nenhum servidor.** Tudo fica salvo no próprio navegador (IndexedDB). Para levar os dados para outro aparelho, use **Configurações → Exportar backup (JSON)** e importe no outro.
+> **Conta e nuvem:** o app usa o Supabase para login (e-mail e senha) e para guardar os dados e arquivos de cada conta. Tudo também fica salvo no aparelho (IndexedDB), então o app abre e funciona sem internet e sincroniza quando a conexão volta.
 
 ## Como rodar
 
@@ -51,16 +51,15 @@ src/
 - Faturas: compra antes do dia de fechamento entra na fatura do mês; no dia do fechamento ou depois, na seguinte. Parcelas dividem os centavos (o resto vai na 1ª).
 - Gastos de shows/viagens viram conta a pagar ou compra no cartão **vinculada** ao evento, sem duplicar valores.
 
-### Trocar para Supabase depois
+### Supabase
 
-Toda leitura e escrita passa por `src/services/index.ts`:
-
-```ts
-export const dataRepo: DataRepository = new LocalDataRepository();
-export const fileRepo: FileRepository = new LocalFileRepository();
-```
-
-Para migrar, crie `SupabaseDataRepository` e `SupabaseFileRepository` que implementem as mesmas interfaces de `repository.ts` (`load`, `save`, `clear`, `put`, `get`, `remove`, `listIds`) e troque essas duas linhas. O backup JSON serve para importar os dados locais para o banco. A pasta `supabase/` guarda SQL de uma versão anterior e **não é usada** por este app.
+- SQL: `supabase/migrations/001_juki_inicial.sql` (rode uma vez no SQL Editor; pode rodar de novo sem apagar dados). Cria a tabela `app_state` (um documento JSON por pessoa, com RLS), a função `save_app_state` e o bucket privado `arquivos` (cada pessoa só acessa a pasta `<user_id>/`).
+- Em **Authentication → URL Configuration**, Site URL `https://juki-organizer.pages.dev` e Redirect URLs `https://juki-organizer.pages.dev/**` e `https://*.juki-organizer.pages.dev/**`.
+- URL e chave publishable ficam em `src/services/supabase.ts` (ou nas variáveis de `.env.example`). A chave publishable é pública por natureza; quem protege os dados são as políticas RLS.
+- Depois de criar sua conta, dá para desligar novos cadastros em **Authentication → Sign In / Providers → Allow new users to sign up**.
+- `save_app_state` só grava se a versão na nuvem for a mesma que o aparelho leu por último. Se outro aparelho gravou antes, o app pergunta qual versão manter, em vez de sobrescrever.
+- `VITE_CLOUD=off npm run build` gera uma versão só local, sem login.
+- A pasta `supabase/antigo/` guarda SQL da versão anterior do app e não é usada.
 
 ## Notificações — o que funciona e o que não
 
@@ -72,4 +71,4 @@ Para migrar, crie `SupabaseDataRepository` e `SupabaseFileRepository` que implem
 
 ## Arquivos
 
-Anexos (PDF, imagens, documentos, até 20 MB cada) ficam no IndexedDB deste navegador. Eles entram no backup JSON se você ligar "Incluir arquivos no backup". Limpar os dados do site no navegador apaga tudo, então faça backup.
+Anexos (PDF, imagens, documentos, até 20 MB cada) vão para o Storage do Supabase e ficam com uma cópia no aparelho. Sem internet, o envio fica na fila e é refeito quando a conexão volta. O backup JSON pode incluir os arquivos.

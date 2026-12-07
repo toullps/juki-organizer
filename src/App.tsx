@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
-import { StoreProvider, useApp } from '@/state/store';
+import { useApp } from '@/state/store';
+import { AuthGate } from '@/features/auth/AuthGate';
+import { SyncDialogs } from '@/features/auth/SyncUI';
 import { UIProvider } from '@/state/ui';
 import { AppShell } from '@/components/layout/AppShell';
 import { QuickAdd } from '@/components/tasks/QuickAdd';
@@ -77,6 +79,7 @@ function Routed() {
           <GlobalSearch />
           <NotificationEngine />
           <ConfirmHost />
+          <SyncDialogs />
         </>
       }
     >
@@ -113,13 +116,13 @@ function Routed() {
 
 export default function App() {
   return (
-    <StoreProvider>
+    <AuthGate>
       <UIProvider>
         <ThemeSync />
         <BrowserRouter>
           <Routed />
         </BrowserRouter>
       </UIProvider>
-    </StoreProvider>
+    </AuthGate>
   );
 }

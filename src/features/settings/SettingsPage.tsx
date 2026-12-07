@@ -11,6 +11,7 @@ import { offsetLabel } from '@/domain/notifications';
 import { fmtSize } from '@/services/files';
 import { isIOS, isStandalone } from '@/services/notifier';
 import { today } from '@/domain/dates';
+import { AccountCard } from '@/features/auth/AccountCard';
 import { cn } from '@/lib/cn';
 
 const ACCENTS: { value: Settings['accent']; label: string; color: string }[] = [
@@ -24,7 +25,7 @@ const ACCENTS: { value: Settings['accent']; label: string; color: string }[] = [
 interface BIPEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 
 export default function SettingsPage() {
-  const { data, settings, setSettings, replaceData, notify } = useApp();
+  const { data, settings, setSettings, replaceData, notify, sync } = useApp();
   const fileInput = useRef<HTMLInputElement>(null);
   const [withFiles, setWithFiles] = useState(true);
   const [usage, setUsage] = useState<string>();
@@ -133,10 +134,16 @@ export default function SettingsPage() {
           </div>
         </Card>
 
+        {sync.enabled && <AccountCard />}
+
         <Card>
           <CardHeader title="Seus dados" icon={HardDrive} subtitle={usage} />
           <div className="flex flex-col gap-4 px-5 pb-5">
-            <Notice tone="info">Tudo fica salvo apenas neste navegador (IndexedDB). Não há sincronização entre dispositivos nesta versão: use o backup para levar seus dados para outro aparelho.</Notice>
+            {sync.enabled ? (
+              <Notice tone="info">Seus dados ficam na sua conta e também neste aparelho, para abrir sem internet. O backup em JSON é uma cópia extra, guardada por você.</Notice>
+            ) : (
+              <Notice tone="info">Tudo fica salvo apenas neste navegador (IndexedDB). Use o backup para levar seus dados para outro aparelho.</Notice>
+            )}
             <Switch checked={withFiles} onChange={setWithFiles} label="Incluir arquivos no backup" description="Deixa o arquivo maior, mas leva PDFs e imagens junto." />
             <div className="flex flex-wrap gap-2">
               <Button variant="primary" icon={Download} onClick={exportBackup}>Exportar backup (JSON)</Button>
@@ -146,7 +153,7 @@ export default function SettingsPage() {
             <div className="flex flex-wrap gap-2 border-t border-line pt-4">
               <Button variant="ghost" icon={RotateCcw} onClick={async () => { if (await confirmAction({ title: 'Restaurar os dados de exemplo?', text: 'Seus dados atuais serão substituídos pelos exemplos fictícios.', confirmLabel: 'Restaurar exemplos', danger: true })) { replaceData(seedData()); notify('Dados de exemplo restaurados', 'ok'); } }}>Restaurar exemplos</Button>
               <Button variant="danger" icon={Trash2} onClick={async () => {
-                if (!(await confirmAction({ title: 'Começar do zero?', text: 'Todos os dados e arquivos deste navegador serão apagados, inclusive os exemplos. Faça um backup antes, se quiser guardar algo.', confirmLabel: 'Apagar tudo', danger: true }))) return;
+                if (!(await confirmAction({ title: 'Começar do zero?', text: sync.enabled ? 'Todos os dados e arquivos da sua conta serão apagados, em todos os aparelhos, inclusive os exemplos. Faça um backup antes, se quiser guardar algo.' : 'Todos os dados e arquivos deste navegador serão apagados, inclusive os exemplos. Faça um backup antes, se quiser guardar algo.', confirmLabel: 'Apagar tudo', danger: true }))) return;
                 await fileRepo.clear().catch(() => undefined);
                 await dataRepo.clear().catch(() => undefined);
                 replaceData(emptyData());
