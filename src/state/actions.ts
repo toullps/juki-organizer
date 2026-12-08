@@ -84,6 +84,26 @@ export function cancelInstance(d: AppData, taskId: string, occurrence?: ISODate)
   logActivity(d, t.category, `Cancelou "${t.title}"`);
 }
 
+/** Volta uma ocorrência pulada da rotina. */
+export function restoreOccurrence(d: AppData, taskId: string, occurrence: ISODate) {
+  const t = d.tasks.find((x) => x.id === taskId);
+  if (t?.occurrences?.[occurrence]?.status === 'cancelada') delete t.occurrences[occurrence];
+}
+
+/** Pausa a rotina num período (feriado, férias). */
+export function addPause(d: AppData, taskId: string, from: ISODate, to: ISODate, label?: string) {
+  const t = d.tasks.find((x) => x.id === taskId);
+  if (!t) return;
+  const [a, b] = from <= to ? [from, to] : [to, from];
+  t.pauses = [...(t.pauses ?? []), { id: uid(), from: a, to: b, label: label?.trim() || undefined }].sort((x, y) => x.from.localeCompare(y.from));
+  logActivity(d, t.category, `Pausou "${t.title}"`);
+}
+
+export function removePause(d: AppData, taskId: string, pauseId: string) {
+  const t = d.tasks.find((x) => x.id === taskId);
+  if (t) t.pauses = (t.pauses ?? []).filter((p) => p.id !== pauseId);
+}
+
 // ---------------- Notas ----------------
 export function addNote(d: AppData, n: Partial<Note> & { title: string }): Note {
   const note: Note = { id: uid(), content: '', kind: 'nota', inbox: true, attachmentIds: [], createdAt: nowISO(), updatedAt: nowISO(), ...n };

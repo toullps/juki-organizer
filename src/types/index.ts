@@ -41,6 +41,8 @@ export interface OccurrenceState {
   movedTo?: ISODate;
 }
 
+export interface TaskPause { id: ID; from: ISODate; to: ISODate; label?: string }
+
 export interface Task {
   id: ID;
   title: string;
@@ -55,6 +57,8 @@ export interface Task {
   recurrence?: Recurrence;
   /** Histórico por ocorrência (chave = data original da ocorrência) */
   occurrences?: Record<ISODate, OccurrenceState>;
+  /** Períodos em que a rotina não acontece (feriado, férias). Datas inclusivas. */
+  pauses?: TaskPause[];
   reminder?: ReminderConfig;
   estimateMin?: number;
   listId?: ID;

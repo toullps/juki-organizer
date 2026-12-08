@@ -1,6 +1,6 @@
 import type { AppData, Category, ISODate, Task } from '@/types';
 import { addDays, today } from '@/domain/dates';
-import { expandTasks, instanceKey, nextOccurrence, type TaskInstance } from '@/domain/recurrence';
+import { expandTasks, instanceKey, nextOccurrence, onlyNextOfRoutines, type TaskInstance } from '@/domain/recurrence';
 
 export type TaskView = 'hoje' | 'amanha' | 'proximos' | 'todas' | 'semdata' | 'atrasadas' | 'concluidas' | 'arquivadas';
 
@@ -62,7 +62,8 @@ export function instancesForView(data: AppData, view: TaskView, ref: ISODate = t
     case 'amanha':
       return sortInstances(expandTasks(active, addDays(ref, 1), addDays(ref, 1)).filter((i) => !i.cancelled));
     case 'proximos':
-      return sortInstances(expandTasks(active, addDays(ref, 1), addDays(ref, 14)).filter((i) => !i.cancelled && !i.done));
+      // Rotinas aparecem só com a próxima ocorrência (não 14 cópias do "trabalho")
+      return sortInstances(onlyNextOfRoutines(expandTasks(active, addDays(ref, 1), addDays(ref, 14)).filter((i) => !i.cancelled && !i.done)));
     case 'todas': {
       const out: TaskInstance[] = [];
       for (const t of active) {
