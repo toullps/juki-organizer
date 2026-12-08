@@ -104,7 +104,7 @@ export interface FileMeta {
   type: string;
   size: number;
   createdAt: string;
-  owner: { kind: 'task' | 'subject' | 'note' | 'exam' | 'pet' | 'medication' | 'event' | 'ticket' | 'trip' | 'lodging' | 'wish'; id: ID };
+  owner: { kind: 'task' | 'subject' | 'note' | 'exam' | 'pet' | 'medication' | 'event' | 'ticket' | 'trip' | 'lodging' | 'wish' | 'reading'; id: ID };
 }
 
 export interface ActivityEntry { id: ID; at: string; area: Category | 'shoyo' | 'financeiro' | 'shows'; text: string }
@@ -443,6 +443,32 @@ export interface Settings {
   onboardingDismissed?: boolean;
 }
 
+// ---------- Leituras ----------
+export type ReadingKind = 'fanfic' | 'livro';
+export type ReadingStatus = 'quero-ler' | 'lendo' | 'lido' | 'abandonado';
+export interface ReadingItem {
+  id: ID;
+  kind: ReadingKind;
+  title: string;
+  url?: string;
+  author?: string;
+  /** fandom (fanfic) ou série/editora (livro) */
+  fandom?: string;
+  characters: string[];
+  /** categorias criadas por você */
+  categories: string[];
+  coverFileId?: ID;
+  moodboardFileIds: ID[];
+  status: ReadingStatus;
+  rating?: number;
+  notes?: string;
+  startedAt?: ISODate;
+  finishedAt?: ISODate;
+  createdAt: string;
+  updatedAt: string;
+  demo?: boolean;
+}
+
 // ---------- Wishlist ----------
 export interface WishItem {
   id: ID;
@@ -495,6 +521,8 @@ export interface AppData {
   /** opcionais: dados salvos antes da wishlist existir não têm estes campos */
   wishlist?: WishItem[];
   wishCategories?: string[];
+  readings?: ReadingItem[];
+  readingCategories?: string[];
   notificationState: Record<string, NotificationState>;
   hasDemoData: boolean;
 }
