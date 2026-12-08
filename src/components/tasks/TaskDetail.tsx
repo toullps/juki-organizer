@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Archive, ArchiveRestore, CalendarClock, ChevronDown, Plus, Repeat, Timer, Trash2, X, Bell, ListTree, Paperclip, AlignLeft } from 'lucide-react';
+import { Archive, ArchiveRestore, CalendarClock, CalendarOff, ChevronDown, Palmtree, Undo2, Plus, Repeat, Timer, Trash2, X, Bell, ListTree, Paperclip, AlignLeft } from 'lucide-react';
 import type { Task } from '@/types';
 import { useApp } from '@/state/store';
 import { useUI } from '@/state/ui';
-import { deleteTask, patchTask, toggleInstance } from '@/state/actions';
+import { addPause, cancelInstance, deleteTask, patchTask, removePause, restoreOccurrence, toggleInstance } from '@/state/actions';
 import { ACADEMIC_LABEL, CATEGORY_META, subtaskProgress } from '@/state/selectors';
 import { Button, CheckCircle, Field, IconButton, Input, Modal, ProgressBar, Select, Tag, Textarea, confirmAction } from '@/components/ui';
 import { RecurrenceEditor, ReminderEditor } from './Editors';
 import { FocusTimer } from './Timer';
 import { Attachments } from '@/components/files/Attachments';
 import { describeRecurrence } from '@/domain/recurrence';
-import { fmtDate, fmtLongDate } from '@/domain/dates';
+import { fmtDate, fmtLongDate, today } from '@/domain/dates';
 import { uid } from '@/lib/id';
 import { cn } from '@/lib/cn';
 import { useIsWide } from '@/lib/hooks';
@@ -166,6 +166,8 @@ export function TaskDetailBody({ taskId, occurrence, onClose }: { taskId: string
         {task.recurrence && <p className="mt-2 text-xs text-muted">Cada data vira uma ocorrência própria. Concluir uma não encerra a rotina.</p>}
       </Section>
 
+      {task.recurrence && task.date && <PausesSection task={task} />}
+
       <Section icon={Bell} title="Lembretes" summary={task.reminder ? `${task.reminder.offsets.length} aviso(s)` : 'Nenhum'}>
         {!task.time && <p className="mb-2 text-xs text-muted">Sem horário definido, o aviso usa 09:00 como referência.</p>}
         <ReminderEditor value={task.reminder} onChange={(r) => patch({ reminder: r })} />
@@ -192,6 +194,11 @@ export function TaskDetailBody({ taskId, occurrence, onClose }: { taskId: string
             Reorganizar
           </Button>
         )}
+        {task.recurrence && instDate && !done && occState?.status !== 'cancelada' && (
+          <Button size="sm" icon={CalendarOff} onClick={() => { const occ = occurrence ?? task.date!; onClose(); update((d) => cancelInstance(d, task.id, occ), { undo: `Pulou ${fmtDate(occ)}` }); }}>
+            Pular este dia
+          </Button>
+        )}
         <Button size="sm" icon={task.archived ? ArchiveRestore : Archive} onClick={() => update((d) => patchTask(d, task.id, { archived: !task.archived }), { undo: task.archived ? 'Tarefa restaurada' : 'Tarefa arquivada' })}>
           {task.archived ? 'Desarquivar' : 'Arquivar'}
         </Button>
@@ -215,6 +222,47 @@ export function TaskDetailBody({ taskId, occurrence, onClose }: { taskId: string
 }
 
 /** Abre os detalhes da tarefa em uma janela (ou painel lateral na página de tarefas em telas largas). */
+/** Feriados e férias: pular um período inteiro da rotina, e desfazer dias pulados. */
+function PausesSection({ task }: { task: Task }) {
+  const { update } = useApp();
+  const ref = today();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [label, setLabel] = useState('');
+  const pauses = (task.pauses ?? []).filter((p) => p.to >= ref);
+  const skipped = Object.entries(task.occurrences ?? {}).filter(([d, st]) => st.status === 'cancelada' && d >= ref).map(([d]) => d).sort();
+  const n = pauses.length + skipped.length;
+  return (
+    <Section icon={Palmtree} title="Feriados e férias" summary={n ? `${n} pausa${n > 1 ? 's' : ''}` : 'Nenhuma'}>
+      <p className="mb-3 text-xs text-muted">Nesses dias a rotina não aparece, não avisa e não conta como atrasada. O resto continua igual.</p>
+      {(pauses.length > 0 || skipped.length > 0) && (
+        <ul className="mb-3 flex flex-col gap-1.5">
+          {pauses.map((p) => (
+            <li key={p.id} className="flex items-center gap-2 rounded-xl bg-sunken px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1 text-ink">{p.label ? <b className="font-medium">{p.label}: </b> : null}{p.from === p.to ? fmtDate(p.from) : `${fmtDate(p.from)} a ${fmtDate(p.to)}`}</span>
+              <IconButton size="sm" icon={X} label="Tirar pausa" onClick={() => update((d) => removePause(d, task.id, p.id), { undo: 'Pausa removida' })} />
+            </li>
+          ))}
+          {skipped.map((d) => (
+            <li key={d} className="flex items-center gap-2 rounded-xl bg-sunken px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1 text-ink">Dia pulado: {fmtDate(d)}</span>
+              <Button size="sm" variant="ghost" icon={Undo2} onClick={() => update((x) => restoreOccurrence(x, task.id, d), { undo: 'Dia de volta' })}>Voltar</Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (!from) return; update((d) => addPause(d, task.id, from, to || from, label), { undo: 'Pausa adicionada' }); setFrom(''); setTo(''); setLabel(''); }}>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="flex flex-col gap-1 text-xs text-muted">De<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label className="flex flex-col gap-1 text-xs text-muted">Até<Input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
+        </div>
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Nome (opcional): Férias, Feriado…" aria-label="Nome da pausa" />
+        <div><Button type="submit" size="sm" variant="soft" icon={Plus} disabled={!from}>Adicionar pausa</Button></div>
+      </form>
+    </Section>
+  );
+}
+
 export function TaskDetailHost() {
   const { taskOpen, closeTask } = useUI();
   const wide = useIsWide();

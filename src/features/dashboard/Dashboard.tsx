@@ -9,7 +9,7 @@ import { buildNotifications } from '@/domain/notifications';
 import { summarize } from '@/domain/medication';
 import { financeSummary, fmtMoney, openInvoices } from '@/domain/finance';
 import { addDays, countdownLabel, fmtDate, fmtLongDate, greeting, relativeDayLabel, timeUntil } from '@/domain/dates';
-import { expandTasks } from '@/domain/recurrence';
+import { expandTasks, onlyNextOfRoutines } from '@/domain/recurrence';
 import { BandCard, Button, Card, CardHeader, Input, Notice, ProgressRing, StatCard, Switch, Tag } from '@/components/ui';
 import { TaskList } from '@/components/tasks/TaskRow';
 import { addTask } from '@/state/actions';
@@ -41,7 +41,11 @@ export default function Dashboard() {
   const doneToday = todayList.filter((i) => i.done).length;
   const remaining = todayList.filter((i) => !i.done);
   const overdue = useMemo(() => overdueInstances(data.tasks, ref), [data.tasks, ref]);
-  const later = useMemo(() => sortInstances(expandTasks(data.tasks, addDays(ref, 1), addDays(ref, 7)).filter((i) => !i.done && !i.cancelled)).slice(0, 4), [data.tasks, ref]);
+  // Rotinas: só a próxima, e só depois que a de hoje (ou atrasada) for concluída
+  const later = useMemo(() => {
+    const pendingNow = new Set([...remaining, ...overdue].filter((i) => i.task.recurrence).map((i) => i.task.id));
+    return sortInstances(onlyNextOfRoutines(expandTasks(data.tasks, addDays(ref, 1), addDays(ref, 7)).filter((i) => !i.done && !i.cancelled && !i.task.archived), pendingNow)).slice(0, 4);
+  }, [data.tasks, ref, remaining, overdue]);
 
   const notifications = useMemo(() => buildNotifications(data, now, settings.notifications.defaultOffsets), [data, now, settings.notifications.defaultOffsets]);
   const upcoming = useMemo(() => {

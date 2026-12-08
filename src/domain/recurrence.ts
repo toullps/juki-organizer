@@ -86,6 +86,29 @@ export interface TaskInstance {
   key: string;
 }
 
+/** A data cai num período pausado (feriado, férias) da rotina? */
+export function isPaused(task: Task, date: ISODate): boolean {
+  return !!task.pauses?.some((p) => date >= p.from && date <= p.to);
+}
+
+/**
+ * Nas listas de "próximos", mostra só a próxima ocorrência de cada rotina
+ * (as tarefas simples continuam todas). Com `skipIfPending`, esconde a rotina
+ * enquanto a ocorrência de hoje (ou atrasada) ainda não foi feita.
+ */
+export function onlyNextOfRoutines(list: TaskInstance[], skipIfPending?: Set<string>): TaskInstance[] {
+  const seen = new Set<string>();
+  const sorted = [...list].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
+  const keep = new Set<TaskInstance>();
+  for (const i of sorted) {
+    if (!i.task.recurrence) { keep.add(i); continue; }
+    if (seen.has(i.task.id) || skipIfPending?.has(i.task.id)) continue;
+    seen.add(i.task.id);
+    keep.add(i);
+  }
+  return list.filter((i) => keep.has(i));
+}
+
 export function instanceKey(task: Task, occurrence?: ISODate) {
   return occurrence ? `${task.id}@${occurrence}` : task.id;
 }
@@ -106,6 +129,7 @@ export function expandTasks(tasks: Task[], from: ISODate, to: ISODate): TaskInst
     const dates = occurrenceDates(task.date, task.recurrence, addDays(from, -60), to);
     for (const occ of dates) {
       const st = task.occurrences?.[occ];
+      if (!st && isPaused(task, occ)) continue;
       const shown = st?.status === 'movida' ? st.movedTo : occ;
       if (!shown || shown < from || shown > to) continue;
       out.push({
@@ -131,7 +155,7 @@ export function expandTasks(tasks: Task[], from: ISODate, to: ISODate): TaskInst
 export function nextOccurrence(task: Task, fromDate: ISODate): ISODate | undefined {
   if (!task.recurrence || !task.date) return task.date;
   const dates = occurrenceDates(task.date, task.recurrence, fromDate, addDays(fromDate, 800));
-  return dates.find((d) => !task.occurrences?.[d]);
+  return dates.find((d) => !task.occurrences?.[d] && !isPaused(task, d));
 }
 
 export function describeRecurrence(r?: Recurrence): string {
