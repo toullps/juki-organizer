@@ -126,6 +126,10 @@ export default function ReadingDetail() {
         </div>
       </div>
 
+      {r.summary && (
+        <Card className="mb-5 p-5"><div className="mb-1 text-xs text-muted">Resumo</div><p className="text-sm whitespace-pre-wrap text-ink">{r.summary}</p></Card>
+      )}
+
       {r.notes && (
         <Card className="mb-5 p-5"><div className="mb-1 text-xs text-muted">Anotações</div><p className="text-sm whitespace-pre-wrap text-ink">{r.notes}</p></Card>
       )}
