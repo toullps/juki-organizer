@@ -4,7 +4,7 @@ import { ClipboardPaste, ImagePlus, Link2, Loader2, Sparkles, Trash2 } from 'luc
 import type { ReadingItem, ReadingKind, ReadingStatus } from '@/types';
 import { useApp } from '@/state/store';
 import { Button, Field, Input, Modal, Notice, Segmented, Textarea } from '@/components/ui';
-import { READING_STATUS, applyLinkFic, knownCharacters, looksLikeAo3Text, parseAo3Text, readingCategories, readings } from '@/domain/readings';
+import { READING_STATUS, applyLinkFic, knownCharacters, looksLikeAo3Text, parseAo3Clipboard, readingCategories, readings } from '@/domain/readings';
 import { today } from '@/domain/dates';
 import { fetchLinkPreview, PreviewError } from '@/services/linkPreview';
 import { FileError, storeFile, validateFile } from '@/services/files';
@@ -30,8 +30,8 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
   const [pasteOpen, setPasteOpen] = useState(false);
   const isAo3Url = /archiveofourown\.org|ao3\.org/i.test(r.url ?? '');
 
-  function fromAo3Text(text: string) {
-    const fic = parseAo3Text(text);
+  function fromAo3Text(text: string, html = '') {
+    const fic = parseAo3Clipboard(html, text);
     if (!fic) { setMsg({ tone: 'warn', text: 'Não reconheci esse texto. Copie a página da fic no AO3 inteira (selecionar tudo e copiar).' }); return false; }
     setR((x) => applyLinkFic(x, fic, readingCategories(data)));
     const n = fic.characters?.length ?? 0;
@@ -110,7 +110,7 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
             <div className="relative min-w-0 flex-1">
               <Link2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden />
               <Input type="url" inputMode="url" value={r.url ?? ''} placeholder={fanfic ? 'AO3, Wattpad, Spirit…' : 'https://…'} className="pl-9" onChange={(e) => set({ url: e.target.value })}
-                onPaste={(e) => { const t = e.clipboardData.getData('text').trim(); if (looksLikeAo3Text(t)) { e.preventDefault(); fromAo3Text(t); return; } if (sync.enabled && /^https?:\/\/\S+$/i.test(t) && !r.title.trim()) { e.preventDefault(); set({ url: t }); void lookup(t); } }} />
+                onPaste={(e) => { const t = e.clipboardData.getData('text').trim(); if (looksLikeAo3Text(t)) { e.preventDefault(); fromAo3Text(t, e.clipboardData.getData('text/html')); return; } if (sync.enabled && /^https?:\/\/\S+$/i.test(t) && !r.title.trim()) { e.preventDefault(); set({ url: t }); void lookup(t); } }} />
             </div>
             {sync.enabled && <Button icon={loading ? Loader2 : Sparkles} disabled={loading || !r.url} onClick={() => lookup()} className={loading ? '[&_svg]:animate-spin' : ''}>Buscar</Button>}
           </div>
@@ -120,7 +120,7 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
           <div className="flex flex-col gap-2 rounded-2xl border border-line bg-sunken p-3">
             <p className="text-sm text-ink">No AO3, abra a fic, <b>selecione tudo</b> e <b>copie</b>. Depois cole aqui:</p>
             <Textarea aria-label="Texto copiado do AO3" placeholder="Cole aqui a página da fic" className="min-h-20 bg-surface"
-              onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); fromAo3Text(t); } }}
+              onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); fromAo3Text(t, e.clipboardData.getData('text/html')); } }}
               onChange={(e) => { if (e.target.value.length > 40 && looksLikeAo3Text(e.target.value)) fromAo3Text(e.target.value); }} />
             <div className="flex justify-end"><Button size="sm" variant="ghost" onClick={() => setPasteOpen(false)}>Fechar</Button></div>
           </div>

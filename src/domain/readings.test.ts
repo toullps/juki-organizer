@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppData, ReadingItem } from '@/types';
 import { emptyData } from '@/data/seed';
 import { filterReadings, knownCharacters, readingCategories, renameCategory, splitNames } from './readings';
-import { applyLinkFic, cleanTitle, parseAo3Text } from './readings';
+import { applyLinkFic, cleanTitle, parseAo3Clipboard, parseAo3Text, splitGluedNames } from './readings';
 
 const r = (p: Partial<ReadingItem>): ReadingItem => ({ id: Math.random().toString(36), kind: 'fanfic', title: 'X', characters: [], categories: [], moodboardFileIds: [], status: 'lendo', createdAt: '', updatedAt: '', ...p });
 
@@ -110,5 +110,18 @@ texto`;
   });
   it('ignora texto que não é do AO3', () => {
     expect(parseAo3Text('https://archiveofourown.org/works/1')).toBeUndefined();
+  });
+});
+
+describe('Leituras: nomes grudados do AO3', () => {
+  it('separa os nomes que vêm sem vírgula', () => {
+    expect(splitGluedNames('Nakakita YumaTaki (&TEAM)Byun Euijoo | EJWang Yixiang | NicholasMurata FumaK (&TEAM)Harua (&TEAM)Hirota Riki | MakiAsakura Jo (&TEAM)')).toEqual([
+      'Nakakita Yuma', 'Taki (&TEAM)', 'Byun Euijoo | EJ', 'Wang Yixiang | Nicholas', 'Murata Fuma', 'K (&TEAM)', 'Harua (&TEAM)', 'Hirota Riki | Maki', 'Asakura Jo (&TEAM)',
+    ]);
+    expect(splitGluedNames('Minerva McGonagall')).toEqual(['Minerva McGonagall']);
+  });
+  it('prefere o HTML copiado, que separa cada personagem', () => {
+    const html = '<dd class="character tags" style="x"><ul class="commas"><li><a class="tag" href="/t">Taki (&amp;TEAM)</a></li><li><a class="tag" href="/t">Lee TaeYong</a></li></ul></dd>';
+    expect(parseAo3Clipboard(html, 'Fandom: &TEAM\nCharacters: Taki (&TEAM)Lee TaeYong')?.characters).toEqual(['Taki (&TEAM)', 'Lee TaeYong']);
   });
 });

@@ -1,3 +1,4 @@
+import { ao3Tags, parseAo3 } from '../../supabase/functions/link-preview/index';
 import type { AppData, ReadingItem, ReadingKind, ReadingStatus } from '@/types';
 import { norm } from './text';
 
@@ -93,6 +94,28 @@ export function applyLinkFic(r: ReadingItem, fic: LinkFic, myCategories: string[
 }
 
 const AO3_LABELS = ['Rating', 'Ratings', 'Archive Warning', 'Archive Warnings', 'Category', 'Categories', 'Fandom', 'Fandoms', 'Relationship', 'Relationships', 'Character', 'Characters', 'Additional Tags', 'Language', 'Series', 'Collections', 'Collection', 'Stats', 'Summary', 'Notes', 'Work Text', 'Chapter Text'];
+/**
+ * Separa nomes grudados (o AO3 não copia as vírgulas, que são só visuais):
+ * "Nakakita YumaTaki (&TEAM)Byun Euijoo | EJWang Yixiang" → 4 nomes.
+ */
+export function splitGluedNames(s: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i], prev = s[i - 1] ?? '', next = s[i + 1] ?? '';
+    const upper = c !== c.toLowerCase() && c === c.toUpperCase();
+    const prevLower = prev !== prev.toUpperCase() && prev === prev.toLowerCase();
+    const prevUpper = prev !== prev.toLowerCase() && prev === prev.toUpperCase();
+    const nextLower = next !== next.toUpperCase() && next === next.toLowerCase();
+    const word = cur.split(/[\s|]/).pop() ?? '';
+    const mc = /^(Mc|Mac|De|Di|Da|La|Le|Van|Von)$/.test(word); // McGonagall, DeLuca…
+    if (upper && cur && !mc && (prevLower || prev === ')' || (prevUpper && nextLower && word.length > 1))) { out.push(cur.trim()); cur = ''; }
+    cur += c;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out.filter(Boolean);
+}
+
 const STAT_KEYS = /^(Published|Updated|Completed|Words|Chapters|Comments|Kudos|Bookmarks|Hits)\s*:?\s*$/i;
 
 /** Parece texto copiado de uma página de obra do AO3? */
@@ -115,7 +138,7 @@ export function parseAo3Text(text: string): LinkFic | undefined {
     return t.slice(marks[i].end, marks[i + 1]?.start ?? t.length).trim();
   };
   // As tags do AO3 nunca têm vírgula, então dá para separar por vírgula
-  const list = (...labels: string[]) => (get(...labels) ?? '').split(/,|\n/).map((x) => x.trim()).filter(Boolean);
+  const list = (...labels: string[]) => (get(...labels) ?? '').split(/,|\n/).map((x) => x.trim()).filter(Boolean).flatMap(splitGluedNames);
 
   // Título e autoria vêm logo depois das estatísticas e antes do "Summary:"
   let title: string | undefined, author: string | undefined;
@@ -136,4 +159,28 @@ export function parseAo3Text(text: string): LinkFic | undefined {
     tags: list('additional tags'),
     summary,
   };
+}
+
+/**
+ * Lê o que você copiou do AO3. Prefere a versão formatada (HTML), que separa
+ * cada personagem; se não tiver, usa o texto puro.
+ */
+export function parseAo3Clipboard(html: string, text: string): LinkFic | undefined {
+  const fromText = text ? parseAo3Text(text) : undefined;
+  if (html && /class="?[^"]*\btag\b/.test(html)) {
+    const full = parseAo3(html);
+    const characters = ao3Tags(html, 'character');
+    const fandoms = ao3Tags(html, 'fandom');
+    if (full || characters.length || fandoms.length) {
+      return {
+        title: full?.title ?? fromText?.title,
+        authors: full?.authors.length ? full.authors : fromText?.authors ?? [],
+        fandoms: fandoms.length ? fandoms : fromText?.fandoms ?? [],
+        characters: characters.length ? characters : fromText?.characters ?? [],
+        tags: ao3Tags(html, 'freeform').length ? ao3Tags(html, 'freeform') : fromText?.tags ?? [],
+        summary: full?.summary ?? fromText?.summary,
+      };
+    }
+  }
+  return fromText;
 }

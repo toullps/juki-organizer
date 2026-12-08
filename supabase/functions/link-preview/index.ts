@@ -124,8 +124,8 @@ export function parsePreview(html: string, pageUrl: string): Preview {
 const stripTags = (s: string) => decode(s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*<p[^>]*>/gi, '\n\n').replace(/<[^>]+>/g, '')).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 
 /** Nomes das tags dentro de <dd class="KIND tags">…</dd> numa página do AO3. */
-function ao3Tags(html: string, kind: string): string[] {
-  const block = html.match(new RegExp(`<dd class="${kind} tags">([\\s\\S]*?)</dd>`, 'i'))?.[1];
+export function ao3Tags(html: string, kind: string): string[] {
+  const block = html.match(new RegExp(`<dd[^>]*class="${kind} tags"[^>]*>([\\s\\S]*?)</dd>`, 'i'))?.[1];
   if (!block) return [];
   return [...block.matchAll(/<a[^>]*class="tag"[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => stripTags(m[1])).filter(Boolean);
 }
@@ -134,14 +134,14 @@ export const isAo3 = (u: string) => /(^|\.)archiveofourown\.org$|(^|\.)ao3\.org$
 
 /** Lê uma página de obra do AO3. Devolve undefined se não for uma obra (ex.: pede login). */
 export function parseAo3(html: string): FicInfo | undefined {
-  const titleRaw = html.match(/<h2 class="title heading">([\s\S]*?)<\/h2>/i)?.[1];
+  const titleRaw = html.match(/<h2[^>]*class="title heading"[^>]*>([\s\S]*?)<\/h2>/i)?.[1];
   if (!titleRaw) return undefined;
-  const byline = html.match(/<h3 class="byline heading">([\s\S]*?)<\/h3>/i)?.[1] ?? '';
+  const byline = html.match(/<h3[^>]*class="byline heading"[^>]*>([\s\S]*?)<\/h3>/i)?.[1] ?? '';
   const authors = [...byline.matchAll(/<a[^>]*rel="author"[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => stripTags(m[1])).filter(Boolean);
   if (!authors.length && /Anonymous/i.test(byline)) authors.push('Anonymous');
-  const summaryBlock = html.match(/<div class="summary module"[^>]*>[\s\S]*?<blockquote class="userstuff">([\s\S]*?)<\/blockquote>/i)?.[1];
-  const words = html.match(/<dd class="words">([\d.,\s]+)<\/dd>/i)?.[1];
-  const chapters = html.match(/<dd class="chapters">([\s\S]*?)<\/dd>/i)?.[1];
+  const summaryBlock = html.match(/<div[^>]*class="summary module"[^>]*>[\s\S]*?<blockquote[^>]*class="userstuff"[^>]*>([\s\S]*?)<\/blockquote>/i)?.[1];
+  const words = html.match(/<dd[^>]*class="words"[^>]*>([\d.,\s]+)<\/dd>/i)?.[1];
+  const chapters = html.match(/<dd[^>]*class="chapters"[^>]*>([\s\S]*?)<\/dd>/i)?.[1];
   return {
     title: stripTags(titleRaw),
     authors,
