@@ -226,8 +226,17 @@ async function handle(req: Request): Promise<Response> {
   if (isAo3(target.toString()) && /\/works\/\d+/.test(target.pathname)) target.searchParams.set('view_adult', 'true');
 
   try {
-    const page = await fetchWithLimit(target.toString(), 9000, 2_500_000, 'text/html,application/xhtml+xml');
-    if (!page.res.ok) return json({ error: `a loja respondeu ${page.res.status}`, url: target.toString() }, 200);
+    // O AO3 às vezes demora ou responde "tente de novo" (429/5xx): espera um pouco e tenta outra vez.
+    let page = await fetchWithLimit(target.toString(), 20000, 2_500_000, 'text/html,application/xhtml+xml');
+    if (!page.res.ok && [429, 500, 502, 503, 504, 520, 521, 522, 524, 525].includes(page.res.status)) {
+      await new Promise((r) => setTimeout(r, 1500));
+      page = await fetchWithLimit(target.toString(), 20000, 2_500_000, 'text/html,application/xhtml+xml');
+    }
+    if (!page.res.ok) {
+      const head = new TextDecoder('utf-8').decode(page.bytes.subarray(0, 20000));
+      const blocked = page.res.status === 403 || /cf-chl|Just a moment|challenge-platform/i.test(head);
+      return json({ error: blocked ? 'o site bloqueou a leitura automática' : page.res.status === 429 ? 'o site pediu para esperar um pouco' : `o site respondeu ${page.res.status}`, status: page.res.status, url: target.toString() }, 200);
+    }
     const html = new TextDecoder('utf-8').decode(page.bytes);
     const finalUrl = page.res.url || target.toString();
     const preview = parsePreview(html, finalUrl);
@@ -249,7 +258,8 @@ async function handle(req: Request): Promise<Response> {
     }
     return json(preview);
   } catch (e) {
-    return json({ error: 'não consegui abrir o link', detail: String(e) }, 200);
+    const timeout = e instanceof DOMException && e.name === 'AbortError';
+    return json({ error: timeout ? 'o site demorou demais para responder' : 'não consegui abrir o link', detail: String(e) }, 200);
   }
 }
 
