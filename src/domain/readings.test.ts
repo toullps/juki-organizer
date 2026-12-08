@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppData, ReadingItem } from '@/types';
 import { emptyData } from '@/data/seed';
 import { filterReadings, knownCharacters, readingCategories, renameCategory, splitNames } from './readings';
-import { applyLinkFic, cleanTitle } from './readings';
+import { applyLinkFic, cleanTitle, parseAo3Text } from './readings';
 
 const r = (p: Partial<ReadingItem>): ReadingItem => ({ id: Math.random().toString(36), kind: 'fanfic', title: 'X', characters: [], categories: [], moodboardFileIds: [], status: 'lendo', createdAt: '', updatedAt: '', ...p });
 
@@ -59,5 +59,56 @@ describe('Leituras: preencher pelo link', () => {
   it('limpa o nome do site do título', () => {
     expect(cleanTitle('Minha fic - Spirit Fanfics e Histórias')).toBe('Minha fic');
     expect(cleanTitle('Outra - Wattpad')).toBe('Outra');
+  });
+});
+
+describe('Leituras: texto copiado do AO3', () => {
+  const desktop = `Rating:
+    Teen And Up Audiences
+Archive Warning:
+    No Archive Warnings Apply
+Category:
+    M/M
+Fandom:
+    Haikyuu!!
+Relationship:
+    Hinata Shouyou/Kageyama Tobio
+Characters:
+    Hinata Shouyou, Kageyama Tobio, Oikawa Tooru (Haikyuu!!)
+Additional Tags:
+    Slow Burn, Fluff
+Language:
+    English
+Stats:
+    Published:
+    2020-01-01
+    Words:
+    12,345
+    Chapters:
+    3/10
+    Kudos:
+    500
+
+Sol de inverno
+autora_x
+Summary:
+
+Primeira linha.
+
+Segunda.
+
+Notes:
+nota da autora
+Chapter 1
+texto`;
+  it('lê a página copiada no computador', () => {
+    expect(parseAo3Text(desktop)).toEqual({ title: 'Sol de inverno', authors: ['autora_x'], fandoms: ['Haikyuu!!'], characters: ['Hinata Shouyou', 'Kageyama Tobio', 'Oikawa Tooru (Haikyuu!!)'], tags: ['Slow Burn', 'Fluff'], summary: 'Primeira linha.\n\nSegunda.' });
+  });
+  it('lê com rótulo e valor na mesma linha (celular)', () => {
+    const phone = `Rating: General Audiences\nFandoms: Harry Potter - J. K. Rowling\nCharacters: Hermione Granger, Draco Malfoy\nAdditional Tags: Enemies to Lovers\nStats: Published: 2021-05-05 Words: 5,000 Chapters: 1/1\nUma fic\nfulana\nSummary:\nResumo curto.\nWork Text:\nera uma vez`;
+    expect(parseAo3Text(phone)).toMatchObject({ fandoms: ['Harry Potter - J. K. Rowling'], characters: ['Hermione Granger', 'Draco Malfoy'], tags: ['Enemies to Lovers'], summary: 'Resumo curto.', title: 'Uma fic', authors: ['fulana'] });
+  });
+  it('ignora texto que não é do AO3', () => {
+    expect(parseAo3Text('https://archiveofourown.org/works/1')).toBeUndefined();
   });
 });

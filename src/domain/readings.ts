@@ -91,3 +91,49 @@ export function applyLinkFic(r: ReadingItem, fic: LinkFic, myCategories: string[
     summary: r.summary?.trim() || fic.summary || r.summary,
   };
 }
+
+const AO3_LABELS = ['Rating', 'Ratings', 'Archive Warning', 'Archive Warnings', 'Category', 'Categories', 'Fandom', 'Fandoms', 'Relationship', 'Relationships', 'Character', 'Characters', 'Additional Tags', 'Language', 'Series', 'Collections', 'Collection', 'Stats', 'Summary', 'Notes', 'Work Text', 'Chapter Text'];
+const STAT_KEYS = /^(Published|Updated|Completed|Words|Chapters|Comments|Kudos|Bookmarks|Hits)\s*:?\s*$/i;
+
+/** Parece texto copiado de uma página de obra do AO3? */
+export const looksLikeAo3Text = (t: string) => /(^|\n)\s*Fandoms?:/i.test(t) && /(^|\n)\s*(Characters?|Relationships?|Additional Tags|Rating|Stats):/i.test(t);
+
+/**
+ * Lê o texto que você copia de uma página de fanfic do AO3 (selecionar tudo e copiar).
+ * Funciona com o rótulo e o valor na mesma linha ou em linhas separadas.
+ */
+export function parseAo3Text(text: string): LinkFic | undefined {
+  if (!looksLikeAo3Text(text)) return undefined;
+  const t = text.replace(/\r/g, '').replace(/ /g, ' ');
+  const re = new RegExp(`(^|\\n)[ \\t]*(${AO3_LABELS.map((l) => l.replace(/ /g, '\\s+')).join('|')})\\s*:`, 'gi');
+  const marks: { label: string; start: number; end: number }[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(t))) marks.push({ label: m[2].replace(/\s+/g, ' ').toLowerCase(), start: m.index + m[1].length, end: re.lastIndex });
+  const get = (...labels: string[]) => {
+    const i = marks.findIndex((x) => labels.includes(x.label));
+    if (i < 0) return undefined;
+    return t.slice(marks[i].end, marks[i + 1]?.start ?? t.length).trim();
+  };
+  // As tags do AO3 nunca têm vírgula, então dá para separar por vírgula
+  const list = (...labels: string[]) => (get(...labels) ?? '').split(/,|\n/).map((x) => x.trim()).filter(Boolean);
+
+  // Título e autoria vêm logo depois das estatísticas e antes do "Summary:"
+  let title: string | undefined, author: string | undefined;
+  const stats = get('stats');
+  if (stats !== undefined) {
+    const lines = stats.split('\n').map((x) => x.trim()).filter(Boolean)
+      .filter((x) => !STAT_KEYS.test(x) && !/^[\d.,/?:\- ]+$/.test(x) && !/^(Published|Updated|Completed|Words|Chapters|Comments|Kudos|Bookmarks|Hits)\s*:/i.test(x));
+    if (lines.length >= 2) { title = lines[lines.length - 2]; author = lines[lines.length - 1].replace(/^by\s+/i, ''); }
+    else if (lines.length === 1) title = lines[0];
+  }
+  let summary = get('summary');
+  if (summary) summary = summary.split(/\n\s*(Chapter \d+|Chapter Text|Work Text|See the end of the work)/i)[0].replace(/\n{3,}/g, '\n\n').trim().slice(0, 3000) || undefined;
+  return {
+    title,
+    authors: author ? author.split(/,\s*|\s+and\s+/).filter(Boolean) : [],
+    fandoms: list('fandom', 'fandoms'),
+    characters: list('character', 'characters'),
+    tags: list('additional tags'),
+    summary,
+  };
+}

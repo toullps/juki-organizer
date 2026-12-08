@@ -227,8 +227,9 @@ async function handle(req: Request): Promise<Response> {
 
   try {
     // O AO3 às vezes demora ou responde "tente de novo" (429/5xx): espera um pouco e tenta outra vez.
-    let page = await fetchWithLimit(target.toString(), 20000, 2_500_000, 'text/html,application/xhtml+xml');
-    if (!page.res.ok && [429, 500, 502, 503, 504, 520, 521, 522, 524, 525].includes(page.res.status)) {
+    const ao3 = isAo3(target.toString());
+    let page = await fetchWithLimit(target.toString(), ao3 ? 12000 : 20000, 2_500_000, 'text/html,application/xhtml+xml');
+    if (!ao3 && !page.res.ok && [429, 500, 502, 503, 504, 520, 521, 522, 524, 525].includes(page.res.status)) {
       await new Promise((r) => setTimeout(r, 1500));
       page = await fetchWithLimit(target.toString(), 20000, 2_500_000, 'text/html,application/xhtml+xml');
     }

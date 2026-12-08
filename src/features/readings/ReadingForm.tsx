@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ImagePlus, Link2, Loader2, Sparkles, Trash2 } from 'lucide-react';
+import { ClipboardPaste, ImagePlus, Link2, Loader2, Sparkles, Trash2 } from 'lucide-react';
 import type { ReadingItem, ReadingKind, ReadingStatus } from '@/types';
 import { useApp } from '@/state/store';
 import { Button, Field, Input, Modal, Notice, Segmented, Textarea } from '@/components/ui';
-import { READING_STATUS, applyLinkFic, knownCharacters, readingCategories, readings } from '@/domain/readings';
+import { READING_STATUS, applyLinkFic, knownCharacters, looksLikeAo3Text, parseAo3Text, readingCategories, readings } from '@/domain/readings';
 import { today } from '@/domain/dates';
 import { fetchLinkPreview, PreviewError } from '@/services/linkPreview';
 import { FileError, storeFile, validateFile } from '@/services/files';
@@ -27,6 +27,18 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
   const fileInput = useRef<HTMLInputElement>(null);
   const set = (p: Partial<ReadingItem>) => setR((x) => ({ ...x, ...p }));
   const fanfic = r.kind === 'fanfic';
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const isAo3Url = /archiveofourown\.org|ao3\.org/i.test(r.url ?? '');
+
+  function fromAo3Text(text: string) {
+    const fic = parseAo3Text(text);
+    if (!fic) { setMsg({ tone: 'warn', text: 'Não reconheci esse texto. Copie a página da fic no AO3 inteira (selecionar tudo e copiar).' }); return false; }
+    setR((x) => applyLinkFic(x, fic, readingCategories(data)));
+    const n = fic.characters?.length ?? 0;
+    setMsg({ tone: 'ok', text: `Pronto! Trouxe ${fic.title ? 'título, ' : ''}fandom${n ? `, ${n} ${n === 1 ? 'personagem' : 'personagens'}` : ''}${fic.summary ? ' e resumo' : ''}. Confira e ajuste.` });
+    setPasteOpen(false);
+    return true;
+  }
 
   useEffect(() => {
     if (!cover) { setCoverPreview(undefined); return; }
@@ -48,7 +60,8 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
       setMsg(p.fic ? { tone: 'ok', text: `Trouxe título, autoria, fandom${n ? `, ${n} ${n === 1 ? 'personagem' : 'personagens'}` : ''} e resumo do AO3. Confira e ajuste.` }
         : p.title ? { tone: 'ok', text: 'Trouxe o que a página mostrou. Confira e ajuste.' } : { tone: 'warn', text: 'A página não mostrou o título. Preencha à mão.' });
     } catch (e) {
-      setMsg({ tone: 'warn', text: e instanceof PreviewError ? e.message : 'Não consegui ler esse link. Preencha à mão.' });
+      if (/archiveofourown\.org|ao3\.org/i.test(url)) { setPasteOpen(true); setMsg({ tone: 'warn', text: 'O AO3 não deixa o app abrir a página sozinho. Mas dá para copiar a página e colar aqui embaixo.' }); }
+      else setMsg({ tone: 'warn', text: e instanceof PreviewError ? e.message : 'Não consegui ler esse link. Preencha à mão.' });
     } finally {
       setLoading(false);
     }
@@ -92,17 +105,28 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
       <div className="flex flex-col gap-4">
         <Segmented value={r.kind} onChange={(v) => set({ kind: v })} options={[{ value: 'fanfic', label: 'Fanfic' }, { value: 'livro', label: 'Livro' }]} />
 
-        <Field label="Link" optional hint={sync.enabled && fanfic ? "Cole o link e eu preencho o resto. Do AO3 vêm até os personagens." : undefined}>
+        <Field label="Link" optional hint={sync.enabled && fanfic ? "Cole o link e eu preencho o resto." : undefined}>
           <div className="flex gap-2">
             <div className="relative min-w-0 flex-1">
               <Link2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden />
               <Input type="url" inputMode="url" value={r.url ?? ''} placeholder={fanfic ? 'AO3, Wattpad, Spirit…' : 'https://…'} className="pl-9" onChange={(e) => set({ url: e.target.value })}
-                onPaste={(e) => { const t = e.clipboardData.getData('text').trim(); if (sync.enabled && /^https?:\/\/\S+$/i.test(t) && !r.title.trim()) { e.preventDefault(); set({ url: t }); void lookup(t); } }} />
+                onPaste={(e) => { const t = e.clipboardData.getData('text').trim(); if (looksLikeAo3Text(t)) { e.preventDefault(); fromAo3Text(t); return; } if (sync.enabled && /^https?:\/\/\S+$/i.test(t) && !r.title.trim()) { e.preventDefault(); set({ url: t }); void lookup(t); } }} />
             </div>
             {sync.enabled && <Button icon={loading ? Loader2 : Sparkles} disabled={loading || !r.url} onClick={() => lookup()} className={loading ? '[&_svg]:animate-spin' : ''}>Buscar</Button>}
           </div>
         </Field>
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+        {fanfic && (pasteOpen ? (
+          <div className="flex flex-col gap-2 rounded-2xl border border-line bg-sunken p-3">
+            <p className="text-sm text-ink">No AO3, abra a fic, <b>selecione tudo</b> e <b>copie</b>. Depois cole aqui:</p>
+            <Textarea aria-label="Texto copiado do AO3" placeholder="Cole aqui a página da fic" className="min-h-20 bg-surface"
+              onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); fromAo3Text(t); } }}
+              onChange={(e) => { if (e.target.value.length > 40 && looksLikeAo3Text(e.target.value)) fromAo3Text(e.target.value); }} />
+            <div className="flex justify-end"><Button size="sm" variant="ghost" onClick={() => setPasteOpen(false)}>Fechar</Button></div>
+          </div>
+        ) : (
+          <div className="-mt-2"><Button size="sm" variant="ghost" icon={ClipboardPaste} className="px-2 text-xs" onClick={() => setPasteOpen(true)}>{isAo3Url ? 'Colar a página do AO3' : 'Colar texto do AO3'}</Button></div>
+        ))}
 
         <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-4">
           <div className="flex flex-col gap-1.5">
