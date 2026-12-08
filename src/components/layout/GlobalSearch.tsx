@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckSquare, FileText, GraduationCap, Microscope, PawPrint, Receipt, Search, Ticket, User, Wallet, CreditCard, Stethoscope , Heart } from 'lucide-react';
+import { CheckSquare, FileText, GraduationCap, Microscope, PawPrint, Receipt, Search, Ticket, User, Wallet, CreditCard, Stethoscope , Heart, BookOpen } from 'lucide-react';
 import { Modal, Input } from '@/components/ui';
 import { useUI } from '@/state/ui';
 import { useApp } from '@/state/store';
@@ -28,6 +28,7 @@ export function searchAll(data: AppData, q: string, nav: (to: string) => void, o
   for (const p of data.purchases) if (has(p.description, p.category)) hits.push({ id: p.id, group: 'Financeiro', title: p.description, sub: `${fmtMoney(p.amount)} · ${fmtDate(p.date)}`, icon: CreditCard, go: () => nav(`/financeiro/cartoes/${p.cardId}`) });
   for (const c of data.contacts) if (has(c.name, c.note)) hits.push({ id: c.id, group: 'Pessoas', title: c.name, icon: User, go: () => nav(`/financeiro/pessoas/${c.id}`) });
   for (const e of data.events) if (has(e.name, e.artist, e.city, e.venue, e.notes, e.memories)) hits.push({ id: e.id, group: 'Shows & Viagens', title: e.name, sub: `${fmtDate(e.date)}${e.city ? ' · ' + e.city : ''}`, icon: Ticket, go: () => nav(`/shows/${e.id}`) });
+  for (const r of data.readings ?? []) if (has(r.title, r.author, r.fandom, r.notes, ...r.characters, ...r.categories)) hits.push({ id: r.id, group: 'Leituras', title: r.title, sub: [r.kind === 'fanfic' ? 'Fanfic' : 'Livro', r.fandom, r.characters.slice(0, 3).join(', ')].filter(Boolean).join(' · '), icon: BookOpen, go: () => nav(`/leituras/${r.id}`) });
   for (const w of data.wishlist ?? []) if (has(w.title, w.store, w.category, w.notes)) hits.push({ id: w.id, group: 'Wishlist', title: w.title, sub: [w.price ? fmtMoney(w.price) : '', w.category, w.status === 'comprado' ? 'comprado' : w.status === 'desisti' ? 'desisti' : ''].filter(Boolean).join(' · '), icon: Heart, go: () => nav('/wishlist') });
   return hits.slice(0, 60);
 }

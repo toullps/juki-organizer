@@ -72,10 +72,10 @@ export default function SettingsPage() {
         <Card>
           <CardHeader title="Aparência e conforto" icon={Palette} />
           <div className="flex flex-col gap-5 px-5 pb-5">
-            <Field label="Tema">
+            <Field group label="Tema">
               <Segmented value={settings.theme} onChange={(v) => setSettings({ theme: v })} options={[{ value: 'claro', label: 'Claro', icon: Sun }, { value: 'escuro', label: 'Escuro', icon: Moon }, { value: 'sistema', label: 'Automático', icon: SunMoon }]} />
             </Field>
-            <Field label="Cor de destaque">
+            <Field group label="Cor de destaque">
               <div className="flex flex-wrap gap-2">
                 {ACCENTS.map((a) => (
                   <button key={a.value} type="button" aria-pressed={settings.accent === a.value} onClick={() => setSettings({ accent: a.value })} className={chip(settings.accent === a.value)}>
@@ -102,7 +102,7 @@ export default function SettingsPage() {
           <Card>
             <CardHeader title="Preferências de lembretes" icon={Bell} />
             <div className="flex flex-col gap-4 px-5 pb-5">
-              <Field label="Antecedência padrão para compromissos">
+              <Field group label="Antecedência padrão para compromissos">
                 <div className="flex flex-wrap gap-1.5">
                   {[0, 5, 15, 30, 60, 1440].map((o) => (
                     <button key={o} type="button" aria-pressed={n.defaultOffsets.includes(o)} onClick={() => setN({ defaultOffsets: n.defaultOffsets.includes(o) ? n.defaultOffsets.filter((x) => x !== o) : [...n.defaultOffsets, o].sort((a, b) => a - b) })} className={chip(n.defaultOffsets.includes(o))}>{offsetLabel(o)}</button>
@@ -129,8 +129,8 @@ export default function SettingsPage() {
         <Card>
           <CardHeader title="Calendário" icon={CalendarDays} />
           <div className="flex flex-col gap-4 px-5 pb-5">
-            <Field label="Primeiro dia da semana"><Segmented value={String(settings.weekStartsOn) as '0' | '1'} onChange={(v) => setSettings({ weekStartsOn: Number(v) as 0 | 1 })} options={[{ value: '0', label: 'Domingo' }, { value: '1', label: 'Segunda-feira' }]} /></Field>
-            <Field label="Visualização padrão"><Segmented value={settings.calendarView} onChange={(v) => setSettings({ calendarView: v })} options={[{ value: 'dia', label: 'Dia' }, { value: 'semana', label: 'Semana' }, { value: 'mes', label: 'Mês' }]} /></Field>
+            <Field group label="Primeiro dia da semana"><Segmented value={String(settings.weekStartsOn) as '0' | '1'} onChange={(v) => setSettings({ weekStartsOn: Number(v) as 0 | 1 })} options={[{ value: '0', label: 'Domingo' }, { value: '1', label: 'Segunda-feira' }]} /></Field>
+            <Field group label="Visualização padrão"><Segmented value={settings.calendarView} onChange={(v) => setSettings({ calendarView: v })} options={[{ value: 'dia', label: 'Dia' }, { value: 'semana', label: 'Semana' }, { value: 'mes', label: 'Mês' }]} /></Field>
           </div>
         </Card>
 

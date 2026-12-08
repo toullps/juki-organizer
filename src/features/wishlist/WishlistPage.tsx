@@ -290,12 +290,12 @@ function WishForm({ initial, defaultCategory, onClose }: { initial?: WishItem; d
               </Select>
             )}
           </Field>
-          <Field label="Prioridade">
+          <Field group label="Prioridade">
             <Segmented value={w.priority ?? 'media'} onChange={(v) => set({ priority: v })} options={(['alta', 'media', 'baixa'] as const).map((p) => ({ value: p, label: PRIORITY_LABEL[p] }))} />
           </Field>
         </div>
 
-        <Field label="Tempo para pensar" hint={think ? `Em ${fmtDate(new Date(Date.now() + think * 86400000).toISOString().slice(0, 10))} o juki pergunta se você ainda quer. Se disser sim, não pergunta de novo.` : 'Sem prazo: o item fica na lista sem perguntar nada.'}>
+        <Field group label="Tempo para pensar" hint={think ? `Em ${fmtDate(new Date(Date.now() + think * 86400000).toISOString().slice(0, 10))} o juki pergunta se você ainda quer. Se disser sim, não pergunta de novo.` : 'Sem prazo: o item fica na lista sem perguntar nada.'}>
           <Segmented value={String(think)} onChange={(v) => setThink(Number(v))} options={THINK_OPTIONS.map((d) => ({ value: String(d), label: d ? `${d} dias` : 'Sem prazo' }))} />
         </Field>
         {initial?.confirmedAt && <p className="-mt-2 text-xs text-muted">Você confirmou que quer este item em {fmtDate(initial.confirmedAt.slice(0, 10))}.</p>}

@@ -174,16 +174,22 @@ export function ProgressRing({ value, size = 44, stroke = 5, children, label }: 
 }
 
 // ---------------- Formulários ----------------
-export function Field({ label, hint, children, className, optional }: { label: string; hint?: ReactNode; children: ReactNode; className?: string; optional?: boolean }) {
+/**
+ * Rótulo + campo. Use `group` quando o conteúdo for um conjunto de botões
+ * (chips, estrelas, segmentos): um <label> em volta faria o clique "vazio"
+ * acionar o primeiro botão.
+ */
+export function Field({ label, hint, children, className, optional, group }: { label: string; hint?: ReactNode; children: ReactNode; className?: string; optional?: boolean; group?: boolean }) {
+  const Tag = group ? 'div' : 'label';
   return (
-    <label className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+    <Tag className={cn('flex min-w-0 flex-col gap-1.5', className)} {...(group ? { role: 'group', 'aria-label': label } : {})}>
       <span className="text-sm font-medium text-ink">
         {label}
         {optional && <span className="ml-1 font-normal text-faint">(opcional)</span>}
       </span>
       {children}
       {hint && <span className="text-xs text-muted">{hint}</span>}
-    </label>
+    </Tag>
   );
 }
 

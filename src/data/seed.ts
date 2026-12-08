@@ -166,6 +166,11 @@ export function seedData(base: string = today()): AppData {
   const data: AppData = {
     version: DATA_VERSION,
     hasDemoData: true,
+    readingCategories: ['AU', 'Slow burn', 'Fluff'],
+    readings: [
+      { id: 'rd1', kind: 'fanfic', title: 'Fanfic de exemplo: Café às sete', author: 'autora fictícia', fandom: 'Fandom de exemplo', characters: ['Personagem A', 'Personagem B'], categories: ['AU', 'Fluff'], moodboardFileIds: [], status: 'lendo', rating: 4, startedAt: d(-5), notes: 'Parei no capítulo 12. (Exemplo.)', createdAt: ts, updatedAt: ts, demo: true },
+      { id: 'rd2', kind: 'livro', title: 'Livro de exemplo', author: 'autor fictício', characters: ['Protagonista'], categories: ['Slow burn'], moodboardFileIds: [], status: 'lido', rating: 5, finishedAt: d(-20), createdAt: ts, updatedAt: ts, demo: true },
+    ],
     wishCategories: ['Coleção', 'Roupas', 'Casa', 'Tech', 'Beleza', 'Livros', 'Presentes', 'Outros'],
     wishlist: [
       { id: 'w1', title: 'Figure de coleção (exemplo)', category: 'Coleção', price: 34990, store: 'loja exemplo', priority: 'alta', status: 'quero', createdAt: ts, thinkDays: 10, thinkUntil: d(4), demo: true },

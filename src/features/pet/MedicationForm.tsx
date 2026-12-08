@@ -76,7 +76,7 @@ export function MedicationForm({ initial, onSave, onClose }: { initial?: Medicat
         )}
         {m.schedule.type === 'dias_semana' && <WeekdayPicker value={m.schedule.weekdays} onChange={(w) => set({ schedule: { type: 'dias_semana', weekdays: w } })} />}
 
-        <Field label="Duração">
+        <Field group label="Duração">
           <div className="flex flex-wrap gap-1.5">
             <button type="button" className={chip(mode === 'dias')} onClick={() => setMode('dias')}>Por dias</button>
             <button type="button" className={chip(mode === 'quantidade')} onClick={() => setMode('quantidade')}>Por nº de aplicações</button>

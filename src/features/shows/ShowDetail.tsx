@@ -89,7 +89,7 @@ function ExpenseForm({ ev, initial, preset, onClose }: { ev: ShowEvent; initial?
           <Field label="Valor estimado"><MoneyInput value={est} onChange={setEst} /></Field>
           <Field label="Valor real" optional hint="Se diferente do estimado."><MoneyInput value={act} onChange={setAct} /></Field>
         </div>
-        <Field label="Como entra no Financeiro?">
+        <Field group label="Como entra no Financeiro?">
           <div className="grid gap-2 sm:grid-cols-2">
             {MODES.map((m) => (
               <button key={m.v} type="button" aria-pressed={e.financeMode === m.v} onClick={() => set({ financeMode: m.v })} className={cn('rounded-2xl border px-4 py-3 text-left', e.financeMode === m.v ? 'border-accent-400 bg-accent-50' : 'border-line hover:bg-sunken')}>

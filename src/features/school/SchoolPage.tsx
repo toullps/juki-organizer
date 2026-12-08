@@ -20,7 +20,7 @@ export function SubjectForm({ initial, onSave, onClose }: { initial?: Subject; o
       <div className="flex flex-col gap-4">
         <Field label="Nome"><Input value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} placeholder="Ex.: Psicologia do Desenvolvimento" /></Field>
         <Field label="Professor ou professora" optional><Input value={s.professor ?? ''} onChange={(e) => setS({ ...s, professor: e.target.value || undefined })} /></Field>
-        <Field label="Cor">
+        <Field group label="Cor">
           <div className="flex flex-wrap gap-2">
             {SUBJECT_COLORS.map((c) => (
               <button key={c} type="button" onClick={() => setS({ ...s, color: c })} className={cn('size-10 rounded-full border-4', s.color === c ? 'border-ink/30' : 'border-transparent')} style={{ background: c }} aria-label={`Cor ${c}`} aria-pressed={s.color === c} />
