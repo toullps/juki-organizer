@@ -56,3 +56,38 @@ export function renameCategory(d: AppData, from: string, to: string) {
   d.readingCategories = d.readingCategories.filter((c, i, all) => all.findIndex((x) => norm(x) === norm(c)) === i);
   if (target && !d.readingCategories.some((c) => norm(c) === norm(target))) d.readingCategories.push(target);
 }
+
+/** O que a busca pelo link trouxe de uma fanfic/livro. */
+export interface LinkFic {
+  title?: string;
+  authors?: string[];
+  fandoms?: string[];
+  characters?: string[];
+  tags?: string[];
+  summary?: string;
+}
+
+/** Tira o "(Fandom)" que o AO3 põe para diferenciar personagens com o mesmo nome. */
+export const cleanCharacter = (s: string) => s.replace(/\s*\([^)]*\)\s*$/, '').trim();
+
+/** Tira o nome do site do fim do título ("… - Spirit Fanfics e Histórias", "… - Wattpad"). */
+export const cleanTitle = (s: string) =>
+  s.replace(/\s*\[Archive of Our Own\]\s*$/i, '').replace(/\s+[-|–]\s+(Spirit Fanfics?( e Histórias)?|Wattpad|FanFiction\.net|Nyah! Fanfiction|Social Spirit)\s*$/i, '').trim();
+
+/**
+ * Preenche a leitura com o que veio do link, sem apagar o que você já escreveu.
+ * Personagens somam; categorias só marcam as que você já criou e batem com as tags.
+ */
+export function applyLinkFic(r: ReadingItem, fic: LinkFic, myCategories: string[]): ReadingItem {
+  const tags = new Set((fic.tags ?? []).map(norm));
+  const cats = myCategories.filter((c) => tags.has(norm(c)) && !r.categories.some((x) => norm(x) === norm(c)));
+  return {
+    ...r,
+    title: r.title.trim() || (fic.title ? cleanTitle(fic.title) : ''),
+    author: r.author?.trim() || fic.authors?.join(', ') || r.author,
+    fandom: r.fandom?.trim() || fic.fandoms?.join(', ') || r.fandom,
+    characters: splitNames((fic.characters ?? []).map(cleanCharacter).join(','), r.characters),
+    categories: [...r.categories, ...cats],
+    summary: r.summary?.trim() || fic.summary || r.summary,
+  };
+}

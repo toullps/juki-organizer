@@ -1,5 +1,6 @@
 // juki · link-preview
-// Recebe { url } de uma pessoa logada e devolve nome, foto e preço do produto.
+// Recebe { url } de uma pessoa logada e devolve nome, foto e preço do produto,
+// ou, para fanfics do AO3, título, autoria, fandom, personagens e resumo.
 // Crie no Supabase em Edge Functions → Deploy a new function → Via Editor,
 // com o nome "link-preview", cole este arquivo inteiro e clique em Deploy.
 // Deixe "Verify JWT" ligado: só quem está logado no juki consegue usar.
@@ -13,6 +14,21 @@ export interface Preview {
   site?: string;
   url?: string;
   imageData?: { base64: string; type: string };
+  description?: string;
+  fic?: FicInfo;
+}
+
+export interface FicInfo {
+  title?: string;
+  authors: string[];
+  fandoms: string[];
+  characters: string[];
+  relationships: string[];
+  tags: string[];
+  summary?: string;
+  words?: number;
+  chapters?: string;
+  rating?: string;
 }
 
 const decode = (s: string) =>
@@ -105,6 +121,41 @@ export function parsePreview(html: string, pageUrl: string): Preview {
   return { title: title ? decode(title) : undefined, image, price, currency: currency ?? (price ? 'BRL' : undefined), site, url: pageUrl };
 }
 
+const stripTags = (s: string) => decode(s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*<p[^>]*>/gi, '\n\n').replace(/<[^>]+>/g, '')).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+
+/** Nomes das tags dentro de <dd class="KIND tags">…</dd> numa página do AO3. */
+function ao3Tags(html: string, kind: string): string[] {
+  const block = html.match(new RegExp(`<dd class="${kind} tags">([\\s\\S]*?)</dd>`, 'i'))?.[1];
+  if (!block) return [];
+  return [...block.matchAll(/<a[^>]*class="tag"[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => stripTags(m[1])).filter(Boolean);
+}
+
+export const isAo3 = (u: string) => /(^|\.)archiveofourown\.org$|(^|\.)ao3\.org$/i.test((() => { try { return new URL(u).hostname; } catch { return ''; } })());
+
+/** Lê uma página de obra do AO3. Devolve undefined se não for uma obra (ex.: pede login). */
+export function parseAo3(html: string): FicInfo | undefined {
+  const titleRaw = html.match(/<h2 class="title heading">([\s\S]*?)<\/h2>/i)?.[1];
+  if (!titleRaw) return undefined;
+  const byline = html.match(/<h3 class="byline heading">([\s\S]*?)<\/h3>/i)?.[1] ?? '';
+  const authors = [...byline.matchAll(/<a[^>]*rel="author"[^>]*>([\s\S]*?)<\/a>/gi)].map((m) => stripTags(m[1])).filter(Boolean);
+  if (!authors.length && /Anonymous/i.test(byline)) authors.push('Anonymous');
+  const summaryBlock = html.match(/<div class="summary module"[^>]*>[\s\S]*?<blockquote class="userstuff">([\s\S]*?)<\/blockquote>/i)?.[1];
+  const words = html.match(/<dd class="words">([\d.,\s]+)<\/dd>/i)?.[1];
+  const chapters = html.match(/<dd class="chapters">([\s\S]*?)<\/dd>/i)?.[1];
+  return {
+    title: stripTags(titleRaw),
+    authors,
+    fandoms: ao3Tags(html, 'fandom'),
+    characters: ao3Tags(html, 'character'),
+    relationships: ao3Tags(html, 'relationship'),
+    tags: ao3Tags(html, 'freeform'),
+    summary: summaryBlock ? stripTags(summaryBlock) : undefined,
+    words: words ? Number(words.replace(/\D/g, '')) || undefined : undefined,
+    chapters: chapters ? stripTags(chapters).replace(/\s+/g, '') : undefined,
+    rating: ao3Tags(html, 'rating')[0],
+  };
+}
+
 // ---------------------------------------------------------------------------
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -171,6 +222,8 @@ async function handle(req: Request): Promise<Response> {
     return json({ error: 'link inválido' }, 400);
   }
   if (!allowed(target)) return json({ error: 'link não permitido' }, 400);
+  // AO3: pula o aviso de conteúdo adulto para conseguir ler a obra
+  if (isAo3(target.toString()) && /\/works\/\d+/.test(target.pathname)) target.searchParams.set('view_adult', 'true');
 
   try {
     const page = await fetchWithLimit(target.toString(), 9000, 2_500_000, 'text/html,application/xhtml+xml');
@@ -178,6 +231,13 @@ async function handle(req: Request): Promise<Response> {
     const html = new TextDecoder('utf-8').decode(page.bytes);
     const finalUrl = page.res.url || target.toString();
     const preview = parsePreview(html, finalUrl);
+    preview.description = meta(html, 'og:description', 'twitter:description', 'description');
+    if (isAo3(finalUrl)) {
+      preview.fic = parseAo3(html);
+      if (!preview.fic) return json({ error: /log ?in|users\/login/i.test(finalUrl + html.slice(0, 20000)) ? 'só abre para quem está logado no AO3' : 'não achei a obra nessa página', url: finalUrl }, 200);
+      preview.title = preview.fic.title;
+      preview.image = undefined; // o AO3 não tem capa, só o logo
+    }
     if (preview.image) {
       try {
         const img = await fetchWithLimit(preview.image, 7000, 3_000_000, 'image/avif,image/webp,image/png,image/jpeg,image/*');

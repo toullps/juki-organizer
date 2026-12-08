@@ -10,6 +10,9 @@ export interface LinkPreview {
   site?: string;
   url?: string;
   imageBlob?: Blob;
+  description?: string;
+  /** Só para fanfics do AO3 */
+  fic?: { title?: string; authors: string[]; fandoms: string[]; characters: string[]; relationships: string[]; tags: string[]; summary?: string; words?: number; chapters?: string; rating?: string };
 }
 
 export class PreviewError extends Error {}
@@ -23,8 +26,8 @@ export async function fetchLinkPreview(url: string): Promise<LinkPreview> {
     if (!navigator.onLine) throw new PreviewError('Sem internet agora. Preencha à mão ou tente depois.');
     throw new PreviewError('Não consegui buscar os dados desse link. Preencha à mão.');
   }
-  if (data?.error) throw new PreviewError(`A loja não deixou ler a página (${data.error}). Preencha à mão.`);
-  const out: LinkPreview = { title: data.title, image: data.image, price: data.price, currency: data.currency, site: data.site, url: data.url };
+  if (data?.error) throw new PreviewError(`Não deu para ler a página (${data.error}). Preencha à mão.`);
+  const out: LinkPreview = { title: data.title, image: data.image, price: data.price, currency: data.currency, site: data.site, url: data.url, description: data.description, fic: data.fic };
   if (data.imageData?.base64) {
     const bin = atob(data.imageData.base64);
     const bytes = new Uint8Array(bin.length);

@@ -4,7 +4,7 @@ import { ImagePlus, Link2, Loader2, Sparkles, Trash2 } from 'lucide-react';
 import type { ReadingItem, ReadingKind, ReadingStatus } from '@/types';
 import { useApp } from '@/state/store';
 import { Button, Field, Input, Modal, Notice, Segmented, Textarea } from '@/components/ui';
-import { READING_STATUS, knownCharacters, readingCategories, readings } from '@/domain/readings';
+import { READING_STATUS, applyLinkFic, knownCharacters, readingCategories, readings } from '@/domain/readings';
 import { today } from '@/domain/dates';
 import { fetchLinkPreview, PreviewError } from '@/services/linkPreview';
 import { FileError, storeFile, validateFile } from '@/services/files';
@@ -35,17 +35,18 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
     return () => URL.revokeObjectURL(u);
   }, [cover]);
 
-  async function lookup() {
-    if (!r.url || !/^https?:\/\//i.test(r.url.trim())) return;
+  async function lookup(link = r.url) {
+    const url = link?.trim();
+    if (!url || !/^https?:\/\//i.test(url)) return;
     setLoading(true); setMsg(null);
     try {
-      const p = await fetchLinkPreview(r.url.trim());
-      // AO3: "Título - Autor - Fandom [Archive of Our Own]"
-      const raw = (p.title ?? '').replace(/\s*\[Archive of Our Own\]\s*$/i, '');
-      const parts = /archiveofourown/i.test(r.url) ? raw.split(' - ') : [raw];
-      setR((x) => ({ ...x, title: x.title || parts[0]?.trim() || '', author: x.author || (parts.length >= 3 ? parts[1].trim() : x.author), fandom: x.fandom || (parts.length >= 3 ? parts.slice(2).join(' - ').trim() : x.fandom) }));
+      const p = await fetchLinkPreview(url);
+      const fic = p.fic ?? { title: p.title, summary: p.description };
+      setR((x) => applyLinkFic(x, fic, readingCategories(data)));
       if (p.imageBlob && !initial?.coverFileId && !cover) setCover(p.imageBlob);
-      setMsg(p.title ? { tone: 'ok', text: 'Trouxe o que a página mostrou. Confira e ajuste.' } : { tone: 'warn', text: 'A página não mostrou o título. Preencha à mão.' });
+      const n = p.fic?.characters.length ?? 0;
+      setMsg(p.fic ? { tone: 'ok', text: `Trouxe título, autoria, fandom${n ? `, ${n} ${n === 1 ? 'personagem' : 'personagens'}` : ''} e resumo do AO3. Confira e ajuste.` }
+        : p.title ? { tone: 'ok', text: 'Trouxe o que a página mostrou. Confira e ajuste.' } : { tone: 'warn', text: 'A página não mostrou o título. Preencha à mão.' });
     } catch (e) {
       setMsg({ tone: 'warn', text: e instanceof PreviewError ? e.message : 'Não consegui ler esse link. Preencha à mão.' });
     } finally {
@@ -60,7 +61,7 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
   }
 
   async function save() {
-    const final: ReadingItem = { ...r, title: r.title.trim(), url: r.url?.trim() || undefined, author: r.author?.trim() || undefined, fandom: r.fandom?.trim() || undefined, updatedAt: new Date().toISOString() };
+    const final: ReadingItem = { ...r, title: r.title.trim(), url: r.url?.trim() || undefined, author: r.author?.trim() || undefined, fandom: r.fandom?.trim() || undefined, summary: r.summary?.trim() || undefined, updatedAt: new Date().toISOString() };
     if (final.status === 'lendo' && !final.startedAt) final.startedAt = today();
     if (final.status === 'lido' && !final.finishedAt) final.finishedAt = today();
     const old = initial?.coverFileId;
@@ -91,13 +92,14 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
       <div className="flex flex-col gap-4">
         <Segmented value={r.kind} onChange={(v) => set({ kind: v })} options={[{ value: 'fanfic', label: 'Fanfic' }, { value: 'livro', label: 'Livro' }]} />
 
-        <Field label="Link" optional>
+        <Field label="Link" optional hint={sync.enabled && fanfic ? "Cole o link e eu preencho o resto. Do AO3 vêm até os personagens." : undefined}>
           <div className="flex gap-2">
             <div className="relative min-w-0 flex-1">
               <Link2 className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-faint" aria-hidden />
-              <Input type="url" inputMode="url" value={r.url ?? ''} placeholder={fanfic ? 'AO3, Wattpad, Spirit…' : 'https://…'} className="pl-9" onChange={(e) => set({ url: e.target.value })} />
+              <Input type="url" inputMode="url" value={r.url ?? ''} placeholder={fanfic ? 'AO3, Wattpad, Spirit…' : 'https://…'} className="pl-9" onChange={(e) => set({ url: e.target.value })}
+                onPaste={(e) => { const t = e.clipboardData.getData('text').trim(); if (sync.enabled && /^https?:\/\/\S+$/i.test(t) && !r.title.trim()) { e.preventDefault(); set({ url: t }); void lookup(t); } }} />
             </div>
-            {sync.enabled && <Button icon={loading ? Loader2 : Sparkles} disabled={loading || !r.url} onClick={lookup} className={loading ? '[&_svg]:animate-spin' : ''}>Buscar</Button>}
+            {sync.enabled && <Button icon={loading ? Loader2 : Sparkles} disabled={loading || !r.url} onClick={() => lookup()} className={loading ? '[&_svg]:animate-spin' : ''}>Buscar</Button>}
           </div>
         </Field>
         {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
@@ -136,6 +138,8 @@ export function ReadingForm({ initial, defaultKind = 'fanfic', onClose }: { init
           </Field>
           <Field group label="Nota" optional><Stars value={r.rating} onChange={(v) => set({ rating: v })} /></Field>
         </div>
+
+        <Field label="Resumo" optional><Textarea value={r.summary ?? ''} onChange={(e) => set({ summary: e.target.value })} placeholder="Sinopse da história" className="min-h-20" /></Field>
 
         <Field label="Anotações" optional><Textarea value={r.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} placeholder="Capítulo onde parou, frases favoritas, avisos…" className="min-h-20" /></Field>
       </div>

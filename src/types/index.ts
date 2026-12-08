@@ -461,6 +461,8 @@ export interface ReadingItem {
   moodboardFileIds: ID[];
   status: ReadingStatus;
   rating?: number;
+  /** Resumo/sinopse (vem do link quando dá). */
+  summary?: string;
   notes?: string;
   startedAt?: ISODate;
   finishedAt?: ISODate;

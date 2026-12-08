@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AppData, ReadingItem } from '@/types';
 import { emptyData } from '@/data/seed';
 import { filterReadings, knownCharacters, readingCategories, renameCategory, splitNames } from './readings';
+import { applyLinkFic, cleanTitle } from './readings';
 
 const r = (p: Partial<ReadingItem>): ReadingItem => ({ id: Math.random().toString(36), kind: 'fanfic', title: 'X', characters: [], categories: [], moodboardFileIds: [], status: 'lendo', createdAt: '', updatedAt: '', ...p });
 
@@ -43,5 +44,20 @@ describe('Leituras', () => {
     renameCategory(d, 'AU', 'Alternativo');
     expect(d.readings![0].categories).toEqual(['Alternativo']);
     expect(d.readingCategories).toEqual(['Alternativo']);
+  });
+});
+
+describe('Leituras: preencher pelo link', () => {
+  const base = { id: 'x', kind: 'fanfic' as const, title: '', characters: ['Hinata'], categories: [], moodboardFileIds: [], status: 'lendo' as const, createdAt: '', updatedAt: '' };
+  it('soma personagens, marca só categorias que já existem e não apaga o que foi escrito', () => {
+    const out = applyLinkFic({ ...base, author: 'eu mesma' }, {
+      title: 'Sol de inverno', authors: ['autora_x'], fandoms: ['Haikyuu!!'],
+      characters: ['hinata', 'Kageyama Tobio', 'Oikawa Tooru (Haikyuu!!)'], tags: ['Slow Burn', 'Angst'], summary: 'Resumo.',
+    }, ['AU', 'Slow burn', 'Fluff']);
+    expect(out).toMatchObject({ title: 'Sol de inverno', author: 'eu mesma', fandom: 'Haikyuu!!', characters: ['Hinata', 'Kageyama Tobio', 'Oikawa Tooru'], categories: ['Slow burn'], summary: 'Resumo.' });
+  });
+  it('limpa o nome do site do título', () => {
+    expect(cleanTitle('Minha fic - Spirit Fanfics e Histórias')).toBe('Minha fic');
+    expect(cleanTitle('Outra - Wattpad')).toBe('Outra');
   });
 });
