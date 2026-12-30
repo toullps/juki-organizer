@@ -7,7 +7,7 @@ import { all, get, type Energy, type Mode } from '../core/model';
 import { busyNow, defaultEnergy, overload, suggest, type Suggestion } from '../core/suggest';
 import { useDb, useNow, useSettings, useSnap, useStore } from '../app/store';
 import { useUi } from '../app/ui';
-import { Button, Card, Icon, Pick } from '../ui/kit';
+import { Bow, Button, Cameo, Card, Icon, Pick } from '../ui/kit';
 import { HabitRow, TaskList } from './parts';
 
 export function Hoje() {
@@ -83,10 +83,12 @@ function Spot({ energy }: { energy: Energy }) {
   // Depois de passar por todas, a volta recomeça.
   const left = options.filter((o) => !skipped.includes(o.key));
   const s: Suggestion | undefined = left[0] ?? options[0];
-  if (busy && !anyway) return <section className="spot"><Icon name="relogio" scale={4} /><p>agora é hora de</p><h2>{busy}</h2><Button kind="text" onClick={() => setAnyway(true)}>ver sugestões mesmo assim</Button></section>;
+  if (busy && !anyway) return <section className="spot"><Bow width={92} /><Cameo icon="relogio" /><div className="spot-in"><p>agora é hora de</p><h2>{busy}</h2><Button kind="text" onClick={() => setAnyway(true)}>ver sugestões mesmo assim</Button></div></section>;
   return (
     <section className="spot" aria-live="polite">
-      <Icon name={s?.type === 'habit' ? 'habitos' : 'xicara'} scale={4} />
+      <Bow width={92} />
+      <Cameo icon={s?.type === 'habit' ? 'habitos' : 'xicara'} />
+      <div className="spot-in">
       {s ? <>
         <p>que tal começar por aqui?</p>
         <h2>{s.title}</h2>
@@ -103,6 +105,7 @@ function Spot({ energy }: { energy: Energy }) {
         <div className="actions"><Button kind="main" onClick={() => ui.capture()}>anotar algo</Button></div>
       </>}
       <div className="spot-time"><span>tenho</span><Pick label="Tempo disponível" clearable value={minutes} options={[[5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 h']]} onPick={(m) => { setMinutes(m); skip([]); }} /></div>
+      </div>
     </section>
   );
 }

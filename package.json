@@ -14,9 +14,11 @@
     "node": ">=20.19.0"
   },
   "dependencies": {
-    "@fontsource-variable/quicksand": "^6.0.2",
-    "@fontsource/pacifico": "^6.0.2",
+    "@fontsource-variable/cormorant-garamond": "^6.0.2",
+    "@fontsource-variable/mulish": "^6.0.2",
+    "@fontsource/pinyon-script": "^6.0.2",
     "@supabase/supabase-js": "^2.120.0",
+    "lucide-react": "^1.97.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"

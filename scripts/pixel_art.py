@@ -269,7 +269,6 @@ if __name__=='__main__':
     icon={h(v):k.lower() for k,v in C.items()}
     tone=lambda pal:{h(c):n for c,n in zip(pal,('line','light','mid','fold'))}
     out={"bow":paths(bow(SILVER),tone(SILVER)),"icons":{k:paths(v,icon) for k,v in S.items()}}
-    (root/'src/ui/art.json').write_text(json.dumps(out,separators=(',',':'))+'\n')
     # ícone do app: laço rosado sobre branco
     b=bow(BLUSH)
     for size,name,k in((192,'icon-192',1.5),(512,'icon-512',4),(512,'maskable-512',3),(180,'apple-touch-icon',1.4)):

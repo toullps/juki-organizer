@@ -10,7 +10,7 @@ import { Hoje } from '../pages/Hoje';
 import { Caixa, Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
 import { Projeto, Projetos } from '../pages/Projetos';
 import { Retorno } from '../pages/Retorno';
-import { Bow, Button, Card, Icon, Lace, Nook } from '../ui/kit';
+import { Bow, Button, Card, Icon, Spark, Nook } from '../ui/kit';
 import { PageTitle } from '../pages/parts';
 import { modulesOf } from './modules';
 import { StoreProvider, useAccount, useDb, useNow, useSettings, useSnap, useStore } from './store';
@@ -30,7 +30,7 @@ function Look() {
   const dark = s.theme === 'dark' || (s.theme === 'auto' && (time >= '18:00' || time < '06:00'));
   useEffect(() => {
     Object.assign(document.documentElement.dataset, { theme: dark ? 'dark' : 'light', text: s.text, contrast: s.contrast, motion: s.motion ? 'on' : 'off', ornaments: s.ornaments ? 'on' : 'off' });
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#251d21' : '#fef5f8');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#262023' : '#f7f3f4');
   }, [dark, s.text, s.contrast, s.motion, s.ornaments]);
   return null;
 }
@@ -40,7 +40,7 @@ function Toasts() {
   useEffect(() => { if (!toast) return; const t = window.setTimeout(store.dismiss, 9000); return () => window.clearTimeout(t); }, [toast, store]);
   return <div className="toasts" role="status" popover="manual" ref={(el) => { if (!el) return; if (toast) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } else if (el.matches(':popover-open')) el.hidePopover(); }}>{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <Button kind="text" onClick={toast.undo}>Desfazer</Button>}<Button kind="text" aria-label="Fechar aviso" onClick={store.dismiss}>×</Button></div>}</div>;
 }
-const hello = (time: string) => (time < '05:00' ? 'boa madrugada' : time < '12:00' ? 'bom dia' : time < '18:00' ? 'boa tarde' : 'boa noite');
+const hello = (time: string) => (time < '05:00' ? 'Boa madrugada' : time < '12:00' ? 'Bom dia' : time < '18:00' ? 'Boa tarde' : 'Boa noite');
 
 function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const s = useSettings();
@@ -55,8 +55,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const home = pathname === '/';
   return (
     <div className="paper">
-      <Lace />
-      {home && <header className="hello"><Bow width={150} /><div><h1>{hello(time)}{s.name ? `, ${s.name.toLocaleLowerCase('pt-BR')}` : ''}</h1><p>{longDay(today)}</p></div><Bow width={150} /></header>}
+      {home && <header className="hello"><h1>{hello(time)}{s.name ? `, ${s.name}` : ''}</h1><p><Spark />{longDay(today)}<Spark /></p></header>}
       <div className="body">
         <aside>
           <Button kind="main" className="wide-btn" onClick={() => ui.capture()}>+ anotar rápido</Button>
@@ -64,6 +63,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
           <MiniMonth />
           {sync === 'offline' && <p className="fine center">Sem conexão. Está tudo salvo aqui.</p>}
         </aside>
+        <div className="spine" aria-hidden="true"><Bow width={56} /><Bow width={56} /><Bow width={56} /></div>
         <main id="conteudo">
           <Routes>
             <Route path="/" element={<Hoje />} />
@@ -83,7 +83,6 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
           </Routes>
         </main>
       </div>
-      <Lace flip />
       <nav className="tabs" aria-label="Atalhos">
         <Tab to="/" icon="sol">Hoje</Tab><Tab to="/caixa" icon="caixa">Caixa</Tab>
         <button type="button" onClick={() => ui.capture()}><span className="plus" aria-hidden="true">+</span>Anotar</button>

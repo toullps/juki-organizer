@@ -1,7 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/quicksand';
-import '@fontsource/pacifico/400.css';
+import '@fontsource-variable/mulish';
+import '@fontsource-variable/cormorant-garamond';
+import '@fontsource/pinyon-script/400.css';
 import './styles.css';
 import { App } from './app/App';
 
