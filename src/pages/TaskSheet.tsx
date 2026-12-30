@@ -47,9 +47,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
             </div>)}
           </Field>
         )}
-        {steps.length > 0 || t.firstStep
-          ? null
-          : live && <div className="inline-note">Parece grande? <Button kind="text" onClick={() => store.run((_, c) => [{ ...t, steps: SUGGESTED.map((s) => A.step(c, s)) }], 'Etapas sugeridas, mude como quiser')}>Dividir em etapas</Button></div>}
+        {!steps.length && live && <div className="inline-note">Parece grande? <Button kind="text" onClick={() => store.run((_, c) => [{ ...t, steps: SUGGESTED.map((s) => A.step(c, s)) }], 'Etapas sugeridas, mude como quiser')}>Dividir em etapas</Button></div>}
         {steps.length > 0 && <Field label="Etapas">{() => <StepsEditor label="Etapa" steps={steps} onToggle={(sid) => save({ steps: steps.map((s) => (s.id === sid ? { ...s, done: !s.done } : s)) })} onChange={(s) => save({ steps: s })} />}</Field>}
 
         <details>

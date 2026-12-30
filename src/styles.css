@@ -168,3 +168,9 @@ details.card { padding-block: 8px; } details[open] > .stack { padding-top: 8px; 
   [data-motion='on'] .sheet[open] { animation: rise .18s ease-out; } [data-motion='on'] .toast { animation: rise .18s ease-out; } [data-motion='on'] .bar i { transition: width .25s; }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+
+/* área de toque confortável, sem mudar o desenho */
+.row-main { min-height: 44px; }
+.btn.mini { min-width: 44px; }
+.card a:not(.btn):not(.row-main), .fine a { display: inline-flex; align-items: center; min-height: 44px; }
+.today > .week-day small, .month .today { color: var(--ink); }
