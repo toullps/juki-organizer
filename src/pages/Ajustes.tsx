@@ -1,0 +1,107 @@
+import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import * as A from '../core/actions';
+import { makeBackup, mergeNewer, readBackup } from '../core/backup';
+import { shortDay, toDay, WEEKDAYS } from '../core/dates';
+import { balance } from '../core/ledger';
+import { all, settingsOf, type Rec, type Reward, type Settings } from '../core/model';
+import { cloud } from '../data/cloud';
+import { Local } from '../data/local';
+import { MODULES } from '../app/modules';
+import { useDb, useSettings, useSnap, useStore } from '../app/store';
+import { AutoText, Button, Card, Field, Icon, Pick, Toggle } from '../ui/kit';
+import { PageTitle } from './parts';
+
+export function Pontos() {
+  const db = useDb();
+  const { xp, points } = balance(db);
+  const list = all(db, 'ledger').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const [limit, setLimit] = useState(30);
+  return (
+    <>
+      <PageTitle icon="pontos" title="XP e pontos" />
+      <div className="columns">
+        <Card title="XP de evolução"><p className="number">{xp}</p><p className="fine">Só cresce com o que você faz. Nunca é gasto.</p></Card>
+        <Card title="Pontos de recompensa"><p className="number">{points}</p><p className="fine">Vão servir para a loja, na próxima entrega.</p></Card>
+      </div>
+      <Card title="Extrato">{list.length ? <ul className="rows">{list.slice(0, limit).map((l) => <li key={l.id} className="row"><div className="row-main"><b>{l.label}</b><small>{shortDay(l.date)}</small></div><span className="amount">{l.xp > 0 ? '+' : ''}{l.xp} XP<br />{l.points > 0 ? '+' : ''}{l.points} pts</span></li>)}</ul> : <p className="fine">A contagem começa em 01/01/2027, quando você concluir algo.</p>}
+        {list.length > limit && <Button kind="text" onClick={() => setLimit(limit + 30)}>Ver mais</Button>}</Card>
+    </>
+  );
+}
+const REWARDS: [Reward, string][] = [['habit', 'Hábito'], ['task', 'Tarefa'], ['stage', 'Etapa de projeto'], ['focus', 'Sessão de foco'], ['project', 'Projeto concluído']];
+const NAMES: Partial<Record<Rec['kind'], (r: never) => string>> = {
+  task: (r: { title: string }) => r.title, event: (r: { title: string }) => r.title, habit: (r: { name: string }) => r.name,
+  project: (r: { name: string }) => r.name, note: (r: { text: string }) => r.text || 'Anotação vazia', inbox: (r: { text: string }) => r.text,
+};
+export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => void }) {
+  const db = useDb();
+  const store = useStore();
+  const s = useSettings();
+  const { sync } = useSnap();
+  const file = useRef<HTMLInputElement>(null);
+  const [ask, setAsk] = useState<{ recs: Rec[]; total: number }>();
+  const [leaving, setLeaving] = useState(false);
+  const save = (f: Partial<Settings>, m?: string) => store.run((d, c) => A.saveSettings(d, c, f), m);
+  const trash = [...db.values()].filter((r) => r.deletedAt && NAMES[r.kind]).sort((a, b) => b.deletedAt!.localeCompare(a.deletedAt!));
+  const order = [...MODULES].filter((m) => !m.fixed).sort((a, b) => { const i = (id: string) => { const n = s.order.indexOf(id); return n < 0 ? 100 + MODULES.findIndex((x) => x.id === id) : n; }; return i(a.id) - i(b.id); });
+  const swap = (n: number) => { const ids = order.map((m) => m.id); [ids[n - 1], ids[n]] = [ids[n], ids[n - 1]]; save({ order: ids }); };
+  const download = () => {
+    const blob = new Blob([JSON.stringify(makeBackup(store.db, new Date().toISOString()))], { type: 'application/json' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `organizador-${toDay(new Date())}.json` });
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  };
+  const read = async (f?: File) => {
+    if (!f) return;
+    try { const all = readBackup(await f.text()); setAsk({ recs: mergeNewer(store.db, all), total: all.length }); } catch (e) { store.say((e as Error).message); }
+    if (file.current) file.current.value = '';
+  };
+  const signOut = async () => {
+    await store.syncNow();
+    if ((await store.local.pending()).length) return store.say('Ainda há coisas para enviar. Conecte à internet antes de sair.');
+    const scope = store.local.scope;
+    store.close();
+    await Local.destroy(scope);
+    await cloud?.auth.signOut();
+  };
+  return (
+    <>
+      <PageTitle icon="ajustes" title="Ajustes" />
+      <Card title="Conforto"><div className="stack">
+        <Field label="Tema">{() => <Pick label="Tema" value={s.theme} options={[['auto', 'Claro de dia, escuro à noite'], ['light', 'Claro'], ['dark', 'Escuro']]} onPick={(theme) => save({ theme })} />}</Field>
+        <Field label="Tamanho do texto">{() => <Pick label="Tamanho do texto" value={s.text} options={[['normal', 'Normal'], ['large', 'Grande'], ['larger', 'Maior']]} onPick={(text) => save({ text })} />}</Field>
+        <Field label="Contraste">{() => <Pick label="Contraste" value={s.contrast} options={[['soft', 'Suave'], ['strong', 'Forte']]} onPick={(contrast) => save({ contrast })} />}</Field>
+        <Toggle label="Enfeites" hint="Laços, renda e bolinhas do fundo" on={s.ornaments} onChange={(ornaments) => save({ ornaments })} />
+        <Toggle label="Animações" on={s.motion} onChange={(motion) => save({ motion })} />
+        <p className="fine">O app não tem sons.</p>
+      </div></Card>
+      <Card title="Indicadores"><div className="stack">
+        <Toggle label="Mostrar quantas ficaram para trás" on={s.showOverdue} onChange={(showOverdue) => save({ showOverdue })} />
+        <Toggle label="Mostrar o progresso do dia" on={s.showProgress} onChange={(showProgress) => save({ showProgress })} />
+      </div></Card>
+      <Card title="Você"><div className="stack">
+        <Field label="Como quer ser chamada">{(x) => <AutoText id={x} value={s.name} onSave={(v) => save({ name: v.trim() })} />}</Field>
+        <Toggle label="Tenho horário fixo de trabalho" hint="O app não sugere tarefas nesse período" on={!!s.work} onChange={(on) => save({ work: on ? { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' } : undefined })} />
+        {s.work && <><div className="pick" role="group" aria-label="Dias de trabalho">{WEEKDAYS.map((n, d) => <button type="button" key={d} aria-label={n} aria-pressed={s.work!.days.includes(d)} onClick={() => save({ work: { ...s.work!, days: s.work!.days.includes(d) ? s.work!.days.filter((x) => x !== d) : [...s.work!.days, d] } })}>{n.slice(0, 3)}</button>)}</div>
+          <div className="two"><Field label="Das">{(x) => <input id={x} type="time" value={s.work!.start} onChange={(e) => e.target.value && save({ work: { ...s.work!, start: e.target.value } })} />}</Field><Field label="Às">{(x) => <input id={x} type="time" value={s.work!.end} onChange={(e) => e.target.value && save({ work: { ...s.work!, end: e.target.value } })} />}</Field></div></>}
+        <Field label="Áreas da vida" hint="Separe por vírgula">{(x) => <AutoText id={x} value={s.areas.join(', ')} onSave={(v) => save({ areas: [...new Set(['Casa', ...v.split(',').map((a) => a.trim()).filter(Boolean)])] })} />}</Field>
+      </div></Card>
+      <Card title="Menu"><ul className="rows">{order.map((m, n) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button kind="text" className="mini" disabled={n === 0} aria-label={`Subir ${m.name}`} onClick={() => swap(n)}>↑</Button><Button kind="text" className="mini" onClick={() => save({ hidden: s.hidden.includes(m.id) ? s.hidden.filter((h) => h !== m.id) : [...s.hidden, m.id] })}>{s.hidden.includes(m.id) ? 'mostrar' : 'esconder'}</Button></li>)}</ul></Card>
+      <Card title="XP e pontos"><div className="stack">
+        <Toggle label="Usar XP e pontos" hint="Desligar não apaga o que já ganhou" on={s.game} onChange={(game) => save({ game })} />
+        {s.game && <div className="rewards">{REWARDS.map(([k, n]) => <Field key={k} label={n}>{(x) => <input id={x} type="number" min={0} max={1000} value={s.rewards[k]} onChange={(e) => save({ rewards: { ...settingsOf(store.db).rewards, [k]: Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0))) } })} />}</Field>)}</div>}
+      </div></Card>
+      <Card title="Seus dados"><div className="stack">
+        <p>{sync === 'local' ? (cloud ? 'Tudo fica salvo só neste aparelho.' : 'Nesta versão de teste, tudo fica salvo só neste aparelho.') : sync === 'synced' ? `Salvo na sua conta${email ? `, ${email}` : ''}.` : sync === 'syncing' ? 'Enviando para a sua conta.' : 'Sem conexão. Está salvo aqui e será enviado depois.'}</p>
+        <div className="actions"><Button onClick={download}>Baixar backup</Button><Button onClick={() => file.current?.click()}>Trazer backup</Button><input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => read(e.target.files?.[0])} /></div>
+        {ask && <div className="note"><p>{ask.recs.length ? `O arquivo tem ${ask.total} registros, e ${ask.recs.length} são novos ou mais recentes. Nada do que está aqui será apagado.` : 'Tudo que está nesse arquivo já está aqui.'}</p><div className="actions">{ask.recs.length > 0 && <Button kind="main" onClick={async () => { await store.bring(ask.recs); setAsk(undefined); store.say('Backup trazido'); }}>Juntar</Button>}<Button kind="text" onClick={() => setAsk(undefined)}>Fechar</Button></div></div>}
+        {cloud && (sync === 'local' ? <Button onClick={goLogin}>Entrar ou criar conta</Button> : leaving
+          ? <div className="note"><p>Sair apaga a cópia deste aparelho. Seus dados continuam na conta.</p><div className="actions"><Button onClick={signOut}>Sair</Button><Button kind="text" onClick={() => setLeaving(false)}>Ficar</Button></div></div>
+          : <Button kind="text" onClick={() => setLeaving(true)}>Sair da conta</Button>)}
+      </div></Card>
+      {trash.length > 0 && <details className="card"><summary>Apagados ({trash.length})</summary><ul className="rows">{trash.slice(0, 100).map((r) => <li key={r.id} className="row"><span className="row-main"><b>{(NAMES[r.kind] as (x: Rec) => string)(r)}</b></span><Button kind="text" className="mini" onClick={() => store.run(() => [{ ...r, deletedAt: undefined }], 'Recuperado')}>recuperar</Button></li>)}</ul></details>}
+      <p className="fine center">Ainda não há lembretes no celular. Eles chegam em outra entrega. <Link to="/mais">O que vem depois</Link></p>
+    </>
+  );
+}

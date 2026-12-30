@@ -1,0 +1,177 @@
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { makeCtx, type Change, type Ctx } from '../core/actions';
+import { lastTouch } from '../core/items';
+import { daysBetween, toDay } from '../core/dates';
+import { settingsOf, type Db, type Rec } from '../core/model';
+import { undoChange } from '../core/undo';
+import { cloud, remoteOf } from '../data/cloud';
+import { Local } from '../data/local';
+import { sync } from '../data/sync';
+
+export type SyncState = 'local' | 'synced' | 'syncing' | 'offline';
+export interface Toast { id: number; text: string; undo?: () => void }
+interface Snapshot { db: Db; toast?: Toast; sync: SyncState; away: number }
+
+export class Store {
+  private snap: Snapshot;
+  private listeners = new Set<() => void>();
+  private channel?: BroadcastChannel;
+  private timer?: number;
+  private running?: Promise<void>;
+  private toasts = 0;
+
+  private constructor(readonly local: Local, recs: Rec[]) {
+    const db = new Map(recs.map((r) => [r.id, r]));
+    const last = lastTouch(db);
+    this.snap = { db, sync: this.online ? 'syncing' : 'local', away: last ? daysBetween(toDay(new Date(last)), toDay(new Date())) : 0 };
+    if ('BroadcastChannel' in globalThis) {
+      this.channel = new BroadcastChannel(`juki2027:${local.scope}`);
+      this.channel.onmessage = (e: MessageEvent<Rec[]>) => this.apply(e.data);
+    }
+  }
+  static async open(scope: string): Promise<Store> {
+    const local = await Local.open(scope);
+    const store = new Store(local, await local.load());
+    if (store.online) {
+      void store.syncNow();
+      window.addEventListener('focus', store.later);
+      window.addEventListener('online', store.later);
+      store.timer = window.setInterval(store.later, 60_000);
+    }
+    return store;
+  }
+  close() {
+    this.channel?.close();
+    window.removeEventListener('focus', this.later);
+    window.removeEventListener('online', this.later);
+    window.clearInterval(this.timer);
+    this.local.close();
+  }
+  get online() { return !!cloud && this.local.scope !== 'local'; }
+  get db() { return this.snap.db; }
+  snapshot = () => this.snap;
+  subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
+  private set(patch: Partial<Snapshot>) { this.snap = { ...this.snap, ...patch }; this.listeners.forEach((f) => f()); }
+  private apply(recs: Rec[]) {
+    if (!recs.length) return;
+    const db = new Map(this.snap.db);
+    for (const r of recs) db.set(r.id, r);
+    this.set({ db });
+  }
+  later = () => { void this.syncNow(); };
+
+  /** Única porta de escrita: calcula a mudança, mostra na hora, salva e oferece desfazer. */
+  run(make: (db: Db, c: Ctx) => Change, message?: string): Change {
+    const before = this.snap.db;
+    const change = this.commit(make(before, makeCtx()));
+    if (message && change.length) this.say(message, () => { this.commit(undoChange(before, this.snap.db, makeCtx(), change)); this.dismiss(); });
+    return change;
+  }
+  private commit(recs: Change): Change {
+    // Relógios iguais ou atrasados não podem fazer uma edição nova perder para a antiga.
+    const stamped = recs.map((r) => {
+      const old = this.snap.db.get(r.id)?.updatedAt;
+      const now = new Date().toISOString();
+      return { ...r, updatedAt: old && old >= now ? new Date(Date.parse(old) + 1).toISOString() : now };
+    });
+    this.apply(stamped);
+    this.local.save(stamped).then(() => {
+      this.channel?.postMessage(stamped);
+      if (this.online) window.setTimeout(this.later, 800);
+    }, () => this.say('Não consegui salvar neste aparelho. Verifique o espaço livre e tente de novo.'));
+    return stamped;
+  }
+  /** Registros vindos de backup ou de outro banco: mantêm a data original. */
+  async bring(recs: Rec[]) { await this.local.save(recs); this.apply(recs); if (this.online) void this.syncNow(); }
+  say(text: string, undo?: () => void) { this.set({ toast: { id: ++this.toasts, text, undo } }); }
+  dismiss = () => this.set({ toast: undefined });
+  welcomeBack = () => this.set({ away: 0 });
+
+  syncNow(): Promise<void> {
+    if (!this.online) return Promise.resolve();
+    this.running ??= (async () => {
+      this.set({ sync: 'syncing' });
+      try {
+        this.apply(await sync(this.local, remoteOf(cloud!), (id) => this.snap.db.get(id)));
+        this.set({ sync: 'synced' });
+      } catch { this.set({ sync: 'offline' }); }
+      this.running = undefined;
+    })();
+    return this.running;
+  }
+}
+
+const Ctxt = createContext<Store | null>(null);
+export const useStore = () => useContext(Ctxt)!;
+export const useSnap = () => { const s = useStore(); return useSyncExternalStore(s.subscribe, s.snapshot); };
+export const useDb = () => useSnap().db;
+export const useSettings = () => settingsOf(useDb());
+
+/** Hora atual, atualizada a cada meio minuto para virar o dia sozinha. */
+export function useNow() {
+  const [now, set] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => set(new Date());
+    const t = window.setInterval(tick, 30_000);
+    window.addEventListener('focus', tick);
+    return () => { window.clearInterval(t); window.removeEventListener('focus', tick); };
+  }, []);
+  const { today, time } = makeCtx(now);
+  return { today, time };
+}
+
+export type Account = { state: 'loading' } | { state: 'out' } | { state: 'recover' } | { state: 'in'; scope: string; email?: string };
+const LOCAL_ONLY = 'juki2027:so-aparelho';
+const flag = { get: () => { try { return localStorage.getItem(LOCAL_ONLY) === '1'; } catch { return false; } }, set: (v: boolean) => { try { if (v) localStorage.setItem(LOCAL_ONLY, '1'); else localStorage.removeItem(LOCAL_ONLY); } catch { /* sem armazenamento */ } } };
+
+export function useAccount() {
+  const [account, set] = useState<Account>(() => (cloud ? { state: 'loading' } : { state: 'in', scope: 'local' }));
+  useEffect(() => {
+    if (!cloud) return;
+    const from = (event: AuthChangeEvent | 'start', session: Session | null) => {
+      if (event === 'PASSWORD_RECOVERY') return set({ state: 'recover' });
+      set((old) => {
+        if (old.state === 'recover' && event !== 'USER_UPDATED') return old;
+        if (session) return old.state === 'in' && old.scope === session.user.id ? old : { state: 'in', scope: session.user.id, email: session.user.email };
+        return flag.get() ? { state: 'in', scope: 'local' } : { state: 'out' };
+      });
+    };
+    const { data } = cloud.auth.onAuthStateChange((event, session) => from(event, session));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  return {
+    account,
+    stayLocal: () => { flag.set(true); set({ state: 'in', scope: 'local' }); },
+    goLogin: () => { flag.set(false); set({ state: 'out' }); },
+  };
+}
+
+export function StoreProvider({ scope, wait, children }: { scope: string; wait: ReactNode; children: ReactNode }) {
+  const [store, set] = useState<Store>();
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let opened: Store | undefined;
+    (async () => {
+      opened = await Store.open(scope);
+      if (!alive) return opened.close();
+      if (scope !== 'local') await adoptLocal(opened);
+      if (alive) set(opened);
+    })().catch(() => alive && fail(true));
+    return () => { alive = false; opened?.close(); set(undefined); };
+  }, [scope]);
+  if (failed) return <p className="lone">Este navegador não deixou abrir o armazenamento. Saia da janela anônima e tente de novo.</p>;
+  return store ? <Ctxt.Provider value={store}>{children}</Ctxt.Provider> : <>{wait}</>;
+}
+/** O que foi criado antes do login vem junto para a conta, uma vez só. */
+async function adoptLocal(store: Store) {
+  const old = await Local.open('local');
+  const recs = await old.load();
+  old.close();
+  if (!recs.length) return;
+  await store.syncNow();
+  if (store.snapshot().sync !== 'synced') return;
+  await store.bring(recs.filter((r) => { const mine = store.db.get(r.id); return !mine || r.updatedAt > mine.updatedAt; }));
+  await Local.destroy('local');
+}

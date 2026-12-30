@@ -1,0 +1,102 @@
+import { useState, type FormEvent } from 'react';
+import * as A from '../core/actions';
+import { niceTime, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
+import { blockers, habitCounts, logOf, nextStep, type TaskItem } from '../core/items';
+import type { Freq, Habit, Rule, Step } from '../core/model';
+import { useDb, useNow, useSettings, useStore } from '../app/store';
+import { useUi } from '../app/ui';
+import { AutoText, Button, Check, DateInput, Field, Icon, Pick } from '../ui/kit';
+
+export function useTaskActions() {
+  const store = useStore();
+  const game = useSettings().game;
+  return {
+    toggle: (i: TaskItem) => i.done
+      ? store.run((db, c) => A.reopenTask(db, c, i), 'Tarefa reaberta')
+      : store.run((db, c) => A.completeTask(db, c, i), game ? `Feito! ${i.task.title}` : 'Feito!'),
+    move: (i: TaskItem, to: Day | undefined, today: Day) => store.run((db, c) => A.moveItem(db, c, i, to), to ? `Foi para ${relativeDay(to, today)}` : i.occ ? 'Pulada desta vez' : 'Ficou sem data'),
+  };
+}
+export function TaskRow({ item, showDay, star }: { item: TaskItem; showDay?: boolean; star?: boolean }) {
+  const db = useDb();
+  const ui = useUi();
+  const store = useStore();
+  const { today } = useNow();
+  const act = useTaskActions();
+  const t = item.task;
+  const closed = t.status === 'archived' || t.status === 'cancelled';
+  const wait = item.done ? undefined : blockers(db, t)[0];
+  const facts = [
+    t.status === 'doing' && !item.done && 'em andamento',
+    showDay && item.day && relativeDay(item.day, today),
+    t.time && niceTime(t.time),
+    t.deadline && !item.done && `prazo ${relativeDay(t.deadline, today)}`,
+    t.minutes && `${t.minutes} min`,
+    wait && `depois de "${wait.title}"`,
+    t.status === 'cancelled' && 'cancelada',
+  ].filter(Boolean).join(' · ');
+  const chosen = !!star && db.get(A.dayId(today))?.kind === 'day' && (db.get(A.dayId(today)) as { priorities?: string[] }).priorities?.includes(item.key);
+  return (
+    <li className={`row ${item.done ? 'done' : ''}`}>
+      {!closed && <Check on={item.done} label={item.done ? `Reabrir ${t.title}` : `Concluir ${t.title}`} onClick={() => act.toggle(item)} />}
+      <button type="button" className="row-main" onClick={() => ui.task(item.key)}><b>{t.title}</b>{facts && <small>{facts}</small>}</button>
+      {star && !item.done && <Button kind="text" className="mini" aria-pressed={chosen} onClick={() => store.run((d, c) => A.togglePriority(d, c, item.key))}>{chosen ? 'é prioridade' : 'priorizar'}</Button>}
+    </li>
+  );
+}
+export const TaskList = ({ items, showDay, star }: { items: TaskItem[]; showDay?: boolean; star?: boolean }) => <ul className="rows">{items.map((i) => <TaskRow key={i.key} item={i} showDay={showDay} star={star} />)}</ul>;
+
+export function HabitRow({ habit, date }: { habit: Habit; date: Day }) {
+  const db = useDb();
+  const store = useStore();
+  const ui = useUi();
+  const log = logOf(db, habit.id, date);
+  const done = habitCounts(log);
+  const amount = log?.amount ?? 0;
+  const facts = log?.level === 'rest' ? 'descanso' : habit.target ? `${amount} de ${habit.target} ${habit.unit ?? ''}` : done ? (log?.level === 'minimum' ? 'versão mínima, conta igual' : '') : habit.minimum ? `${habit.minimum} já conta` : '';
+  const set = (level: 'none' | 'minimum' | 'full') => store.run((d, c) => A.setHabit(d, c, habit, date, level, habit.target && level === 'full' ? habit.target : undefined), level === 'none' ? 'Desmarcado' : 'Feito! Conta igual');
+  return (
+    <li className={`row ${done ? 'done' : ''}`}>
+      {!habit.target && <Check on={done} label={done ? `Desmarcar ${habit.name}` : `Marcar ${habit.name}`} onClick={() => set(done ? 'none' : 'full')} />}
+      <button type="button" className="row-main" onClick={() => ui.habit(habit.id)}><b>{habit.name}</b>{facts && <small>{facts}</small>}</button>
+      {habit.target ? (
+        <span className="count">
+          <Button aria-label={`Menos ${habit.unit ?? ''} em ${habit.name}`} disabled={!amount} onClick={() => store.run((d, c) => A.setHabitAmount(d, c, habit, date, amount - 1))}>−</Button>
+          <Button aria-label={`Mais ${habit.unit ?? ''} em ${habit.name}`} onClick={() => store.run((d, c) => A.setHabitAmount(d, c, habit, date, amount + 1), 'Anotado, já conta')}>+</Button>
+        </span>
+      ) : !done && habit.minimum && <Button kind="text" className="mini" onClick={() => set('minimum')}>fiz o mínimo</Button>}
+    </li>
+  );
+}
+const FREQ: [Freq | 'none', string][] = [['none', 'Não repete'], ['day', 'Dias'], ['week', 'Semanas'], ['month', 'Meses'], ['year', 'Anos']];
+export function RuleEditor({ rule, start, onChange, required }: { rule?: Rule; start: Day; onChange: (r: Rule | undefined) => void; required?: boolean }) {
+  const days = rule?.weekdays ?? [weekday(start)];
+  return (
+    <div className="stack">
+      <Pick label="Repetir por" value={rule?.freq ?? 'none'} options={required ? FREQ.slice(1) : FREQ} onPick={(f) => onChange(!f || f === 'none' ? undefined : { freq: f, every: 1, weekdays: f === 'week' ? [weekday(start)] : undefined })} />
+      {rule?.freq === 'week' && <div className="pick" role="group" aria-label="Dias da semana">{WEEKDAYS.map((n, d) => <button type="button" key={d} aria-pressed={days.includes(d)} aria-label={n} onClick={() => { const next = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort(); if (next.length) onChange({ ...rule, weekdays: next }); }}>{n.slice(0, 3)}</button>)}</div>}
+      {rule && <div className="two">
+        <Field label="A cada">{(id) => <input id={id} type="number" min={1} max={99} value={rule.every} onChange={(e) => onChange({ ...rule, every: Math.max(1, Math.min(99, Number(e.target.value) || 1)) })} />}</Field>
+        <Field label="Até (opcional)">{(id) => <DateInput id={id} min={start} value={rule.until ?? ''} onPick={(d) => onChange({ ...rule, until: d || undefined })} />}</Field>
+      </div>}
+    </div>
+  );
+}
+export function StepsEditor({ steps, onToggle, onChange, label }: { steps: Step[]; onToggle: (id: string) => void; onChange: (s: Step[]) => void; label: string }) {
+  const [text, set] = useState('');
+  const add = (e: FormEvent) => { e.preventDefault(); if (!text.trim()) return; onChange([...steps, { id: crypto.randomUUID(), title: text.trim(), done: false }]); set(''); };
+  return (
+    <div>
+      <ul className="rows">{steps.map((s, i) => (
+        <li key={s.id} className={`row ${s.done ? 'done' : ''}`}>
+          <Check on={s.done} label={`${s.done ? 'Reabrir' : 'Concluir'} ${s.title}`} onClick={() => onToggle(s.id)} />
+          <AutoText className="bare" aria-label={`${label} ${i + 1}`} required value={s.title} onSave={(title) => onChange(steps.map((x) => (x.id === s.id ? { ...x, title } : x)))} />
+          {i > 0 && <Button kind="text" className="mini" aria-label={`Subir ${s.title}`} onClick={() => onChange(steps.map((x, n) => (n === i - 1 ? s : n === i ? steps[i - 1] : x)))}>↑</Button>}
+          <Button kind="text" className="mini" aria-label={`Tirar ${s.title}`} onClick={() => onChange(steps.filter((x) => x.id !== s.id))}>×</Button>
+        </li>))}</ul>
+      <form className="inline" onSubmit={add}><input aria-label={`Nova ${label.toLowerCase()}`} placeholder={`Nova ${label.toLowerCase()}`} value={text} onChange={(e) => set(e.target.value)} /><Button type="submit" disabled={!text.trim()}>Pôr</Button></form>
+    </div>
+  );
+}
+export const StepLine = ({ item }: { item: TaskItem }) => { const s = nextStep(item.task); return s ? <p className="step">primeiro, {s}</p> : null; };
+export const PageTitle = ({ icon, title, children }: { icon: Parameters<typeof Icon>[0]['name']; title: string; children?: React.ReactNode }) => <div className="page-title"><Icon name={icon} scale={3} /><h1>{title}</h1><div className="page-actions">{children}</div></div>;
