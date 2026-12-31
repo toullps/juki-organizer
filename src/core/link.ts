@@ -26,6 +26,15 @@ export function sharedLink(search: string, hash = ''): string | undefined {
   if (!/^https?:\/\//i.test(raw)) try { text = decodeURIComponent(raw.replace(/\+/g, ' ')); } catch { /* fica como veio */ }
   return findLink(text);
 }
+/** Botão da barra de favoritos: manda só as etiquetas do produto da página que a pessoa está vendo. Serve para lojas que bloqueiam a leitura de fora. */
+export const grabber = (origin: string) => `javascript:(()=>{const h=[...document.querySelectorAll('meta[property],meta[name^="twitter:"],meta[itemprop],#productTitle,input[name*="customerVisiblePrice"],script[type="application/ld+json"]')].filter(e=>e.tagName!=='SCRIPT'||/Product|Book|VideoGame/.test(e.textContent)).map(e=>e.outerHTML).join('').slice(0,300000);window.open('${origin}/wishlist?link='+encodeURIComponent(location.href)+'#pagina='+encodeURIComponent('<title>'+document.title.replace(/</g,'')+'</title>'+h))})()`;
+/** O que veio pelo Compartilhar do iPhone ou pelo botão de favoritos. */
+export function arrived(search: string, hash: string): { link: string; html?: string } | undefined {
+  const page = hash.match(/^#pagina=(.*)$/s)?.[1];
+  const link = sharedLink(search, page === undefined ? hash : '');
+  if (!link) return undefined;
+  try { return { link, html: page && decodeURIComponent(page) }; } catch { return { link }; }
+}
 const STORES: [RegExp, string][] = [[/(^|\.)amazon\./, 'Amazon'], [/(^|\.)(mercadolivre|mercadolibre)\./, 'Mercado Livre'], [/(^|\.)(shopee\.|shp\.ee$)/, 'Shopee'], [/(^|\.)(magazineluiza|magalu)\./, 'Magalu'], [/(^|\.)weverse\.io$/, 'Weverse Shop'], [/(^|\.)ktown4u\./, 'Ktown4u'], [/(^|\.)shein\./, 'SHEIN'], [/(^|\.)aliexpress\./, 'AliExpress'], [/(^|\.)kabum\./, 'KaBuM!']];
 export function storeName(link: string): string {
   const host = new URL(link).hostname;
@@ -86,7 +95,7 @@ function offer(p: Json): { price?: unknown; currency?: string } {
 }
 /** A página da Amazon tem dezenas de preços (parcela, acessórios, parecidos). Só vale o da caixa de compra; sem ele, melhor nenhum. */
 const amazonPrice = (html: string): string | undefined => html.match(/name="items\[0\.base\]\[customerVisiblePrice\]\[amount\]"\s+value="([\d.]+)"/)?.[1]
-  ?? html.match(/id="corePrice(?:Display)?_(?:desktop|mobile)_feature_div"[\s\S]{0,2500}?priceToPay[\s\S]{0,300}?(R\$[\s\S]{0,120}?\d+,\d{2})(?!\d)/)?.[1]?.replace(/<[^>]*>/g, '');
+  ?? html.match(/id="corePrice(?:Display)?_(?:desktop|mobile)_feature_div"[\s\S]{0,2500}?priceToPay([\s\S]{0,600})/)?.[1].replace(/<[^>]*>|\s/g, '').match(/R\$[\d.]+,\d{2}/)?.[0];
 export function readPage(html: string, link: string): PageInfo {
   const meta = new Map<string, string>();
   for (const [tag] of html.matchAll(/<meta\s[^>]*>/gi)) {

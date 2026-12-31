@@ -5,7 +5,7 @@ import * as M from '../core/money';
 import { shelfFor, toMedia, twin } from '../core/library';
 import { photoOk } from '../core/photo';
 import { suggestCosts } from '../core/shop';
-import { askAgain, findLink, isResting, REST_DAYS, restUntil, sharedLink, typeName, WISH_TYPES } from '../core/link';
+import { arrived, askAgain, findLink, grabber, isResting, REST_DAYS, restUntil, typeName, WISH_TYPES } from '../core/link';
 import { relativeDay } from '../core/dates';
 import { all, get, type Jar, type Wish, type WishStatus } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
@@ -69,11 +69,11 @@ export function Wishlist() {
             {isOpen(w) && jar && w.cents ? <><Bar value={has} total={w.cents} label={`Guardado ${M.brl(has)}`} /><small>{has >= w.cents ? 'já dá para comprar' : `faltam ${M.brl(w.cents - has)}`}</small></> : has > 0 ? <small>{M.brl(has)} guardados</small> : null}{isResting(w, today) && !jar && <small>descansando até {relativeDay(w.restUntil!, today)}</small>}</span>
         </button>); })}</div> : <Empty icon="desejo">{past ? 'Nada por aqui ainda.' : 'Escreva só o nome. Ou cole o link da loja, e eu procuro foto e preço.'}</Empty>}
       {!past && total > 0 && <Card title="Somando"><dl className="facts"><div><dt>Tudo que tem preço</dt><dd>{M.brl(total)}</dd></div>{planned > 0 && <div><dt>Planejados</dt><dd>{M.brl(planned)}</dd></div>}<div><dt>Guardado para eles</dt><dd>{M.brl(kept)}</dd></div></dl></Card>}
-      {!past && <><FromPhone /><Resting /></>}
+      {!past && <><FromComputer /><FromPhone /><Resting /></>}
     </>
   );
 }
-/** Endereço que chegou pelo Compartilhar do iPhone. */
+/** Endereço que chegou pelo Compartilhar do iPhone ou pelo botão de favoritos. */
 function useShared() {
   const store = useStore();
   const ui = useUi();
@@ -81,11 +81,11 @@ function useShared() {
   const { search, hash } = useLocation();
   const done = useRef<string>(undefined);
   useEffect(() => {
-    const link = sharedLink(search, hash);
-    if (!link || done.current === link) return;
-    done.current = link;
+    const got = arrived(search, hash);
+    if (!got || done.current === got.link) return;
+    done.current = got.link;
     go('/wishlist', { replace: true });
-    const id = saveLink(store, link);
+    const id = saveLink(store, got.link, undefined, got.html);
     if (id) ui.wish(id);
   }, [search, hash, store, ui, go]);
 }
@@ -107,6 +107,17 @@ function Resting() {
   const { rest = REST_DAYS } = useSettings();
   return <details className="plain-details"><summary>Esperar antes de comprar</summary><div className="stack tight"><p className="fine">Um desejo novo descansa esses dias. Depois, pergunto aqui se você ainda quer.</p>
     <Pick label="Dias de descanso" value={rest} options={[[0, 'não esperar'], [3, '3 dias'], [7, '7 dias'], [15, '15 dias'], [30, '30 dias']]} onPick={(v) => store.run((d, c) => A.saveSettings(d, c, { rest: v }), 'Vale para os próximos desejos')} /></div></details>;
+}
+function FromComputer() {
+  // O React não aceita endereço "javascript:", então ele entra direto no elemento. É um texto fixo do app.
+  return <details className="plain-details from-pc"><summary>Salvar direto do computador</summary><div className="stack tight">
+    <p className="fine">Mercado Livre, Magalu, Shopee e KaBuM! não deixam o app ler a página pelo link. Este botão lê a página que você está vendo, com foto e preço.</p>
+    <ol className="how">
+      <li>Mostre a barra de favoritos do navegador (Ctrl + Shift + B, ou ⌘ + Shift + B no Mac).</li>
+      <li>Arraste este botão para ela: <a className="btn mini" draggable ref={(el) => { el?.setAttribute('href', grabber(location.origin)); }} onClick={(e) => e.preventDefault()}>Guardar na wishlist</a></li>
+      <li>Na página do produto, clique nele.</li>
+    </ol>
+  </div></details>;
 }
 function FromPhone() {
   const store = useStore();

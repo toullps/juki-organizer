@@ -18,6 +18,11 @@ describe('endereço', () => {
     expect(L.sharedLink('?link=https%3A%2F%2Fa.com%2Fp%3Fid%3D1')).toBe('https://a.com/p?id=1');
     expect(L.sharedLink('?outra=1')).toBeUndefined();
   });
+  it('recebe a página do botão de favoritos', () => {
+    expect(L.arrived('?link=https%3A%2F%2Fa.com%2Fp%3Fx%3D1', `#pagina=${encodeURIComponent('<title>50% ção</title>')}`)).toEqual({ link: 'https://a.com/p?x=1', html: '<title>50% ção</title>' });
+    expect(L.arrived('?link=https://a.com/p', '#pagina=%')).toEqual({ link: 'https://a.com/p' });
+    expect(L.arrived('', '#pagina=x')).toBeUndefined();
+  });
   it('tira o nome do endereço', () => {
     expect(L.titleFromLink('https://shopee.com.br/Caneca-de-Lacinho-Rosa-i.123.456')).toBe('Caneca de Lacinho Rosa');
     expect(L.titleFromLink('https://produto.mercadolivre.com.br/MLB-123456-luminaria-de-mesa-_JM')).toBe('Luminaria de mesa');
