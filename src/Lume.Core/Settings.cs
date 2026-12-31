@@ -29,7 +29,7 @@ public sealed class DockEntry
 
 public sealed class AppSettings
 {
-    public const string Clock = "relogio", Today = "hoje", Dock = "dock", TopBar = "faixa";
+    public const string Clock = "relogio", Today = "hoje", Dock = "dock", TopBar = "faixa", Music = "musica";
 
     public int Schema { get; set; } = 1;
     public bool FirstRunDone { get; set; }
@@ -40,6 +40,13 @@ public sealed class AppSettings
     public bool Solid { get; set; }
     public double TextScale { get; set; } = 1;
     public bool DockMagnify { get; set; } = true;
+    /// <summary>0 pequeno, 1 médio, 2 grande.</summary>
+    public int DockSize { get; set; } = 1;
+    /// <summary>"atras" dos apps, "visivel" sobre eles, ou "recolher" na borda.</summary>
+    public string DockMode { get; set; } = "atras";
+    public bool DockRunning { get; set; } = true;
+    public bool ReduceMotion { get; set; }
+    public bool ChatAlerts { get; set; }
     public string LastSection { get; set; } = "aparencia";
     public List<DockEntry> DockItems { get; set; } = [];
     public Dictionary<string, Placement> Widgets { get; set; } = Defaults(false);
@@ -49,6 +56,7 @@ public sealed class AppSettings
         [Clock] = new() { H = right ? HAlign.Right : HAlign.Left, X = 56, Y = 52 },
         [Today] = new() { H = right ? HAlign.Right : HAlign.Left, X = 56, Y = 208 },
         [Dock] = new() { H = HAlign.Center, V = VAlign.Bottom, Y = 16 },
+        [Music] = new() { H = right ? HAlign.Right : HAlign.Left, X = 56, Y = 490 },
         [TopBar] = new() { H = HAlign.Center, Y = 0, AlwaysOnTop = true },
     };
 
@@ -61,7 +69,7 @@ public sealed class AppSettings
     public void ChooseSide(bool right)
     {
         RightSide = right;
-        foreach (var id in new[] { Clock, Today })
+        foreach (var id in new[] { Clock, Today, Music })
         {
             var p = Widget(id);
             var d = Defaults(right)[id];
@@ -88,6 +96,7 @@ public sealed class SettingsFile(string folder)
                 {
                     Recovered = file != _path;
                     s.TextScale = Math.Clamp(s.TextScale, 0.9, 1.4);
+                    s.DockSize = Math.Clamp(s.DockSize, 0, 2);
                     return s;
                 }
             }

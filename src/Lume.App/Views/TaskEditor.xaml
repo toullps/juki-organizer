@@ -17,6 +17,17 @@
         <TextBox x:Name="TimeBox" AutomationProperties.Name="Hora"/>
       </StackPanel>
     </Grid>
+    <StackPanel x:Name="RepeatArea">
+      <TextBlock Text="Repetir (a partir da data)" Margin="0,12,0,2"/>
+      <WrapPanel>
+        <RadioButton x:Name="R0" Content="Não" GroupName="r" IsChecked="True"/>
+        <RadioButton Content="Todo dia" Tag="diaria" GroupName="r" x:Name="R1"/>
+        <RadioButton Content="Dias úteis" Tag="dias_uteis" GroupName="r" x:Name="R2"/>
+        <RadioButton Content="Semanal" Tag="semanal" GroupName="r" x:Name="R3"/>
+        <RadioButton Content="Mensal" Tag="mensal" GroupName="r" x:Name="R4"/>
+        <RadioButton Content="Anual" Tag="anual" GroupName="r" x:Name="R5"/>
+      </WrapPanel>
+    </StackPanel>
     <TextBlock Text="Prioridade" Margin="0,12,0,2"/>
     <WrapPanel>
       <RadioButton x:Name="P0" Content="Nenhuma" GroupName="p"/>

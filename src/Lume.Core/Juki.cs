@@ -35,6 +35,12 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
     public string? Email => store.GetMeta("juki.email");
     public bool Connected => store.GetMeta("juki.user") is not null;
     public event Action? Changed;
+    public int PendingCount => store.Pending().Count;
+    public DateTime? LastSync => DateTime.TryParse(store.GetMeta("juki.lastsync"), System.Globalization.CultureInfo.InvariantCulture,
+        System.Globalization.DateTimeStyles.RoundtripKind, out var d) ? d : null;
+    /// <summary>Avisos de conflito da última sincronização que os teve.</summary>
+    public string? Notice => store.GetMeta("juki.notice");
+    public void DismissNotice() { store.SetMeta("juki.notice", null); Changed?.Invoke(); }
 
     private void Set(JukiStatus s, string? message = null) { Status = s; Message = message; Changed?.Invoke(); }
 
@@ -58,10 +64,24 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
 
     public void SignOut()
     {
+        if (_access is { } access) _ = RevokeAsync(access);
         _access = null;
         foreach (var k in new[] { "juki.token", "juki.user", "juki.email" }) store.SetMeta(k, null);
         store.ForgetJuki();
         Set(JukiStatus.Disconnected);
+    }
+
+    /// <summary>Encerra esta sessão no servidor (as de outros aparelhos continuam). Sem rede, só sai daqui.</summary>
+    private async Task RevokeAsync(string access)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"{Branding.JukiUrl}/auth/v1/logout?scope=local");
+            req.Headers.Add("apikey", Branding.JukiKey);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access);
+            using var res = await http.SendAsync(req);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or ObjectDisposedException) { }
     }
 
     private void Accept(JsonObject session)
@@ -84,7 +104,7 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
         return JsonNode.Parse(text) as JsonObject ?? throw new JukiException("Resposta de login inválida.");
     }
 
-    private async Task<(HttpStatusCode Code, string Body)> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken ct)
+    private async Task<(HttpStatusCode Code, string Body)> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken ct, bool retry = true)
     {
         if (_access is null || DateTime.UtcNow >= _accessUntil)
         {
@@ -97,7 +117,12 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _access);
         if (body is not null) req.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         using var res = await http.SendAsync(req, ct);
-        if (res.StatusCode == HttpStatusCode.Unauthorized) _access = null;
+        if (res.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            _access = null;
+            // token vencido antes da hora: renova e tenta uma vez
+            if (retry) return await SendAsync(method, path, (JsonObject?)body?.DeepClone(), ct, retry: false);
+        }
         return (res.StatusCode, await res.Content.ReadAsStringAsync(ct));
     }
 
@@ -123,7 +148,8 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
 
                 var next = (JsonObject)data.DeepClone();
                 var changed = false;
-                foreach (var (_, op) in ops) changed |= TaskDocument.Apply(next, op);
+                var conflicts = new List<string>();
+                foreach (var (_, op) in ops) changed |= TaskDocument.Apply(next, op, conflicts);
                 if (changed)
                 {
                     store.BackupRemote(rev, data);
@@ -136,6 +162,8 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
                     }
                 }
                 store.CommitSync(next, ops.Select(o => o.Id));
+                if (conflicts.Count > 0) store.SetMeta("juki.notice", string.Join("\n", conflicts.Distinct()));
+                store.SetMeta("juki.lastsync", DateTime.Now.ToString("o"));
                 Set(JukiStatus.Synced);
                 return;
             }

@@ -64,6 +64,23 @@ public class DesktopWindow : Window
     /// <summary>Tamanho visível em DIPs (sem a folga da sombra).</summary>
     public Size CardSize => new(Math.Max(0, ActualWidth - 2 * Pad), Math.Max(0, ActualHeight - 2 * Pad));
 
+    private bool _leaving;
+    public void Reveal()
+    {
+        var animate = !IsVisible || _leaving;
+        _leaving = false;
+        Show();
+        if (animate) Motion.Appear(_root);
+    }
+    public void Dismiss()
+    {
+        if (!IsVisible || _leaving) return;
+        _leaving = true;
+        Motion.Vanish(_root, () => { _leaving = false; Hide(); });
+    }
+    /// <summary>Retorno visual enquanto a pessoa arrasta.</summary>
+    public void Lift(bool on) => _root.Opacity = on ? 0.82 : 1;
+
     public void SetEditing(bool on, bool selected = false)
     {
         Editing = on;

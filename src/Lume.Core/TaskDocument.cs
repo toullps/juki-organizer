@@ -25,15 +25,23 @@ public sealed record TaskOp(string Type, string TaskId, string At)
     public string? Priority { get; init; }
     public string? Notes { get; init; }
     public bool Value { get; init; }
+    /// <summary>Repetição de uma tarefa nova: diaria, dias_uteis, semanal, mensal ou anual.</summary>
+    public string? Repeat { get; init; }
+    /// <summary>Valores que a pessoa via ao editar, para não passar por cima de uma mudança feita no site.</summary>
+    public Dictionary<string, string?>? Base { get; init; }
 
     public static string Now() => DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
-    public static TaskOp Add(string title, DateOnly? date) =>
-        new("add", Guid.NewGuid().ToString("n"), Now()) { Title = title.Trim(), Date = date is { } d ? Dates.Iso(d) : null };
+    public static TaskOp Add(string title, DateOnly? date, string? repeat = null) =>
+        new("add", Guid.NewGuid().ToString("n"), Now()) { Title = title.Trim(), Date = date is { } d ? Dates.Iso(d) : null, Repeat = date is null ? null : repeat };
     public static TaskOp Done(TaskItem t, bool done) => new("done", t.TaskId, Now()) { Occurrence = t.Occurrence, Value = done };
     public static TaskOp Move(TaskItem t, DateOnly? date) =>
         new("move", t.TaskId, Now()) { Occurrence = t.Occurrence, Date = date is { } d ? Dates.Iso(d) : null };
     public static TaskOp Edit(TaskItem t, string title, DateOnly? date, string? time, string? priority, string? notes) =>
-        new("edit", t.TaskId, Now()) { Occurrence = t.Occurrence, Title = title.Trim(), Date = date is { } d ? Dates.Iso(d) : null, Time = time, Priority = priority, Notes = notes };
+        new("edit", t.TaskId, Now())
+        {
+            Occurrence = t.Occurrence, Title = title.Trim(), Date = date is { } d ? Dates.Iso(d) : null, Time = time, Priority = priority, Notes = notes,
+            Base = new() { ["title"] = t.Title, ["date"] = t.Date is { } o ? Dates.Iso(o) : null, ["time"] = t.Time, ["priority"] = t.Priority, ["description"] = t.Notes },
+        };
     public static TaskOp Archive(TaskItem t, bool archived) => new("archive", t.TaskId, Now()) { Value = archived };
 }
 
@@ -49,7 +57,7 @@ public static class TaskDocument
     }
 
     /// <summary>Aplica uma alteração. Devolve true se o documento mudou.</summary>
-    public static bool Apply(JsonObject doc, TaskOp op)
+    public static bool Apply(JsonObject doc, TaskOp op, List<string>? conflicts = null)
     {
         var tasks = Tasks(doc);
         var task = tasks.OfType<JsonObject>().FirstOrDefault(t => t.Str("id") == op.TaskId);
@@ -63,6 +71,7 @@ public static class TaskDocument
                 ["createdAt"] = op.At, ["updatedAt"] = op.At,
             };
             Set(created, "date", op.Date);
+            if (op.Repeat is not null && op.Date is not null) created["recurrence"] = Rule(op.Repeat);
             tasks.Insert(0, created);
             return true;
         }
@@ -100,12 +109,7 @@ public static class TaskDocument
                 MoveTask(task, op, recurring);
                 break;
             case "edit":
-                if (!string.IsNullOrWhiteSpace(op.Title)) task["title"] = op.Title;
-                Set(task, "priority", op.Priority);
-                Set(task, "description", op.Notes);
-                Set(task, "time", op.Time);
-                // Numa rotina, a data editada move só aquela ocorrência.
-                if (op.Date is not null || !recurring) MoveTask(task, op, recurring);
+                Edit(task, op, recurring, conflicts);
                 break;
             case "archive":
                 if (op.Value) task["archived"] = true; else task.Remove("archived");
@@ -114,6 +118,40 @@ public static class TaskDocument
         if (task.ToJsonString() == before) return false;
         task["updatedAt"] = op.At;
         return true;
+    }
+
+    private static JsonObject Rule(string repeat)
+    {
+        var rule = new JsonObject { ["freq"] = repeat == "dias_uteis" ? "dias_semana" : repeat, ["end"] = new JsonObject { ["type"] = "nunca" } };
+        if (repeat == "dias_uteis") rule["weekdays"] = new JsonArray(1, 2, 3, 4, 5);
+        return rule;
+    }
+
+    private static void Edit(JsonObject task, TaskOp op, bool recurring, List<string>? conflicts)
+    {
+        // Só muda o que a pessoa mudou; se o mesmo campo mudou no site, o do site fica e avisamos.
+        bool Wants(string field, string label, string? value, string? current)
+        {
+            if (op.Base is null) return true;
+            string Norm(string? v) => v ?? "";
+            var seen = Norm(op.Base.GetValueOrDefault(field));
+            if (Norm(value) == seen) return false;
+            if (Norm(current) == seen || Norm(current) == Norm(value)) return true;
+            conflicts?.Add($"“{task.Str("title")}”: {label} mudou no site enquanto você editava. Mantive o do site.");
+            return false;
+        }
+        var moved = recurring ? (Occurrences(task)[op.Occurrence!] as JsonObject).Str("movedTo") : null;
+        var date = recurring ? moved ?? op.Occurrence : task.Str("date");
+        var priority = Wants("priority", "a prioridade", op.Priority, task.Str("priority"));
+        var notes = Wants("description", "as notas", op.Notes, task.Str("description"));
+        var time = Wants("time", "a hora", op.Time, task.Str("time"));
+        var move = Wants("date", "a data", op.Date, date);
+        if (!string.IsNullOrWhiteSpace(op.Title) && Wants("title", "o título", op.Title, task.Str("title"))) task["title"] = op.Title;
+        if (priority) Set(task, "priority", op.Priority);
+        if (notes) Set(task, "description", op.Notes);
+        if (time) Set(task, "time", op.Time);
+        // Numa rotina, a data editada move só aquela ocorrência.
+        if (move && (op.Date is not null || !recurring)) MoveTask(task, op, recurring);
     }
 
     private static void MoveTask(JsonObject task, TaskOp op, bool recurring)

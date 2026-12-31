@@ -30,6 +30,7 @@
           <CheckBox x:Name="Hours24" Content="Relógio de 24 horas" Click="OptionClick"/>
           <CheckBox x:Name="Seconds" Content="Mostrar segundos" Click="OptionClick"/>
           <CheckBox x:Name="Magnify" Content="Ampliar ícones do dock ao passar o mouse" Click="OptionClick"/>
+          <CheckBox x:Name="ReduceBox" Content="Reduzir movimento (sem animações)" Click="OptionClick"/>
         </StackPanel>
 
         <StackPanel x:Name="widgets" MinWidth="420">
@@ -59,6 +60,20 @@
             <Button Content="Adicionar link" Click="AddLink"/>
           </WrapPanel>
           <StackPanel x:Name="DockList"/>
+          <TextBlock Text="Tamanho" Margin="0,16,0,2"/>
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="D0" Content="Pequeno" GroupName="ds" Click="DockClick"/>
+            <RadioButton x:Name="D1" Content="Médio" GroupName="ds" Click="DockClick"/>
+            <RadioButton x:Name="D2" Content="Grande" GroupName="ds" Click="DockClick"/>
+          </StackPanel>
+          <TextBlock Text="Onde a dock fica" Margin="0,12,0,2"/>
+          <StackPanel>
+            <RadioButton x:Name="M0" Content="Só na área de trabalho (os apps passam por cima)" GroupName="dm" Click="DockClick"/>
+            <RadioButton x:Name="M1" Content="Sempre visível, também sobre os apps" GroupName="dm" Click="DockClick"/>
+            <RadioButton x:Name="M2" Content="Recolher na borda e abrir ao encostar o mouse" GroupName="dm" Click="DockClick"/>
+          </StackPanel>
+          <CheckBox x:Name="RunningBox" Content="Mostrar também os apps abertos que não estão fixados" Click="DockClick" Margin="0,12,0,4"/>
+          <TextBlock Text="A barra do Windows não é escondida nem alterada. Em tela cheia, a dock sai da frente." FontSize="12" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"/>
         </StackPanel>
 
         <StackPanel x:Name="juki" MinWidth="360">
@@ -72,11 +87,24 @@
             <TextBlock Text="A senha não é guardada. Só a sessão, protegida pelo Windows." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Text2Brush}" Margin="0,6"/>
             <Button x:Name="LoginButton" Content="Entrar" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Click="Login"/>
           </StackPanel>
+          <StackPanel x:Name="NoticeArea" Margin="0,12,0,0">
+            <TextBlock x:Name="NoticeText" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource AccentBrush}"/>
+            <Button Content="Entendi" HorizontalAlignment="Left" Click="DismissNotice"/>
+          </StackPanel>
           <WrapPanel x:Name="Connected" Margin="0,14,0,0">
             <Button Content="Sincronizar agora" Style="{DynamicResource Primary}" Click="SyncNow" Margin="0,0,8,0"/>
             <Button Content="Abrir o Juki no navegador" Click="OpenSite"/>
             <Button Content="Desconectar" Click="Logout"/>
           </WrapPanel>
+        </StackPanel>
+
+        <StackPanel x:Name="avisos" MinWidth="360">
+          <TextBlock Text="Avisos de conversas" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,10"/>
+          <TextBlock TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"
+                     Text="Mostra na faixa do topo os avisos de Discord, Telegram e WhatsApp que o Windows já exibiu. Ao ligar, o Windows decide se libera o acesso. Os textos ficam só na memória. O Lume não entra na sua conta, não responde e não controla chamadas."/>
+          <CheckBox x:Name="AlertsBox" Content="Mostrar avisos de conversas (experimental)" Click="AlertsClick" Margin="0,14,0,6"/>
+          <TextBlock x:Name="AlertsText" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" FontSize="13"/>
+          <Button Content="Abrir o Discord" HorizontalAlignment="Left" Margin="0,12,0,0" Click="DiscordClick"/>
         </StackPanel>
 
         <StackPanel x:Name="ajustes" MinWidth="360">
@@ -85,6 +113,7 @@
           <WrapPanel Margin="0,10">
             <Button Content="Recuperar janelas" Click="RecoverClick"/>
             <Button Content="Abrir pasta de dados" Click="OpenData"/>
+            <Button Content="Copiar diagnóstico de música" Click="CopyDiagnostics"/>
           </WrapPanel>
           <TextBlock TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"
                      Text="Backup: saia pelo ícone da bandeja e copie a pasta de dados. Os lembretes e avisos de foco só funcionam com o app aberto."/>

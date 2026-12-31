@@ -205,6 +205,71 @@ Test("foco: conta pelo instante de término e avisa uma vez só após suspensão
     Eq(true, f.Tick()); Eq(false, f.Tick());
 });
 
+Test("música: prefere o Spotify tocando e respeita a escolha", () =>
+{
+    MediaCandidate[] s = [new("chrome.exe", true), new("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", true)];
+    Eq(1, MediaPick.Choose(s, null, 0));
+    Eq(0, MediaPick.Choose(s, "chrome.exe", 1));
+    Eq(1, MediaPick.Choose(s, "fechado.exe", 0));
+    Eq(0, MediaPick.Choose([new("chrome.exe", true), new("Spotify.exe", false)], null, 0));
+    Eq(1, MediaPick.Choose([new("chrome.exe", false), new("Spotify.exe", false)], null, 0));
+    Eq(-1, MediaPick.Choose([], null, -1));
+    Eq("Spotify", MediaPick.Name(s[1].AppId));
+    Eq("Edge", MediaPick.Name("MSEdge"));
+});
+
+Test("música: o tempo anda só tocando e não passa do fim", () =>
+{
+    var t = DateTimeOffset.UnixEpoch;
+    var ten = TimeSpan.FromSeconds(10);
+    var length = TimeSpan.FromSeconds(60);
+    Eq(15.0, MediaPick.Position(ten, t, t.AddSeconds(5), true, length).TotalSeconds);
+    Eq(10.0, MediaPick.Position(ten, t, t.AddSeconds(5), false, length).TotalSeconds);
+    Eq(60.0, MediaPick.Position(ten, t, t.AddHours(1), true, length).TotalSeconds);
+});
+
+Test("dock: onda suave, sem sobrepor ícones", () =>
+{
+    Eq(1.5, DockWave.Scale(0, 100, 1.5));
+    Eq(1.0, DockWave.Scale(100, 100, 1.5));
+    double[] widths = [50, 50, 50, 50, 50];
+    var scales = widths.Select((w, i) => DockWave.Scale(125 - (i * 50 + 25), 120, 1.5)).ToArray();
+    var off = DockWave.Offsets(widths, scales, 125);
+    Eq(true, Math.Abs(off[2]) < 0.001);
+    for (var i = 0; i < 4; i++)
+        Eq(true, (i * 50 + 75 + off[i + 1]) - (i * 50 + 25 + off[i]) >= 25 * (scales[i] + scales[i + 1]) - 0.001);
+});
+
+Test("editar não passa por cima do que mudou no site", () =>
+{
+    var doc = Obj("""{"version":1,"tasks":[{"id":"a","title":"A","status":"pendente","priority":"baixa"}]}""");
+    var seen = TaskDocument.Project(doc, TaskSource.Juki, today, today).Single();
+    var edit = TaskOp.Edit(seen, "A nova", null, null, "alta", null);
+    doc["tasks"]![0]!["priority"] = "media";
+    var conflicts = new List<string>();
+    TaskDocument.Apply(doc, edit, conflicts);
+    Eq("A nova", doc["tasks"]![0].Str("title"));
+    Eq("media", doc["tasks"]![0].Str("priority"));
+    Eq(1, conflicts.Count);
+});
+
+Test("tarefa repetida criada no Lume segue o formato do Juki", () =>
+{
+    var doc = TaskDocument.Empty();
+    TaskDocument.Apply(doc, TaskOp.Add("Academia", today, "dias_uteis"));
+    Eq("dias_semana", doc["tasks"]![0]!["recurrence"].Str("freq"));
+    Eq(5, doc["tasks"]![0]!["recurrence"]!["weekdays"]!.AsArray().Count);
+    Eq(true, TaskDocument.Project(doc, TaskSource.Juki, today, today.AddDays(7)).Count >= 5);
+});
+
+Test("avisos: só conversas, mais novos primeiro", () =>
+{
+    var t = DateTimeOffset.UnixEpoch;
+    var list = AlertFilter.Recent([new(1, "Banco", "código", "123", t.AddHours(9)), new(2, "Discord", "a", "b", t), new(3, "WhatsApp", "c", "d", t.AddHours(1))]);
+    Eq(2, list.Count);
+    Eq("WhatsApp", list[0].App);
+});
+
 Console.WriteLine($"\n{total - failures}/{total} testes passaram.");
 return failures == 0 ? 0 : 1;
 

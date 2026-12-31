@@ -14,5 +14,16 @@ jobs:
         with: { dotnet-version: '10.0.x' }
       - run: dotnet run --project tests/Lume.Core.Tests
       - run: dotnet publish src/Lume.App -c Release -r win-x64 --self-contained true -o publish/Lume
+      - name: Abrir o app com dados ficticios e salvar imagens
+        timeout-minutes: 3
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath publish/Lume/Lume.exe -ArgumentList '--capturas', "$PWD/capturas" -PassThru -Wait
+          Get-Content capturas/resultado.txt
+          Get-ChildItem capturas | Select-Object Name, Length | Format-Table
+          exit $p.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Lume-capturas, path: capturas }
       - uses: actions/upload-artifact@v4
         with: { name: Lume-win-x64, path: publish/Lume }

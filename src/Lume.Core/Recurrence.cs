@@ -40,7 +40,7 @@ public static class Recurrence
             }
             case "dias_semana":
             {
-                var days = (rule["weekdays"] as JsonArray)?.Select(n => (int)n!.GetValue<double>()).ToHashSet() ?? [];
+                var days = (rule["weekdays"] as JsonArray)?.Select(n => (int)double.Parse(n!.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture)).ToHashSet() ?? [];
                 if (days.Count == 0) days.Add((int)start.DayOfWeek);
                 var d = start;
                 for (var i = 0; i < MaxIter * 7 && !Stop(d); i++)

@@ -74,6 +74,7 @@ public sealed class LumeStore : IDisposable
         {
             _db.Exec("DELETE FROM doc WHERE name='juki'");
             _db.Exec("DELETE FROM outbox");
+            _db.Exec("DELETE FROM meta WHERE key IN ('juki.lastsync', 'juki.notice')");
         });
     }
 

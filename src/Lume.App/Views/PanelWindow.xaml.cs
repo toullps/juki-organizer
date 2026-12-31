@@ -16,7 +16,7 @@ public partial class PanelWindow : Window, IDisposable
     private static readonly (string Id, string Name, string Glyph)[] Sections =
     [
         ("aparencia", "Aparência", "\uE790"), ("widgets", "Widgets", "\uE71D"), ("tarefas", "Tarefas", "\uE9D5"),
-        ("dock", "Dock", "\uE737"), ("juki", "Juki", "\uE895"), ("ajustes", "Ajustes", "\uE713"),
+        ("dock", "Dock", "\uE737"), ("juki", "Juki", "\uE895"), ("avisos", "Avisos", "\uEA8F"), ("ajustes", "Ajustes", "\uE713"),
     ];
 
     public PanelWindow(Shell shell)
@@ -49,13 +49,19 @@ public partial class PanelWindow : Window, IDisposable
         };
         _shell.SettingsChanged += Load;
         _shell.Juki.Changed += OnJuki;
+        _shell.Alerts.Changed += OnAlerts;
         Load();
     }
 
     public void Go(string section)
     {
         if (Sections.All(s => s.Id != section)) section = "aparencia";
-        foreach (var (id, _, _) in Sections) ((FrameworkElement)FindName(id)).Visibility = id == section ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (id, _, _) in Sections)
+        {
+            var page = (FrameworkElement)FindName(id);
+            if (id == section && page.Visibility != Visibility.Visible) Interop.Motion.Appear(page, 8);
+            page.Visibility = id == section ? Visibility.Visible : Visibility.Collapsed;
+        }
         foreach (Button b in Nav.Children) b.FontWeight = (string)b.Tag == section ? FontWeights.Bold : FontWeights.Normal;
         _shell.Settings.LastSection = section;
         _shell.Save();
@@ -74,8 +80,16 @@ public partial class PanelWindow : Window, IDisposable
         Autostart.IsChecked = Startup.Enabled;
         LoadWidgets();
         LoadDock();
+        ReduceBox.IsChecked = s.ReduceMotion;
+        (s.DockSize switch { 0 => D0, 2 => D2, _ => D1 }).IsChecked = true;
+        (s.DockMode switch { "visivel" => M1, "recolher" => M2, _ => M0 }).IsChecked = true;
+        RunningBox.IsChecked = s.DockRunning;
+        AlertsBox.IsChecked = s.ChatAlerts;
+        OnAlerts();
         LoadJuki();
     }
+
+    private void OnAlerts() => AlertsText.Text = _shell.Alerts.State;
 
     private static DockPanel Row(string title, string subtitle, params (string Text, Action Run)[] actions)
     {
@@ -105,12 +119,12 @@ public partial class PanelWindow : Window, IDisposable
         foreach (var (id, name, about) in new[]
         {
             (AppSettings.Clock, "Relógio", "Hora grande e data"), (AppSettings.Today, "Hoje", "Até três tarefas e captura rápida"),
-            (AppSettings.Dock, "Dock", "Aparece quando houver atalhos"), (AppSettings.TopBar, "Faixa superior", "Música, Hoje, foco e atalhos"),
+            (AppSettings.Music, "Música", "Aparece quando há uma faixa num player"), (AppSettings.Dock, "Dock", "Iniciar, apps, lixeira, volume e relógio"), (AppSettings.TopBar, "Faixa superior", "Música, Hoje, foco e atalhos"),
         })
         {
             var p = _shell.Settings.Widget(id);
             var actions = new List<(string, Action)> { (p.Visible ? "Ocultar do desktop" : "Adicionar", () => { _shell.SetVisible(id, !p.Visible); Load(); }) };
-            if (id is AppSettings.Clock or AppSettings.Today)
+            if (id is AppSettings.Clock or AppSettings.Today or AppSettings.Music)
                 actions.Insert(0, (p.AlwaysOnTop ? "Sempre visível: sim" : "Sempre visível: não", () => { p.AlwaysOnTop = !p.AlwaysOnTop; _shell.Apply(); }));
             WidgetList.Children.Add(Row(name, $"{about} · {(p.Visible ? "no desktop" : "oculto")}", [.. actions]));
         }
@@ -148,6 +162,14 @@ public partial class PanelWindow : Window, IDisposable
                 JukiStatus.Syncing => "sincronizando…",
                 _ => j.Message ?? "aguardando conexão",
             });
+        if (j.Connected)
+        {
+            var pending = j.PendingCount;
+            JukiStatusText.Text += "\nÚltima sincronização: " + (j.LastSync is { } at ? at.ToString("dd/MM HH:mm") : "ainda não houve") +
+                (pending > 0 ? $"\nMudanças esperando envio: {pending}" : "");
+        }
+        NoticeArea.Visibility = j.Notice is null ? Visibility.Collapsed : Visibility.Visible;
+        NoticeText.Text = j.Notice ?? "";
     }
 
     private async void Login(object sender, RoutedEventArgs e)
@@ -164,6 +186,20 @@ public partial class PanelWindow : Window, IDisposable
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { JukiStatusText.Text = "Sem conexão. Tente de novo."; }
         finally { LoginButton.IsEnabled = true; }
     }
+
+    private void DockClick(object sender, RoutedEventArgs e)
+    {
+        var s = _shell.Settings;
+        s.DockSize = D0.IsChecked == true ? 0 : D2.IsChecked == true ? 2 : 1;
+        s.DockMode = M1.IsChecked == true ? "visivel" : M2.IsChecked == true ? "recolher" : "atras";
+        s.DockRunning = RunningBox.IsChecked == true;
+        _shell.Apply();
+    }
+
+    private async void AlertsClick(object sender, RoutedEventArgs e) => await _shell.SetChatAlerts(AlertsBox.IsChecked == true);
+    private void DiscordClick(object sender, RoutedEventArgs e) => DiscordLink.Open();
+    private void DismissNotice(object sender, RoutedEventArgs e) => _shell.Juki.DismissNotice();
+    private void CopyDiagnostics(object sender, RoutedEventArgs e) => Clipboard.SetText(_shell.Media.Diagnose());
 
     private async void SyncNow(object sender, RoutedEventArgs e) => await _shell.Juki.SyncAsync();
 
@@ -197,6 +233,7 @@ public partial class PanelWindow : Window, IDisposable
         s.Use24Hours = Hours24.IsChecked == true;
         s.ShowSeconds = Seconds.IsChecked == true;
         s.DockMagnify = Magnify.IsChecked == true;
+        s.ReduceMotion = ReduceBox.IsChecked == true;
         _shell.Apply();
     }
 
@@ -230,6 +267,7 @@ public partial class PanelWindow : Window, IDisposable
     {
         _shell.SettingsChanged -= Load;
         _shell.Juki.Changed -= OnJuki;
+        _shell.Alerts.Changed -= OnAlerts;
         _list.Dispose();
     }
 }

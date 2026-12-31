@@ -113,6 +113,52 @@ internal static class Native
         return list;
     }
 
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
+    [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder name, ref int size);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, IntPtr extra);
+
+    private static string? ProcessPath(uint pid)
+    {
+        var h = OpenProcess(0x1000, false, pid); // consulta limitada
+        if (h == IntPtr.Zero) return null;
+        var name = new StringBuilder(1024);
+        var size = name.Capacity;
+        var ok = QueryFullProcessImageName(h, 0, name, ref size);
+        CloseHandle(h);
+        return ok ? name.ToString() : null;
+    }
+
+    /// <summary>Janelas que apareceriam na barra de tarefas, com o executável de cada uma.</summary>
+    public static List<(IntPtr Hwnd, string Title, string Path)> AppWindows()
+    {
+        var list = new List<(IntPtr, string, string)>();
+        EnumWindows((h, _) =>
+        {
+            if (!IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero) return true;
+            if (((long)GetWindowLongPtr(h, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0 || IsDesktop(h)) return true;
+            if (DwmGetWindowAttribute(h, 14, out var cloaked, 4) == 0 && cloaked != 0) return true; // UWP suspensa ou outra área virtual
+            GetWindowThreadProcessId(h, out var pid);
+            if (pid == Environment.ProcessId) return true;
+            var s = new StringBuilder(256);
+            GetWindowText(h, s, s.Capacity);
+            if (s.Length > 0 && ProcessPath(pid) is { } path) list.Add((h, s.ToString(), path));
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    /// <summary>Envia Win (+ tecla): abre o menu Iniciar ou as configurações rápidas do próprio Windows.</summary>
+    public static void WindowsKey(byte key = 0)
+    {
+        keybd_event(0x5B, 0, 0, IntPtr.Zero);
+        if (key != 0) { keybd_event(key, 0, 0, IntPtr.Zero); keybd_event(key, 0, 2, IntPtr.Zero); }
+        keybd_event(0x5B, 0, 2, IntPtr.Zero);
+    }
+
+    public static void Minimize(IntPtr hwnd) => ShowWindow(hwnd, 6);
+
     public static void Activate(IntPtr hwnd)
     {
         if (IsIconic(hwnd)) ShowWindow(hwnd, 9);

@@ -27,10 +27,10 @@ public sealed class TaskService(LumeStore store, JukiService juki, Func<DateOnly
     }
 
     /// <summary>Cria para hoje. Com o Juki conectado, a tarefa vai para lá (e aparece no celular).</summary>
-    public void Add(string title, DateOnly? date)
+    public void Add(string title, DateOnly? date, string? repeat = null)
     {
         if (string.IsNullOrWhiteSpace(title)) return;
-        Run(juki.Connected ? TaskSource.Juki : TaskSource.Local, TaskOp.Add(title, date));
+        Run(juki.Connected ? TaskSource.Juki : TaskSource.Local, TaskOp.Add(title, date, repeat));
     }
 
     public void SetDone(TaskItem t, bool done) => Run(t.Source, TaskOp.Done(t, done));

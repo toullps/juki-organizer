@@ -29,6 +29,9 @@ public sealed class Shell : IDisposable
     private readonly Native.WinEventProc _foregroundProc;
     private IntPtr _hook;
     private DockView _dock = null!;
+    private MusicCard _music = null!;
+    public AlertService Alerts { get; } = new();
+    public IntPtr LastForeground { get; set; }
     private TopBar _topBar = null!;
     private TodayViewModel _todayVm = null!, _barVm = null!;
     private TrayIcon _tray = null!;
@@ -64,7 +67,9 @@ public sealed class Shell : IDisposable
 
     public void Start()
     {
+        Motion.UserReduced = Settings.ReduceMotion;
         ApplyTheme();
+        Settings.Widget(AppSettings.Dock).AlwaysOnTop = Settings.DockMode != "atras";
         BuildWindows();
         _tray = new TrayIcon(this);
         _day = Tasks.Today;
@@ -72,7 +77,7 @@ public sealed class Shell : IDisposable
         _sync.Tick += async (_, _) => await Juki.SyncAsync();
         _fullscreen.Tick += (_, _) => CheckFullscreen();
         Juki.Changed += OnJukiChanged;
-        Media.Changed += Reschedule;
+        Media.Changed += OnMedia;
         SystemEvents.DisplaySettingsChanged += OnDisplays;
         SystemEvents.PowerModeChanged += OnPower;
         SystemEvents.TimeChanged += OnTimeChanged;
@@ -90,6 +95,7 @@ public sealed class Shell : IDisposable
         _sync.Start();
         _fullscreen.Start();
         _ = Media.StartAsync();
+        if (Settings.ChatAlerts) _ = Alerts.StartAsync(ask: false);
         _ = Juki.SyncAsync();
         if (_settingsFile.Recovered) _tray.Notify("As preferências estavam danificadas. Carreguei a última cópia íntegra.");
     }
@@ -112,9 +118,11 @@ public sealed class Shell : IDisposable
         _topBar = new TopBar();
         _topBar.Tasks.DataContext = _barVm;
         _topBar.Attach(this);
+        _music = new MusicCard(Media);
 
         Add(AppSettings.Clock, clockCard);
         Add(AppSettings.Today, today);
+        Add(AppSettings.Music, _music);
         Add(AppSettings.Dock, _dock);
         Add(AppSettings.TopBar, _topBar);
     }
@@ -127,13 +135,14 @@ public sealed class Shell : IDisposable
         w.PreviewKeyDown += EditKey;
         w.EditSurface.MouseLeftButtonDown += (_, e) => BeginDrag(w, e);
         w.EditSurface.MouseMove += (_, _) => Drag(w);
+        w.EditSurface.LostMouseCapture += (_, _) => w.Lift(false);
         w.EditSurface.MouseLeftButtonUp += (_, _) => w.EditSurface.ReleaseMouseCapture();
         w.EditSurface.MouseRightButtonUp += (_, e) => { Select(w.WidgetId); EditMenu(w); e.Handled = true; };
         _windows[id] = w;
     }
 
     private bool ShouldShow(string id) =>
-        !_hidden && Settings.Widget(id).Visible && (id != AppSettings.Dock || Settings.DockItems.Count > 0);
+        !_hidden && Settings.Widget(id).Visible && (id != AppSettings.Music || Media.HasMedia || Editing);
 
     public void ShowWidgets()
     {
@@ -142,8 +151,8 @@ public sealed class Shell : IDisposable
             var p = Settings.Widget(id);
             w.AlwaysOnTop = p.AlwaysOnTop;
             w.Zoom = Settings.TextScale;
-            if (!ShouldShow(id)) { w.Hide(); continue; }
-            w.Show();
+            if (!ShouldShow(id)) { w.Dismiss(); continue; }
+            w.Reveal();
             w.UpdateLayout();
             Place(w);
             w.ApplyZOrder();
@@ -199,6 +208,7 @@ public sealed class Shell : IDisposable
         else
         {
             Native.GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid != Environment.ProcessId) LastForeground = hwnd;
             if (pid != Environment.ProcessId) foreach (var w in _windows.Values.Where(w => w.IsVisible)) w.ApplyZOrder();
         }
         CheckFullscreen();
@@ -212,7 +222,7 @@ public sealed class Shell : IDisposable
         {
             if (!w.AlwaysOnTop || !ShouldShow(id)) continue;
             if (full && w.IsVisible) w.Hide();
-            else if (!full && !w.IsVisible) { w.Show(); Place(w); w.ApplyZOrder(); }
+            else if (!full && !w.IsVisible) { w.Reveal(); Place(w); w.ApplyZOrder(); }
         }
     }
 
@@ -229,14 +239,14 @@ public sealed class Shell : IDisposable
     }
 
     // ---------- edição de posição ----------
-    private static readonly string[] Editable = [AppSettings.Clock, AppSettings.Today, AppSettings.Dock];
+    private static readonly string[] Editable = [AppSettings.Clock, AppSettings.Today, AppSettings.Music, AppSettings.Dock];
 
     public void BeginEdit()
     {
         if (Editing) return;
         _hidden = false;
-        ShowWidgets();
         _beforeEdit = Editable.ToDictionary(id => id, id => Settings.Widget(id).Clone());
+        ShowWidgets();
         _editBar = new EditBar(this);
         _editBar.PreviewKeyDown += EditKey;
         _editBar.Closed += (_, _) => { if (Editing) EndEdit(false); };
@@ -276,6 +286,7 @@ public sealed class Shell : IDisposable
         Native.GetWindowRect(w.Handle, out var r);
         _grab = new Point(c.X - r.Left, c.Y - r.Top);
         w.EditSurface.CaptureMouse();
+        w.Lift(true);
         w.Focus();
         e.Handled = true;
     }
@@ -345,7 +356,7 @@ public sealed class Shell : IDisposable
         Item("Alinhar à direita", () => { (p.H, p.X) = (HAlign.Right, 56); Place(w); });
         Item("Alinhar ao topo", () => { (p.V, p.Y) = (VAlign.Top, 52); Place(w); });
         Item("Alinhar à base", () => { (p.V, p.Y) = (VAlign.Bottom, 16); Place(w); });
-        Item("Ocultar do desktop", () => { p.Visible = false; w.Hide(); });
+        Item("Ocultar do desktop", () => { p.Visible = false; w.Dismiss(); });
         menu.IsOpen = true;
     }
 
@@ -363,13 +374,21 @@ public sealed class Shell : IDisposable
             _topBar.Expand();
         }
         _topBar.Update();
+        _music.Player.Update();
+        Reschedule();
+    }
+
+    private void OnMedia()
+    {
+        if (_windows.TryGetValue(AppSettings.Music, out var w) && ShouldShow(AppSettings.Music) != w.IsVisible) ShowWidgets();
         Reschedule();
     }
 
     /// <summary>Um só temporizador: a cada segundo apenas quando algo na tela conta segundos.</summary>
     public void Reschedule()
     {
-        var fast = Settings.ShowSeconds || (Focus.Active && !Focus.Paused && !Focus.Finished) || (Media.Playing && _topBar.Expanded);
+        var fast = Settings.ShowSeconds || (Focus.Active && !Focus.Paused && !Focus.Finished) ||
+                   (Media.Playing && (_topBar.Expanded || (_windows.TryGetValue(AppSettings.Music, out var m) && m.IsVisible)));
         var wait = fast ? 1000 - DateTime.Now.Millisecond : (60 - DateTime.Now.Second) * 1000 - DateTime.Now.Millisecond;
         _tick.Stop();
         _tick.Interval = TimeSpan.FromMilliseconds(Math.Max(50, wait + 20));
@@ -389,6 +408,8 @@ public sealed class Shell : IDisposable
     /// <summary>Salva e reaplica aparência e visibilidade.</summary>
     public void Apply()
     {
+        Motion.UserReduced = Settings.ReduceMotion;
+        Settings.Widget(AppSettings.Dock).AlwaysOnTop = Settings.DockMode != "atras";
         Save();
         ApplyTheme();
         _dock.Rebuild();
@@ -489,6 +510,57 @@ public sealed class Shell : IDisposable
     private void OnSystemParameter(object? s, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(SystemParameters.HighContrast)) OnUi(ApplyTheme); }
     private void OnJukiChanged() => OnUi(() => { if (Juki.Status == JukiStatus.Synced) Tasks.Refresh(); });
 
+    public async Task SetChatAlerts(bool on)
+    {
+        Settings.ChatAlerts = on;
+        Save();
+        if (on) await Alerts.StartAsync(ask: true); else Alerts.Stop();
+    }
+
+    // ---------- capturas da compilação ----------
+    public void Preview(Action<string, FrameworkElement> shot)
+    {
+        Settings.FirstRunDone = true;
+        foreach (var exe in new[] { "explorer.exe", @"System32\notepad.exe", @"System32\cmd.exe", @"System32\mspaint.exe" })
+        {
+            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), exe);
+            if (File.Exists(path)) Settings.DockItems.Add(new DockEntry { Name = Path.GetFileNameWithoutExtension(path), Target = path });
+        }
+        Tasks.Add("Enviar orçamento (exemplo)", Tasks.Today);
+        Tasks.Add("Academia (exemplo)", Tasks.Today, "dias_uteis");
+        Tasks.Add("Ler capítulo (exemplo)", Tasks.Today);
+        BuildWindows();
+        Media.Preview();
+        Alerts.Preview();
+        ShowWidgets();
+        Tick();
+
+        void Take(string name)
+        {
+            foreach (var w in _windows.Values) w.UpdateLayout();
+            _app.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            foreach (var (id, w) in _windows) if (w.Content is FrameworkElement e) shot($"{name}-{id}", e);
+        }
+        Take("1");
+        _dock.PreviewPointer(4);
+        _topBar.Expand();
+        Take("2");
+        _topBar.ShowTab(4);
+        Take("3");
+        foreach (var section in new[] { "aparencia", "dock", "juki", "avisos" })
+        {
+            OpenPanel(section);
+            _panel!.UpdateLayout();
+            _app.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            shot("painel-" + section, (FrameworkElement)_panel.Content);
+        }
+        var editor = new TaskEditor(Tasks, null, "Exemplo");
+        editor.Show();
+        editor.UpdateLayout();
+        shot("editor", (FrameworkElement)editor.Content);
+        editor.Close();
+    }
+
     public void Quit() => _app.Shutdown();
 
     public void Dispose()
@@ -500,6 +572,7 @@ public sealed class Shell : IDisposable
         NetworkChange.NetworkAvailabilityChanged -= OnNetwork;
         SystemParameters.StaticPropertyChanged -= OnSystemParameter;
         Juki.Changed -= OnJukiChanged;
+        Alerts.Stop();
         if (_hook != IntPtr.Zero) Native.UnhookWinEvent(_hook);
         foreach (var w in _windows.Values) w.Close();
         _todayVm?.Dispose(); _barVm?.Dispose();

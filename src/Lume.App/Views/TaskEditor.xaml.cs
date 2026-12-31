@@ -19,7 +19,8 @@ public partial class TaskEditor : Window
         TimeBox.Text = item?.Time ?? "";
         NotesBox.Text = item?.Notes ?? "";
         (item?.Priority switch { "baixa" => P1, "media" => P2, "alta" => P3, _ => P0 }).IsChecked = true;
-        Loaded += (_, _) => TitleBox.Focus();
+        RepeatArea.Visibility = item is null ? Visibility.Visible : Visibility.Collapsed;
+        Loaded += (_, _) => { TitleBox.Focus(); if (Content is FrameworkElement body) Interop.Motion.Appear(body); };
     }
 
     private void Save(object sender, RoutedEventArgs e)
@@ -46,7 +47,9 @@ public partial class TaskEditor : Window
         if (_item is null)
         {
             var before = _tasks.All().Select(x => x.Key).ToHashSet();
-            _tasks.Add(title, date);
+            var repeat = new[] { R1, R2, R3, R4, R5 }.FirstOrDefault(r => r.IsChecked == true)?.Tag as string;
+            if (repeat is not null && date is null) { Error.Text = "Para repetir, escolha a data de início."; return; }
+            _tasks.Add(title, date, repeat);
             var created = _tasks.All().FirstOrDefault(x => !before.Contains(x.Key));
             if (created is not null && (time ?? priority ?? notes) is not null) _tasks.Edit(created, title, date, time, priority, notes);
         }

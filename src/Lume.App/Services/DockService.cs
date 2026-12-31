@@ -16,7 +16,7 @@ public static class DockService
     public static ImageSource? Icon(DockEntry e) => IsLink(e.Target) ? null : Native.ShellImage(e.Target);
 
     /// <summary>Executável por trás do atalho; null quando a associação seria ambígua (atalho com argumentos).</summary>
-    private static string? Executable(string target)
+    public static string? Executable(string target)
     {
         if (target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return target;
         if (!target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase)) return null;
@@ -34,10 +34,15 @@ public static class DockService
 
     private static readonly Dictionary<string, string?> Cache = [];
 
+    public static string? CachedExecutable(string target)
+    {
+        if (!Cache.TryGetValue(target, out var exe)) Cache[target] = exe = Executable(target);
+        return exe;
+    }
+
     public static List<(IntPtr Hwnd, string Title)> Windows(DockEntry e)
     {
-        if (!Cache.TryGetValue(e.Target, out var exe)) Cache[e.Target] = exe = Executable(e.Target);
-        if (exe is null) return [];
+        if (CachedExecutable(e.Target) is not { } exe) return [];
         var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe));
         var ids = processes.Select(p => (uint)p.Id).ToHashSet();
         foreach (var p in processes) p.Dispose();
