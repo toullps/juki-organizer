@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { heardOf } from '../../functions/api/lastfm';
 import * as A from './actions';
 import type { Db, Rec } from './model';
 import * as U from './us';
@@ -78,5 +79,22 @@ describe('us', () => {
   it('episódio com temporada fica em ordem e com nome', () => {
     expect(U.epOf({ season: 2, at: 1 })).toBeGreaterThan(U.epOf({ season: 1, at: 99 }));
     expect([U.epName(0), U.epName(4), U.epName(10_002), U.epName(30, '%'), U.epName(12, 'páginas')]).toEqual(['no começo', 'episódio 4', 'temporada 2, episódio 2', '30%', 'página 12']);
+  });
+});
+
+describe('Last.fm no us', () => {
+  it('aceita nome ou link e recusa o resto', () => {
+    expect(['https://www.last.fm/user/exemplo_1', 'last.fm/pt/user/exemplo-2?x=1', ' @exemplo '].map(U.lastfmUser)).toEqual(['exemplo_1', 'exemplo-2', 'exemplo']);
+    expect(['https://example.com/user/a', 'com espaço', ''].map(U.lastfmUser)).toEqual([undefined, undefined, undefined]);
+  });
+  it('cada conta vê o próprio perfil como seu', () => {
+    const r = row(U.LASTFM, 'item', { data: { list: U.LASTFM, title: 'quemcriou', note: 'aoutra' } });
+    expect(U.lastfmOf([r])).toMatchObject({ mine: 'quemcriou', theirs: 'aoutra' });
+    expect(U.lastfmOf([{ ...r, mine: false }])).toMatchObject({ mine: 'aoutra', theirs: 'quemcriou' });
+  });
+  it('lê o que toca agora sem levar imagem do Last.fm', () => {
+    const h = heardOf({ name: 'Faixa', url: 'https://www.last.fm/music/A/_/F', artist: { '#text': 'A' }, '@attr': { nowplaying: 'true' }, image: [{ '#text': 'https://lastfm.freetls.fastly.net/x.jpg' }] } as never);
+    expect(h).toEqual({ title: 'Faixa', artist: 'A', link: 'https://www.last.fm/music/A/_/F', now: true, at: undefined });
+    expect(heardOf({ name: 'X', url: 'javascript:alert(1)' })).toBeUndefined();
   });
 });

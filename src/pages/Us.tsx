@@ -4,10 +4,12 @@ import * as A from '../core/actions';
 import { addDays, niceTime, relativeDay } from '../core/dates';
 import { findLink } from '../core/link';
 import { settingsOf } from '../core/model';
-import { calm, firstEmoji, instant, local, of, seenByOther, shownAt, type UsCard, type UsRow } from '../core/us';
+import { calm, firstEmoji, instant, LASTFM, lastfmOf, lastfmUser, local, of, seenByOther, shownAt, type UsCard, type UsRow } from '../core/us';
+import type { Heard, Listener } from '../../functions/api/lastfm';
+import { cloud } from '../data/cloud';
 import { useNow, useSettings, useStore } from '../app/store';
 import { useUs, useUsPhoto } from '../app/us';
-import { Button, Card, DateInput, Empty, Field, Pick, Sheet, Toggle } from '../ui/kit';
+import { Button, Card, DateInput, Empty, Field, Icon, Pick, Sheet, Toggle } from '../ui/kit';
 import { ImageButton } from '../ui/photos';
 import { CardView, Extras, Keep, MusicPicker, songCard } from './Mandar';
 import { PageTitle } from './parts';
@@ -28,7 +30,7 @@ export function UsPage() {
     <PageTitle icon="us" title="us"><Button kind="text" onClick={() => setSheet(true)}>O que {u.name} vê</Button></PageTitle>
     {u.offline && <p className="fine">Sem conexão. O que você escrever sobe depois.</p>}
     <Pick className="us-tabs" label="Partes do us" value={tab} options={TABS.map((t) => [t, t] as const)} onPick={(t) => setTab(t ?? 'Mural')} />
-    {tab === 'Mural' ? <Mural /> : tab === 'Planos' ? <Planos /> : tab === 'Listas' ? <Listas /> : tab === 'Juntos' ? <Juntos /> : tab === 'Desejos' ? <Desejos /> : <Album />}
+    {tab === 'Mural' ? <div className="us-two"><div className="us-main"><Mural /></div><Listening /></div> : tab === 'Planos' ? <Planos /> : tab === 'Listas' ? <Listas /> : tab === 'Juntos' ? <Juntos /> : tab === 'Desejos' ? <Desejos /> : <Album />}
     {sheet && <Limits onClose={() => setSheet(false)} />}
   </>;
 }
@@ -42,6 +44,74 @@ function Door() {
   if (state === 'off') return <Card title="Um espaço só de vocês"><div className="stack"><p>Recados, fotos, músicas e coisas para fazer a dois. Só aparece o que alguém mandar. O resto do app continua só seu.</p><p className="fine">O convite vale 7 dias e pode ser cancelado.</p><div className="actions"><Button kind="main" disabled={busy} onClick={() => act('invite')}>Convidar</Button></div></div></Card>;
   if (mine) return <Card title="Convite enviado"><div className="stack"><p>Quando {name} aceitar, este espaço abre para as duas contas.</p><div className="actions"><Button disabled={busy} onClick={() => act('leave')}>Cancelar o convite</Button></div></div></Card>;
   return <Card title={`${name === 'a outra conta' ? 'Você recebeu um convite' : `${name} convidou você`}`}><div className="stack"><p>É um espaço só das duas contas, para recados, fotos, músicas e coisas a dois. Só aparece o que alguém mandar.</p><p className="fine">Quem administra o banco do app consegue abrir os dados pelo painel. Vale para qualquer coisa guardada aqui.</p><div className="actions"><Button kind="main" disabled={busy} onClick={() => act('accept')}>Aceitar</Button><Button kind="text" disabled={busy} onClick={() => act('leave')}>Agora não</Button></div></div></Card>;
+}
+
+/** O que os dois andam ouvindo. Atualiza enquanto a página está aberta. */
+function Listening() {
+  const { items, name, quiet } = useUs();
+  const { mine, theirs } = lastfmOf(items);
+  const [got, set] = useState<Listener[]>();
+  const [fail, setFail] = useState<'net' | 'key'>();
+  const [edit, setEdit] = useState(false);
+  const users = [theirs, mine].filter((u): u is string => !!u), key = users.join(' ');
+  useEffect(() => {
+    if (!key) return;
+    let on = true;
+    const load = () => { if (!document.hidden) hearing(key.split(' ')).then((p) => { if (on) { set(p); setFail(undefined); } }, (e: Error) => on && setFail(e.message === '503' ? 'key' : 'net')); };
+    load();
+    const t = window.setInterval(load, 60_000);
+    document.addEventListener('visibilitychange', load);
+    return () => { on = false; window.clearInterval(t); document.removeEventListener('visibilitychange', load); };
+  }, [key]);
+  if (quiet) return null;
+  return <section className="us-fm" aria-label="Ouvindo">
+    <header><h2>Ouvindo</h2><Button kind="text" className="mini" onClick={() => setEdit(true)}>{users.length ? 'mudar' : 'pôr o Last.fm'}</Button></header>
+    {!users.length && <p className="fine">Mostra aqui o que vocês dois andam ouvindo no Last.fm.</p>}
+    {users.map((u) => <Listens key={u} who={u === mine ? 'Você' : name} user={u} p={got?.find((x) => x.user.toLowerCase() === u.toLowerCase())} fail={fail} />)}
+    {!!got && <p className="fine us-by"><a href="https://www.last.fm" target="_blank" rel="noreferrer noopener">powered by AudioScrobbler and Last.fm</a>. Capas do Spotify.</p>}
+    {edit && <LastfmSheet onClose={() => setEdit(false)} />}
+  </section>;
+}
+function Listens({ who, user, p, fail }: { who: string; user: string; p?: Listener; fail?: 'net' | 'key' }) {
+  const when = useWhen();
+  const [first, ...rest] = p?.tracks ?? [];
+  const link = (t: Heard) => <a href={t.link} target="_blank" rel="noreferrer noopener">{t.title}</a>;
+  return <section className="us-hear">
+    <h3><a href={`https://www.last.fm/user/${user}`} target="_blank" rel="noreferrer noopener">{who}</a></h3>
+    {!p ? <p className="fine">{fail === 'key' ? <a href={`https://www.last.fm/user/${user}`} target="_blank" rel="noreferrer noopener">ver o perfil no Last.fm</a> : fail ? 'Não consegui abrir o Last.fm agora.' : 'Procurando…'}</p>
+      : p.error ? <p className="fine">{p.error === 'hidden' ? 'As músicas recentes estão escondidas neste perfil.' : p.error === 'missing' ? 'Não achei este perfil.' : 'O Last.fm não respondeu agora.'}</p>
+      : !first ? <p className="fine">Nada por aqui ainda.</p>
+      : <><div className="us-now">{first.cover && first.listen ? <a href={first.listen} target="_blank" rel="noreferrer noopener" aria-label={`Ouvir ${first.title} no Spotify`}><img src={first.cover} alt="" referrerPolicy="no-referrer" /></a> : <span className="us-pic"><Icon name="musica" /></span>}<div><b>{link(first)}</b><span>{first.artist}</span><small className={first.now ? 'on' : ''}>{first.now ? 'tocando agora' : first.at ? when(first.at) : ''}</small></div></div>
+        <ul>{rest.slice(0, 4).map((t, i) => <li key={`${t.link}${i}`}><span>{link(t)}</span><small>{t.artist}</small></li>)}</ul>
+        {p.top.length > 0 && <p className="fine us-top">Na semana: {p.top.join(', ')}</p>}</>}
+  </section>;
+}
+function LastfmSheet({ onClose }: { onClose: () => void }) {
+  const { us, items, name } = useUs();
+  const store = useStore();
+  const now = lastfmOf(items);
+  const [mine, setMine] = useState(now.mine ?? '');
+  const [theirs, setTheirs] = useState(now.theirs ?? '');
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const a = mine.trim() ? lastfmUser(mine) : '', b = theirs.trim() ? lastfmUser(theirs) : '';
+    if (a === undefined || b === undefined) return store.say('Use o nome do perfil ou o link do Last.fm.');
+    const own = now.row?.mine ?? true;
+    us.put('item', { list: LASTFM, title: own ? a : b, note: own ? b : a }, {}, LASTFM);
+    onClose();
+  };
+  return <Sheet title="Last.fm" onClose={onClose}><form className="stack" onSubmit={save}>
+    <Field label="O seu">{(x) => <input id={x} autoCapitalize="none" placeholder="Nome ou link do perfil" value={mine} onChange={(e) => setMine(e.target.value)} />}</Field>
+    <Field label={`O de ${name}`}>{(x) => <input id={x} autoCapitalize="none" placeholder="Nome ou link do perfil" value={theirs} onChange={(e) => setTheirs(e.target.value)} />}</Field>
+    <p className="fine">Aparece só o que já é público no perfil. Para tirar, apague o nome.</p>
+    <div className="actions"><Button kind="main" type="submit">Guardar</Button></div>
+  </form></Sheet>;
+}
+async function hearing(users: string[]): Promise<Listener[]> {
+  const token = (await cloud?.auth.getSession())?.data.session?.access_token;
+  const r = await fetch(`/api/lastfm?${new URLSearchParams(users.map((u) => ['u', u]))}`, { headers: { Authorization: `Bearer ${token ?? ''}` }, signal: AbortSignal.timeout(20_000) });
+  if (!r.ok || !/json/.test(r.headers.get('content-type') ?? '')) throw new Error(String(r.status));
+  return ((await r.json()) as { people: Listener[] }).people;
 }
 
 function Mural() {
@@ -153,7 +223,7 @@ function Limits({ onClose }: { onClose: () => void }) {
   const [look, setLook] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const open = seenByOther(items, new Date().toISOString()), seen = open.filter((i) => i.kind === 'post').reverse();
-  const also = ([['wish', 'desejos'], ['watch', 'séries e leituras'], ['progress', 'onde você está nelas'], ['note', 'comentários já abertos'], ['busy', 'horários ocupados'], ['focus', 'foco ligado'], ['plan', 'planos'], ['item', 'itens de lista'], ['voucher', 'vales']] as const).filter(([k]) => open.some((i) => i.kind === k)).map(([, n]) => n);
+  const also = ([['wish', 'desejos'], ['watch', 'séries e leituras'], ['progress', 'onde você está nelas'], ['note', 'comentários já abertos'], ['busy', 'horários ocupados'], ['focus', 'foco ligado'], ['plan', 'planos'], ['item', 'itens de lista'], ['voucher', 'vales']] as const).filter(([k]) => open.some((i) => i.kind === k && i.id !== LASTFM)).map(([, n]): string => n).concat(lastfmOf(items).mine ? ['seu Last.fm'] : []);
   const file = async () => {
     const photos: Record<string, string> = {};
     for (const i of items) if (i.data.photo) { const d = await us.photo(i.data.photo); if (d) photos[i.data.photo] = d; }
