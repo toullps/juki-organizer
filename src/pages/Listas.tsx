@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import * as A from '../core/actions';
 import { relativeDay, toDay } from '../core/dates';
 import { habitDue, habits, isLive, itemsOn, nextItem, taskView, type TaskView } from '../core/items';
@@ -10,14 +10,16 @@ import { useUi, usePatch } from '../app/ui';
 import { AutoText, Button, Card, Empty, Pick } from '../ui/kit';
 import { HabitRow, PageTitle, TaskList } from './parts';
 
-const CONVERT: [A.ConvertTo, string][] = [['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['note', 'Anotação'], ['wish', 'Desejo']];
+const CONVERT: [A.ConvertTo, string][] = [['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['note', 'Anotação'], ['wish', 'Desejo'], ['media', 'Biblioteca'], ['goal', 'Meta']];
 const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 
 export function Caixa() {
+  const go = useNavigate();
   const db = useDb();
   const store = useStore();
   const ui = useUi();
   const { today } = useNow();
+  const [wide, setWide] = useState<string>();
   const [old, setOld] = useState(false);
   const items = all(db, 'inbox').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const open = items.filter((i) => i.status === 'open');
@@ -28,6 +30,9 @@ export function Caixa() {
     if (r.kind === 'task') return () => ui.task(r.id);
     if (r.kind === 'event') return () => ui.event(r.id);
     if (r.kind === 'habit') return () => ui.habit(r.id);
+    if (r.kind === 'wish') return () => ui.wish(r.id);
+    if (r.kind === 'media') return () => ui.media(r.id);
+    if (r.kind === 'goal') return () => go(`/metas/${r.id}`);
     return undefined;
   };
   return (
@@ -37,7 +42,8 @@ export function Caixa() {
         <li key={i.id} className="card">
           <p className="pre">{isLink(i.text) ? <a href={i.text.trim()} target="_blank" rel="noreferrer">{i.text.trim()}</a> : i.text}</p>
           <small>{relativeDay(toDay(new Date(i.createdAt)), today)}</small>
-          <div className="pick" role="group" aria-label="Transformar em">{CONVERT.map(([to, n]) => <button type="button" key={to} onClick={() => { const [made] = store.run((d, c) => A.convertInbox(d, c, i, to), `Virou ${n.toLowerCase()}`); if (to === 'event') ui.event(made.id); }}>{n}</button>)}
+          <div className="pick" role="group" aria-label="Transformar em">{CONVERT.filter((_, n) => wide === i.id || n < 2).map(([to, n]) => <button type="button" key={to} onClick={() => { const [made] = store.run((d, c) => A.convertInbox(d, c, i, to), `Virou ${n.toLowerCase()}`); if (to === 'event') ui.event(made.id); if (to === 'media') ui.media(made.id); }}>{n}</button>)}
+            {wide !== i.id && <button type="button" onClick={() => setWide(i.id)}>Outra coisa</button>}
             <button type="button" className="ghost" onClick={() => store.run(() => [{ ...i, status: 'archived' }], 'Arquivado')}>Arquivar</button></div>
         </li>))}</ul>
         : <Empty icon="caixa">Tudo que você anotar rápido cai aqui. Organizar pode ficar para depois.</Empty>}

@@ -25,12 +25,14 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
   const save = (f: Partial<Task>) => patch('task', t.id, f);
   const live = isLive(t);
   const projects = all(db, 'project').filter((p) => p.status === 'open' || p.id === t.projectId);
+  const goals = all(db, 'goal').filter((g) => g.status === 'open' || g.id === t.goalId);
+  const topics = all(db, 'topic').filter((g) => g.status === 'open' || g.id === t.topicId);
   const others = all(db, 'task').filter((x) => x.id !== t.id && (isLive(x) || t.dependsOn?.includes(x.id)));
   const waiting = blockers(db, t);
   const steps = t.steps ?? [];
   const chosenArea = areas.includes(t.area ?? '') || !t.area ? areas : [...areas, t.area];
   return (
-    <Sheet title={item.done ? 'Tarefa feita' : 'Tarefa'} onClose={onClose}>
+    <Sheet title={item.done ? 'Tarefa feita' : t.what ? { work: 'Entrega', exam: 'Prova', reading: 'Leitura' }[t.what] : 'Tarefa'} onClose={onClose}>
       <div className="stack">
         <AutoText className="big" aria-label="Título" required value={t.title} onSave={(title) => save({ title })} />
         {waiting.length > 0 && !item.done && <p className="note">Esta tarefa espera por "{waiting[0].title}".</p>}
@@ -65,6 +67,8 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
             <Field label="Prioridade">{() => <Pick label="Prioridade" clearable value={t.priority} options={[[1, 'Alta'], [2, 'Média'], [3, 'Baixa']]} onPick={(priority) => save({ priority })} />}</Field>
             <Field label="Área">{() => <Pick label="Área" clearable value={t.area} options={chosenArea.map((a) => [a, a] as const)} onPick={(area) => save({ area })} />}</Field>
             {projects.length > 0 && <Field label="Projeto">{(id) => <select id={id} value={t.projectId ?? ''} onChange={(e) => save({ projectId: e.target.value || undefined })}><option value="">Nenhum</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>}
+            {goals.length > 0 && <Field label="Meta">{(id) => <select id={id} value={t.goalId ?? ''} onChange={(e) => save({ goalId: e.target.value || undefined })}><option value="">Nenhuma</option>{goals.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>}
+            {topics.length > 0 && <Field label="Estudo ou trabalho">{(id) => <select id={id} value={t.topicId ?? ''} onChange={(e) => save({ topicId: e.target.value || undefined })}><option value="">Nenhum</option>{topics.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>}
             {others.length > 0 && <Field label="Só depois de">{(id) => <select id={id} value={t.dependsOn?.[0] ?? ''} onChange={(e) => save({ dependsOn: e.target.value ? [e.target.value] : undefined })}><option value="">Nada</option>{others.filter((o) => !get(db, 'task', o.id)?.dependsOn?.includes(t.id)).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</select>}</Field>}
             <Field label="Descrição">{(id) => <AutoText id={id} multiline value={t.description ?? ''} onSave={(v) => save({ description: v || undefined })} />}</Field>
             {live && !item.done && <Field label="Já fiz em outro dia">{(id) => <DateInput id={id} max={today} value="" onPick={(on) => { if (on && on <= today) { store.run((d, c) => A.completeTask(d, c, item, on), 'Registrada com a data certa'); onClose(); } }} />}</Field>}

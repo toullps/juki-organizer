@@ -3,9 +3,9 @@ import { addDays, longDay, range, weekStart, WEEKDAYS, weekday } from '../core/d
 import { habitCounts, habitDue, logOf } from '../core/items';
 import { get, type Habit } from '../core/model';
 import { describeRule } from '../core/recurrence';
-import { useDb, useNow, useStore } from '../app/store';
+import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch } from '../app/ui';
-import { AutoText, Button, Field, Sheet } from '../ui/kit';
+import { AutoText, Button, Field, Pick, Sheet } from '../ui/kit';
 import { RuleEditor } from './parts';
 
 export function HabitSheet({ id, onClose }: { id: string; onClose: () => void }) {
@@ -13,6 +13,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   const store = useStore();
   const patch = usePatch();
   const { today } = useNow();
+  const { areas } = useSettings();
   const h = get(db, 'habit', id);
   if (!h) return null;
   const save = (f: Partial<Habit>, m?: string) => patch('habit', id, f, m);
@@ -53,6 +54,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
               <Field label="Horário">{(x) => <input id={x} type="time" value={h.time ?? ''} onChange={(e) => save({ time: e.target.value || undefined })} />}</Field>
               <Field label="Rotina" hint="Junta hábitos com o mesmo nome">{(x) => <AutoText id={x} placeholder="Ex.: manhã" value={h.routine ?? ''} onSave={(v) => save({ routine: v.trim() || undefined })} />}</Field>
             </div>
+            <Field label="Área">{() => <Pick label="Área" clearable value={h.area} options={areas.map((a) => [a, a] as const)} onPick={(area) => save({ area })} />}</Field>
             <div className="actions quiet"><Button kind="text" onClick={() => { store.run((_, c) => A.remove(c, h), 'Hábito apagado'); onClose(); }}>Apagar</Button></div>
           </div>
         </details>

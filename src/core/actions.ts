@@ -1,6 +1,8 @@
 import { addDays, clock, toDay, type Day } from './dates';
 import { habitCounts, itemsOn, logId, logOf, occId, occurrenceOf, type TaskItem } from './items';
+import { newGoal } from './goals';
 import { grant, revoke } from './ledger';
+import { lastShelf, newMedia } from './library';
 import {
   all, DEFAULT_SETTINGS, get, SETTINGS_ID, settingsOf,
   type Base, type CalEvent, type DayState, type Db, type Focus, type Habit, type HabitLog, type Inbox, type Note, type Occurrence, type Project, type Rec, type Settings, type Step, type Task, type Wish,
@@ -84,7 +86,7 @@ export function toggleStage(db: Db, c: Ctx, p: Project, stageId: string): Change
 export function setProjectStatus(db: Db, c: Ctx, p: Project, status: Project['status']): Change {
   const source = `project:${p.id}`;
   const pts = status === 'done' ? grant(db, c, 'project', source, p.name, c.today) : p.status === 'done' && status !== 'archived' ? revoke(db, c, source) : [];
-  return [{ ...p, status }, ...pts];
+  return [{ ...p, status, doneOn: status === 'done' ? c.today : status === 'archived' ? p.doneOn : undefined }, ...pts];
 }
 /** Sessões de 5 minutos ou mais pontuam. Terminar o tempo nunca conclui a tarefa. */
 export function logFocus(db: Db, c: Ctx, label: string, minutes: number, taskId?: string): Change {
@@ -94,7 +96,7 @@ export function logFocus(db: Db, c: Ctx, label: string, minutes: number, taskId?
 }
 
 export const newWish = (c: Ctx, title: string, extra: Partial<Wish> = {}): Wish => ({ ...c.base(), kind: 'wish', status: 'want', ...extra, title: title.trim() });
-export type ConvertTo = 'task' | 'event' | 'project' | 'habit' | 'note' | 'wish';
+export type ConvertTo = 'task' | 'event' | 'project' | 'habit' | 'note' | 'wish' | 'goal' | 'media';
 /** O texto original continua na caixa de entrada, ligado ao registro novo. */
 export function convertInbox(db: Db, c: Ctx, item: Inbox, to: ConvertTo, date?: Day): Change {
   const title = first(item.text);
@@ -104,6 +106,8 @@ export function convertInbox(db: Db, c: Ctx, item: Inbox, to: ConvertTo, date?: 
       : to === 'project' ? { ...newProject(c, title), description: rest }
         : to === 'habit' ? newHabit(db, c, title)
           : to === 'wish' ? newWish(c, title, { why: rest })
+          : to === 'goal' ? { ...newGoal(c, title), why: rest }
+          : to === 'media' ? { ...newMedia(c, lastShelf(db), title), note: rest }
           : newNote(c, item.text);
   return [made, { ...item, status: 'converted', convertedTo: made.id }];
 }

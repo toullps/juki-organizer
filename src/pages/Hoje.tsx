@@ -11,6 +11,7 @@ import { useDb, useNow, useSettings, useSnap, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { Button, Card, Icon, LineBow, Pick } from '../ui/kit';
 import { usePhoto } from '../ui/photos';
+import { Chooser } from './Biblioteca';
 import { TaskList } from './parts';
 
 const hello = (time: string) => (time < '05:00' ? 'boa madrugada' : time < '12:00' ? 'bom dia' : time < '18:00' ? 'boa tarde' : 'boa noite');
@@ -154,6 +155,7 @@ function Spot({ energy }: { energy: Energy }) {
   const { today, time } = useNow();
   const [minutes, setMinutes] = useState<number>();
   const [skipped, skip] = useState<string[]>([]);
+  const [fun, setFun] = useState(false);
   const [anyway, setAnyway] = useState(false);
   const busy = busyNow(db, { today, time });
   const options = suggest(db, { today, time, energy, minutes });
@@ -175,7 +177,7 @@ function Spot({ energy }: { energy: Energy }) {
       </> : <>
         <p>{minutes || energy < 3 ? 'nada combina com esse momento' : 'tudo tranquilo por aqui'}</p>
         <h3>{all(db, 'task').length ? 'Pode descansar' : 'O que está na sua cabeça?'}</h3>
-        <div className="actions"><Button kind="main" onClick={() => ui.capture()}>anotar algo</Button></div>
+        <div className="actions"><Button kind="main" onClick={() => ui.capture()}>anotar algo</Button>{all(db, 'media').some((m) => m.status !== 'done') && <Button kind="text" onClick={() => setFun(true)}>algo para relaxar</Button>}</div>{fun && <Chooser onClose={() => setFun(false)} />}
       </>}
       <div className="spot-time"><span>tenho</span><Pick label="Tempo disponível" clearable value={minutes} options={[[5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 h']]} onPick={(m) => { setMinutes(m); skip([]); }} /></div>
     </div>

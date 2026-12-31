@@ -6,14 +6,15 @@ import { useStore } from './store';
 import { Capture } from '../pages/Capture';
 import { TaskSheet } from '../pages/TaskSheet';
 import { EventSheet } from '../pages/EventSheet';
+import { MediaSheet } from '../pages/Biblioteca';
 import { MoneySheet } from '../pages/MoneySheet';
 import { WishSheet } from '../pages/Wishlist';
 import { HabitSheet } from '../pages/HabitSheet';
 
-export type Target = 'inbox' | 'task' | 'event' | 'habit' | 'project' | 'note' | 'money' | 'wish';
-export interface CaptureOptions { to?: Target; date?: Day; area?: string; projectId?: string }
-type Open = { type: 'capture'; options: CaptureOptions } | { type: 'task'; key: string } | { type: 'event'; id: string } | { type: 'habit' | 'money' | 'wish'; id: string };
-interface Ui { capture: (o?: CaptureOptions) => void; task: (key: string) => void; event: (id: string) => void; habit: (id: string) => void; money: (id: string) => void; wish: (id: string) => void; close: () => void }
+export type Target = 'inbox' | 'task' | 'event' | 'habit' | 'project' | 'note' | 'money' | 'wish' | 'goal' | 'media';
+export interface CaptureOptions { to?: Target; date?: Day; area?: string; projectId?: string; goalId?: string; topicId?: string; what?: 'work' | 'exam' | 'reading' }
+type Open = { type: 'capture'; options: CaptureOptions } | { type: 'task'; key: string } | { type: 'event'; id: string } | { type: 'habit' | 'money' | 'wish' | 'media'; id: string };
+interface Ui { capture: (o?: CaptureOptions) => void; task: (key: string) => void; event: (id: string) => void; habit: (id: string) => void; money: (id: string) => void; wish: (id: string) => void; media: (id: string) => void; close: () => void }
 const C = createContext<Ui | null>(null);
 export const useUi = () => useContext(C)!;
 
@@ -26,6 +27,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     habit: (id) => set({ type: 'habit', id }),
     money: (id) => set({ type: 'money', id }),
     wish: (id) => set({ type: 'wish', id }),
+    media: (id) => set({ type: 'media', id }),
     close: () => set(undefined),
   }), []);
   return (
@@ -37,6 +39,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       {open?.type === 'habit' && <HabitSheet key={open.id} id={open.id} onClose={ui.close} />}
       {open?.type === 'money' && <MoneySheet key={open.id} id={open.id} onClose={ui.close} />}
       {open?.type === 'wish' && <WishSheet key={open.id} id={open.id} onClose={ui.close} />}
+      {open?.type === 'media' && <MediaSheet key={open.id} id={open.id} onClose={ui.close} />}
     </C.Provider>
   );
 }

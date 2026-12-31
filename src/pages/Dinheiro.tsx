@@ -76,6 +76,8 @@ function Summary({ onCards }: { onCards: () => void }) {
   const { budgets } = useSettings();
   const { today } = useNow();
   const o = M.overview(db, today);
+  // Sem nunca ter dito o saldo, um gasto deixaria o disponível negativo sem sentido.
+  const unknown = !all(db, 'money').some((m) => m.adjust) && o.free <= 0;
   const [fix, setFix] = useState(false);
   const [month, setMonth] = useState(today.slice(0, 7));
   const spent = M.spentIn(db, month, today);
@@ -88,8 +90,8 @@ function Summary({ onCards }: { onCards: () => void }) {
     extra={l.occ && l.date < today ? <Button kind="text" className="mini" aria-label={`Pular ${l.money.title} deste mês`} onClick={() => store.run((_, c) => M.skipLine(c, l), 'Pulado desta vez')}>pular</Button> : undefined} />;
   return (
     <div className="columns">
-      <Card title="Disponível" icon="moeda" action={M.hasMoney(db) && <Button kind="text" onClick={() => setFix(!fix)}>acertar saldo</Button>}>
-        {!M.hasMoney(db) || fix ? <div className="stack tight"><p>Quanto você tem na conta agora?</p><MoneyInput label="Saldo na conta agora" value={fix ? o.account : undefined} onSave={(v) => { if (v !== undefined) { store.run((d, c) => M.setAccount(d, c, v), 'Saldo acertado'); setFix(false); } }} />{fix && <p className="fine">Contando o que está nas reservas.</p>}</div>
+      <Card title="Disponível" icon="moeda" action={!unknown && <Button kind="text" onClick={() => setFix(!fix)}>acertar saldo</Button>}>
+        {unknown || fix ? <div className="stack tight"><p>Quanto você tem na conta agora?</p><MoneyInput label="Saldo na conta agora" value={fix ? o.account : undefined} onSave={(v) => { if (v !== undefined) { store.run((d, c) => M.setAccount(d, c, v), 'Saldo acertado'); setFix(false); } }} />{fix && <p className="fine">Contando o que está nas reservas.</p>}</div>
           : <p className="number">{M.brl(o.free)}</p>}
         <dl className="facts"><div><dt>Guardado</dt><dd>{M.brl(o.reserved)}</dd></div><div><dt>A pagar até o fim do mês</dt><dd>{M.brl(o.toPay)}</dd></div><div><dt>A receber</dt><dd>{M.brl(o.toGet)}</dd></div><div className="sum"><dt>Deve sobrar</dt><dd>{M.brl(o.after)}</dd></div></dl>
       </Card>

@@ -7,7 +7,7 @@ import { balance } from '../core/ledger';
 import { all, settingsOf, type Rec, type Reward, type Settings } from '../core/model';
 import { cloud } from '../data/cloud';
 import { Local } from '../data/local';
-import { MODULES } from '../app/modules';
+import { isOn, MODULES, toggleModule } from '../app/modules';
 import { useDb, useSettings, useSnap, useStore } from '../app/store';
 import { AutoText, Button, Card, Field, Icon, Pick, Toggle } from '../ui/kit';
 import { PhotoPicker } from '../ui/photos';
@@ -20,6 +20,7 @@ export function Pontos() {
   const [limit, setLimit] = useState(30);
   return (
     <>
+      <p><Link className="btn text back" to="/evolucao">‹ Evolução</Link></p>
       <PageTitle icon="pontos" title="XP e pontos" />
       <div className="columns">
         <Card title="XP de evolução"><p className="number">{xp}</p><p className="fine">Só cresce com o que você faz. Nunca é gasto.</p></Card>
@@ -30,11 +31,12 @@ export function Pontos() {
     </>
   );
 }
-const REWARDS: [Reward, string][] = [['habit', 'Hábito'], ['task', 'Tarefa'], ['stage', 'Etapa de projeto'], ['focus', 'Sessão de foco'], ['project', 'Projeto concluído']];
+const REWARDS: [Reward, string][] = [['habit', 'Hábito'], ['task', 'Tarefa'], ['stage', 'Etapa de projeto'], ['focus', 'Sessão de foco'], ['project', 'Projeto concluído'], ['goal', 'Meta alcançada'], ['review', 'Revisão'], ['hobby', 'Terminar algo da biblioteca']];
 const NAMES: Partial<Record<Rec['kind'], (r: never) => string>> = {
   task: (r: { title: string }) => r.title, event: (r: { title: string }) => r.title, habit: (r: { name: string }) => r.name,
   project: (r: { name: string }) => r.name, note: (r: { text: string }) => r.text || 'Anotação vazia', inbox: (r: { text: string }) => r.text,
   money: (r: { title: string }) => r.title, card: (r: { name: string }) => r.name, debt: (r: { name: string }) => r.name, wish: (r: { title: string }) => r.title, treat: (r: { title: string }) => r.title,
+  media: (r: { title: string }) => r.title, goal: (r: { name: string }) => r.name, topic: (r: { name: string }) => r.name, win: (r: { text: string }) => r.text,
 };
 export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const db = useDb();
@@ -94,9 +96,10 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         {s.work && <><div className="pick" role="group" aria-label="Dias de trabalho">{WEEKDAYS.map((n, d) => <button type="button" key={d} aria-label={n} aria-pressed={s.work!.days.includes(d)} onClick={() => save({ work: { ...s.work!, days: s.work!.days.includes(d) ? s.work!.days.filter((x) => x !== d) : [...s.work!.days, d] } })}>{n.slice(0, 3)}</button>)}</div>
           <div className="two"><Field label="Das">{(x) => <input id={x} type="time" value={s.work!.start} onChange={(e) => e.target.value && save({ work: { ...s.work!, start: e.target.value } })} />}</Field><Field label="Às">{(x) => <input id={x} type="time" value={s.work!.end} onChange={(e) => e.target.value && save({ work: { ...s.work!, end: e.target.value } })} />}</Field></div></>}
         <Field label="Categorias de gasto" hint="Separe por vírgula">{(x) => <AutoText id={x} value={s.spend.join(', ')} onSave={(v) => save({ spend: [...new Set(v.split(',').map((a) => a.trim()).filter(Boolean))] })} />}</Field>
+        <Field label="Coleções da biblioteca" hint="As suas, separadas por vírgula">{(x) => <AutoText id={x} value={s.shelves.join(', ')} onSave={(v) => save({ shelves: [...new Set(v.split(',').map((a) => a.trim()).filter(Boolean))] })} />}</Field>
         <Field label="Áreas da vida" hint="Separe por vírgula">{(x) => <AutoText id={x} value={s.areas.join(', ')} onSave={(v) => save({ areas: [...new Set(['Casa', ...v.split(',').map((a) => a.trim()).filter(Boolean)])] })} />}</Field>
       </div></Card>
-      <Card title="Menu"><ul className="rows">{order.map((m, n) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button kind="text" className="mini" disabled={n === 0} aria-label={`Subir ${m.name}`} onClick={() => swap(n)}>↑</Button><Button kind="text" className="mini" onClick={() => save({ hidden: s.hidden.includes(m.id) ? s.hidden.filter((h) => h !== m.id) : [...s.hidden, m.id] })}>{s.hidden.includes(m.id) ? 'mostrar' : 'esconder'}</Button></li>)}</ul></Card>
+      <Card title="Menu"><ul className="rows">{order.map((m, n) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button kind="text" className="mini" disabled={n === 0} aria-label={`Subir ${m.name}`} onClick={() => swap(n)}>↑</Button><Button kind="text" className="mini" aria-label={`${isOn(m, s) ? 'Esconder' : 'Mostrar'} ${m.name}`} onClick={() => save(toggleModule(m, s))}>{isOn(m, s) ? 'esconder' : 'mostrar'}</Button></li>)}</ul></Card>
       <Card title="XP e pontos"><div className="stack">
         <Toggle label="Usar XP e pontos" hint="Desligar não apaga o que já ganhou" on={s.game} onChange={(game) => save({ game })} />
         {s.game && <div className="rewards">{REWARDS.map(([k, n]) => <Field key={k} label={n}>{(x) => <input id={x} type="number" min={0} max={1000} value={s.rewards[k]} onChange={(e) => save({ rewards: { ...settingsOf(store.db).rewards, [k]: Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0))) } })} />}</Field>)}</div>}

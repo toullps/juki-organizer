@@ -182,7 +182,6 @@ export const setAccount = (db: Db, c: Ctx, cents: number): Change => {
   const gap = cents - account(db);
   return gap ? [newMoney(c, { title: 'Acerto do saldo', cents: Math.abs(gap), flow: gap > 0 ? 'in' : 'out', adjust: true })] : [];
 };
-export const hasMoney = (db: Db) => all(db, 'money').length > 0;
 
 export interface Spent { id: string; money: Money; date: Day; cents: number; label: string }
 /** Gastos do mês, sem contar duas vezes: no cartão valem as compras e parcelas, nunca o pagamento da fatura. */
@@ -225,5 +224,6 @@ export function buyWish(db: Db, c: Ctx, w: Wish, register?: { cents: number; car
   const has = all(db, 'money').some((m) => m.wishId === w.id);
   const cost: Rec[] = register && register.cents > 0 && !has ? [newMoney(c, { title: w.title, cents: register.cents, flow: 'out', category: 'Compras', cardId: register.cardId, times: register.cardId ? register.times : undefined, wishId: w.id })] : [];
   const release = jar && register ? moveJar(db, c, jar.id, -jarBalance(db, jar.id)) : [];
-  return [{ ...w, status: 'got' }, ...cost, ...release];
+  const media = get(db, 'media', w.mediaId);
+  return [{ ...w, status: 'got' }, ...cost, ...release, ...(media ? [{ ...media, owned: true }] : [])];
 }

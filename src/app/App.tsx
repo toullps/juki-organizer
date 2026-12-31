@@ -3,6 +3,11 @@ import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-
 import { Agenda } from '../pages/Agenda';
 import { Ajustes, Pontos } from '../pages/Ajustes';
 import { BoasVindas, Login } from '../pages/Entrada';
+import { Area, Areas } from '../pages/Areas';
+import { Biblioteca } from '../pages/Biblioteca';
+import { Topico, Topicos } from '../pages/Estudos';
+import { Evolucao, Revisoes } from '../pages/Evolucao';
+import { Meta, Metas } from '../pages/Metas';
 import { Dinheiro } from '../pages/Dinheiro';
 import { Loja } from '../pages/Loja';
 import { Wishlist } from '../pages/Wishlist';
@@ -11,10 +16,12 @@ import { Hoje } from '../pages/Hoje';
 import { Caixa, Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
 import { Projeto, Projetos } from '../pages/Projetos';
 import { Retorno } from '../pages/Retorno';
+import { saveSettings } from '../core/actions';
+import { settingsOf } from '../core/model';
 import { LineBow, Button, Card, Icon } from '../ui/kit';
 import { usePhoto } from '../ui/photos';
 import { PageTitle } from '../pages/parts';
-import { modulesOf } from './modules';
+import { isOn, MODULES, modulesOf, toggleModule } from './modules';
 import { StoreProvider, useAccount, useNow, useSettings, useSnap, useStore } from './store';
 import { UiProvider, useUi } from './ui';
 
@@ -43,7 +50,7 @@ function Toasts() {
   return <div className="toasts" role="status" popover="manual" ref={(el) => { if (!el) return; if (toast) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } else if (el.matches(':popover-open')) el.hidePopover(); }}>{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <Button kind="text" onClick={toast.undo}>Desfazer</Button>}<Button kind="text" aria-label="Fechar aviso" onClick={store.dismiss}>×</Button></div>}</div>;
 }
 
-const GROUPS: [string, string[]][] = [['Dia a dia', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'dinheiro']], ['Para mim', ['wishlist', 'loja', 'pontos', 'notas']]];
+const GROUPS: [string, string[]][] = [['Dia a dia', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['biblioteca', 'wishlist', 'loja', 'pontos', 'notas']]];
 function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const s = useSettings();
   const ui = useUi();
@@ -79,6 +86,17 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/dinheiro" element={<Dinheiro />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/loja" element={<Loja />} />
+            <Route path="/biblioteca" element={<Biblioteca />} />
+            <Route path="/metas" element={<Metas />} />
+            <Route path="/metas/:id" element={<Meta />} />
+            <Route path="/areas" element={<Areas />} />
+            <Route path="/areas/:name" element={<Area />} />
+            <Route path="/estudos" element={<Topicos key="study" sphere="study" />} />
+            <Route path="/estudos/:id" element={<Topico sphere="study" />} />
+            <Route path="/trabalho" element={<Topicos key="work" sphere="work" />} />
+            <Route path="/trabalho/:id" element={<Topico sphere="work" />} />
+            <Route path="/evolucao" element={<Evolucao />} />
+            <Route path="/revisoes" element={<Revisoes />} />
             <Route path="/pontos" element={<Pontos />} />
             <Route path="/retorno" element={<Retorno />} />
             <Route path="/ajustes" element={<Ajustes email={email} goLogin={goLogin} />} />
@@ -99,11 +117,14 @@ const Tab = ({ to, icon, children }: { to: string; icon: Parameters<typeof Icon>
 
 function Mais() {
   const s = useSettings();
+  const store = useStore();
+  const off = MODULES.filter((m) => !isOn(m, s));
   return (
     <>
       <PageTitle icon="mais" title="Mais" />
       <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path} className="card"><Icon name={m.icon} scale={3} />{m.name}</Link>)}</div>
-      <Card title="Chega nas próximas entregas"><ul className="plain"><li><b>Biblioteca e evolução:</b> jogos, séries, fanfics, livros, K-pop, metas, estudos e revisões.</li><li><b>Lembretes:</b> avisos no celular e no iPad e o resumo do dia.</li></ul></Card>
+      {off.length > 0 && <Card title="Páginas desligadas"><p className="fine">Ligue só o que for usar. Dá para desligar depois em Ajustes.</p><ul className="rows">{off.map((m) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button aria-label={`Ligar ${m.name}`} onClick={() => store.run((d, c) => saveSettings(d, c, toggleModule(m, settingsOf(d))), `${m.name} está no menu`)}>Ligar</Button></li>)}</ul></Card>}
+      <Card title="Chega na próxima entrega"><ul className="plain"><li><b>Lembretes:</b> avisos no celular e no iPad e o resumo do dia.</li><li><b>Temas:</b> aparências que você desbloqueia.</li></ul></Card>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import * as A from '../core/actions';
 import { niceTime, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { blockers, habitCounts, logOf, nextStep, type TaskItem } from '../core/items';
@@ -97,6 +97,13 @@ export function StepsEditor({ steps, onToggle, onChange, label }: { steps: Step[
       <form className="inline" onSubmit={add}><input aria-label={`Nova ${label.toLowerCase()}`} placeholder={`Nova ${label.toLowerCase()}`} value={text} onChange={(e) => set(e.target.value)} /><Button type="submit" disabled={!text.trim()}>Pôr</Button></form>
     </div>
   );
+}
+/** Número inteiro que salva ao sair do campo. */
+export function NumberInput({ id, value, onSave, max }: { id: string; value?: number; onSave: (v: number | undefined) => void; max: number }) {
+  const [text, set] = useState(value === undefined ? '' : String(value));
+  useEffect(() => set(value === undefined ? '' : String(value)), [value]);
+  const save = () => { const v = text.trim() === '' ? undefined : Math.max(0, Math.min(max, Math.round(Number(text) || 0))); set(v === undefined ? '' : String(v)); if (v !== value) onSave(v); };
+  return <input id={id} type="number" inputMode="numeric" min={0} max={max} value={text} onChange={(e) => set(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />;
 }
 export const StepLine = ({ item }: { item: TaskItem }) => { const s = nextStep(item.task); return s ? <p className="step">primeiro, {s}</p> : null; };
 export const PageTitle = ({ icon, title, children }: { icon: Parameters<typeof Icon>[0]['name']; title: string; children?: React.ReactNode }) => <div className="page-title"><Icon name={icon} scale={3} /><h1>{title}</h1><div className="page-actions">{children}</div></div>;

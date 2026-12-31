@@ -4,18 +4,24 @@ import * as A from '../core/actions';
 import { parseCapture } from '../core/capture';
 import { brl, guessCategory, newMoney, parseMoney } from '../core/money';
 import { niceTime, relativeDay } from '../core/dates';
-import { useNow, useStore } from '../app/store';
+import { newGoal } from '../core/goals';
+import { lastShelf, newMedia, SHELVES } from '../core/library';
+import { useNow, useSettings, useStore } from '../app/store';
 import type { CaptureOptions, Target } from '../app/ui';
-import { Button, Pick, Sheet } from '../ui/kit';
+import { Button, Field, Pick, Sheet } from '../ui/kit';
 
-const TARGETS: [Target, string][] = [['inbox', 'Só guardar'], ['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['note', 'Anotação'], ['money', 'Gasto'], ['wish', 'Desejo']];
-const SAVED: Record<Target, string> = { inbox: 'Guardado na caixa de entrada', task: 'Tarefa criada', event: 'Compromisso criado', habit: 'Hábito criado', project: 'Projeto criado', note: 'Anotação criada', money: 'Gasto anotado', wish: 'Desejo guardado' };
+const TARGETS: [Target, string][] = [['inbox', 'Só guardar'], ['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['note', 'Anotação'], ['money', 'Gasto'], ['wish', 'Desejo'], ['media', 'Biblioteca'], ['goal', 'Meta']];
+const FIRST: Target[] = ['inbox', 'task', 'event', 'money'];
+const SAVED: Record<Target, string> = { inbox: 'Guardado na caixa de entrada', task: 'Tarefa criada', event: 'Compromisso criado', habit: 'Hábito criado', project: 'Projeto criado', note: 'Anotação criada', money: 'Gasto anotado', wish: 'Desejo guardado', media: 'Guardado na biblioteca', goal: 'Meta criada' };
 
 export function Capture({ options, onClose }: { options: CaptureOptions; onClose: () => void }) {
   const store = useStore();
   const go = useNavigate();
   const { today } = useNow();
   const [to, setTo] = useState<Target>(options.to ?? 'inbox');
+  const [more, setMore] = useState(!FIRST.includes(options.to ?? 'inbox'));
+  const [shelf, setShelf] = useState(() => lastShelf(store.db));
+  const { shelves } = useSettings();
   const [text, setText] = useState('');
   const [plain, setPlain] = useState(false);
   const smart = to === 'task' || to === 'event';
@@ -29,16 +35,19 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
     const made = store.run((db, c) => {
       switch (to) {
         case 'inbox': return [A.newInbox(c, text)];
-        case 'task': return [A.newTask(c, parsed.title, { date, time: parsed.time, area: options.area, projectId: options.projectId })];
-        case 'event': return [A.newEvent(c, parsed.title, date ?? today, { time: parsed.time })];
+        case 'task': return [A.newTask(c, parsed.title, { date, time: parsed.time, area: options.area, projectId: options.projectId, goalId: options.goalId, topicId: options.topicId, what: options.what })];
+        case 'event': return [A.newEvent(c, parsed.title, date ?? today, { time: parsed.time, topicId: options.topicId })];
         case 'habit': return [A.newHabit(db, c, text)];
         case 'project': return [A.newProject(c, text)];
         case 'money': { const title = cash!.title || 'Gasto'; return [newMoney(c, { title, cents: cash!.cents!, flow: 'out', date: cash!.date, category: guessCategory(db, title) })]; }
         case 'wish': return [A.newWish(c, text)];
+        case 'media': return [newMedia(c, shelf, text)];
+        case 'goal': return [newGoal(c, text)];
         case 'note': return [A.newNote(c, text)];
       }
     }, SAVED[to]);
     onClose();
+    if (to === 'goal') go(`/metas/${made[0].id}`);
     if (to === 'project') go(`/projetos/${made[0].id}`);
   };
   return (
@@ -46,7 +55,9 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
       <form onSubmit={save} className="stack">
         <textarea autoFocus rows={2} aria-label="O que você quer anotar?" placeholder="O que está na sua cabeça?" value={text} onChange={(e) => { setText(e.target.value); setPlain(false); }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) save(e); }} />
-        <Pick label="Guardar como" value={to} options={TARGETS} onPick={(v) => setTo(v ?? 'inbox')} />
+        <Pick label="Guardar como" value={to} options={TARGETS.filter(([k]) => more || FIRST.includes(k))} onPick={(v) => setTo(v ?? 'inbox')} />
+        {!more && <Button kind="text" className="start" onClick={() => setMore(true)}>mais tipos</Button>}
+        {to === 'media' && <Field label="Prateleira">{(x) => <select id={x} value={shelf} onChange={(e) => setShelf(e.target.value)}>{[...SHELVES.map((s) => [s.id, s.name]), ...shelves.map((s) => [s, s])].map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>}</Field>}
         {smart && (parsed.date || parsed.time) && (
           <p className="note">Vou marcar para <b>{relativeDay(date!, today)}{parsed.time ? ` às ${niceTime(parsed.time)}` : ''}</b>. <Button kind="text" onClick={() => setPlain(true)}>Não, deixar no texto</Button></p>
         )}

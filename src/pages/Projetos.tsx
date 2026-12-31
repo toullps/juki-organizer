@@ -46,6 +46,7 @@ export function Projeto() {
   const tasks = all(db, 'task').filter((t) => t.projectId === id && t.status !== 'archived' && t.status !== 'cancelled');
   const items = tasks.map((t) => nextItem(db, t, today) ?? { key: t.id, task: t, day: t.date, done: false }).sort((a, b) => Number(a.done) - Number(b.done));
   const n = projectProgress(db, id);
+  const goals = all(db, 'goal').filter((g) => g.status === 'open' || g.id === p.goalId);
   const notes = all(db, 'note').filter((x) => x.projectId === id);
   const setStatus = (s: Project['status']) => store.run((d, c) => A.setProjectStatus(d, c, get(d, 'project', id)!, s), s === 'done' ? 'Projeto concluído' : STATUS[s]);
   const col = (title: string, status: Task['status'], prev?: 'open' | 'doing', next?: 'doing' | 'done') => (
@@ -67,6 +68,7 @@ export function Projeto() {
       <details className="card"><summary>Mais opções</summary><div className="stack">
         <Field label="Descrição">{(x) => <AutoText id={x} multiline value={p.description ?? ''} onSave={(v) => save({ description: v || undefined })} />}</Field>
         <Field label="Prazo">{(x) => <DateInput id={x} value={p.deadline ?? ''} onPick={(d) => save({ deadline: d || undefined })} />}</Field>
+        {goals.length > 0 && <Field label="Meta">{(x) => <select id={x} value={p.goalId ?? ''} onChange={(e) => save({ goalId: e.target.value || undefined })}><option value="">Nenhuma</option>{goals.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>}</Field>}
         <Field label="Área">{() => <Pick label="Área" clearable value={p.area} options={areas.map((a) => [a, a] as const)} onPick={(area) => save({ area })} />}</Field>
       </div></details>
       <div className="actions">

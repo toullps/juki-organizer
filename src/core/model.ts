@@ -33,6 +33,10 @@ export interface Task extends Base {
   energy?: Energy;
   area?: string;
   projectId?: string;
+  goalId?: string;
+  topicId?: string;
+  /** Só em estudos e trabalho: entrega, prova ou leitura. */
+  what?: 'work' | 'exam' | 'reading';
   firstStep?: string;
   steps?: Step[];
   description?: string;
@@ -61,6 +65,8 @@ export interface Habit extends Base {
   time?: string;
   paused?: boolean;
   routine?: string;
+  area?: string;
+  goalId?: string;
   order: number;
 }
 export interface HabitLog extends Base {
@@ -77,6 +83,8 @@ export interface Project extends Base {
   description?: string;
   deadline?: Day;
   area?: string;
+  goalId?: string;
+  doneOn?: Day;
   stages: Step[];
 }
 export interface CalEvent extends Base {
@@ -87,6 +95,7 @@ export interface CalEvent extends Base {
   endTime?: string;
   note?: string;
   rule?: Rule;
+  topicId?: string;
   /** Período reservado: as sugestões não aparecem nele. */
   block?: boolean;
 }
@@ -101,6 +110,9 @@ export interface Note extends Base {
   text: string;
   favorite?: boolean;
   projectId?: string;
+  topicId?: string;
+  goalId?: string;
+  mediaId?: string;
 }
 export interface Focus extends Base {
   kind: 'focus';
@@ -182,11 +194,84 @@ export interface Wish extends Base {
   /** Custo na loja de recompensas. */
   points?: number;
   image?: string;
+  /** O mesmo item na biblioteca. */
+  mediaId?: string;
 }
 /** Recompensa da loja que pode ser resgatada várias vezes. */
 export interface Treat extends Base { kind: 'treat'; title: string; points: number }
 export interface Redeem extends Base { kind: 'redeem'; refId: string; title: string; points: number; date: Day; used?: boolean }
-export type Reward = 'habit' | 'task' | 'stage' | 'focus' | 'project';
+export type MediaStatus = 'want' | 'waiting' | 'doing' | 'paused' | 'done' | 'dropped' | 'again';
+/** Item da biblioteca. `shelf` é uma prateleira do app ou o nome de uma criada pela pessoa. */
+export interface Media extends Base {
+  kind: 'media';
+  shelf: string;
+  title: string;
+  status: MediaStatus;
+  image?: string;
+  favorite?: boolean;
+  owned?: boolean;
+  creator?: string;
+  genre?: string;
+  platform?: string;
+  format?: string;
+  link?: string;
+  /** Onde está e quanto tem: páginas, capítulos, episódios ou porcentagem. */
+  at?: number;
+  total?: number;
+  unit?: string;
+  season?: number;
+  seasons?: number;
+  hours?: number;
+  awards?: string;
+  fandom?: string;
+  ship?: string;
+  tags?: string;
+  /** Fanfic ou série ainda sendo publicada. */
+  ongoing?: boolean;
+  release?: Day;
+  /** Mostrar o lançamento na agenda. */
+  follow?: boolean;
+  /** Quanto costuma levar uma vez, para o "o que fazer agora". */
+  minutes?: number;
+  energy?: Energy;
+  rating?: number;
+  note?: string;
+  startedOn?: Day;
+  /** Cada vez que terminou. Reler soma, nunca apaga. */
+  finishes: Day[];
+}
+/** Avanço registrado. Corrigir para menos cria uma linha negativa. */
+export interface MediaLog extends Base { kind: 'mediaLog'; mediaId: string; date: Day; amount: number; unit: string }
+export type GoalType = 'done' | 'steps' | 'number' | 'money' | 'habit' | 'feel';
+export type GoalSource = 'manual' | 'book' | 'fic' | 'game' | 'show' | 'pages' | 'chapters' | 'sessions' | 'focus';
+export interface Goal extends Base {
+  kind: 'goal';
+  name: string;
+  status: 'open' | 'paused' | 'done' | 'dropped';
+  type: GoalType;
+  why?: string;
+  success?: string;
+  area?: string;
+  deadline?: Day;
+  quarter?: 1 | 2 | 3 | 4;
+  stages: Step[];
+  target?: number;
+  unit?: string;
+  source?: GoalSource;
+  /** Hábito, reserva ou dívida que mede a meta. */
+  refId?: string;
+  from: Day;
+}
+/** Histórico da meta: avanços à mão, como está indo e mudanças de rumo. */
+export interface GoalLog extends Base { kind: 'goalLog'; goalId: string; date: Day; type: 'amount' | 'feel' | 'change'; value?: number; text?: string }
+export type Sphere = 'study' | 'work';
+export type TopicType = 'subject' | 'course' | 'skill' | 'job' | 'process';
+/** Matéria, curso, habilidade, projeto profissional ou processo seletivo. */
+export interface Topic extends Base { kind: 'topic'; sphere: Sphere; type: TopicType; name: string; status: 'open' | 'paused' | 'done'; stages: Step[]; link?: string; place?: string; note?: string }
+export interface Win extends Base { kind: 'win'; sphere: Sphere; text: string; date: Day; topicId?: string }
+export type Period = 'day' | 'week' | 'month' | 'quarter' | 'year';
+export interface Review extends Base { kind: 'review'; period: Period; start: Day; text?: string; feel?: number; done?: boolean }
+export type Reward = 'habit' | 'task' | 'stage' | 'focus' | 'project' | 'goal' | 'review' | 'hobby';
 export interface WorkHours { days: number[]; start: string; end: string }
 export interface Settings extends Base {
   kind: 'settings';
@@ -208,9 +293,12 @@ export interface Settings extends Base {
   /** Limite por mês de cada categoria de gasto, em centavos. */
   budgets: Record<string, number>;
   welcomed?: boolean;
+  /** Páginas opcionais que a pessoa ligou. */
+  extra: string[];
+  shelves: string[];
 }
 export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings | Photo
-  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem;
+  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review;
 export type Kind = Rec['kind'];
 export type Of<K extends Kind> = Extract<Rec, { kind: K }>;
 export type Db = ReadonlyMap<string, Rec>;
@@ -243,8 +331,8 @@ export const DEFAULT_SETTINGS: Settings = {
   hidden: [], order: [],
   areas: ['Pessoal', 'Casa', 'Finanças', 'Trabalho', 'Bem-estar', 'Relacionamentos', 'Lazer'],
   showOverdue: false, showProgress: false, game: true,
-  rewards: { habit: 5, task: 10, stage: 15, focus: 15, project: 100 },
+  rewards: { habit: 5, task: 10, stage: 15, focus: 15, project: 100, goal: 200, review: 15, hobby: 0 },
   spend: ['Mercado', 'Casa', 'Transporte', 'Comida fora', 'Saúde', 'Lazer', 'Compras', 'Assinaturas'],
-  budgets: {},
+  budgets: {}, extra: [], shelves: [],
 };
-export const settingsOf = (db: Db): Settings => ({ ...DEFAULT_SETTINGS, ...get(db, 'settings', SETTINGS_ID) });
+export const settingsOf = (db: Db): Settings => { const s = get(db, 'settings', SETTINGS_ID); return { ...DEFAULT_SETTINGS, ...s, rewards: { ...DEFAULT_SETTINGS.rewards, ...s?.rewards } }; };

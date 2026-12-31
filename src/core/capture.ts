@@ -30,11 +30,10 @@ export function parseCapture(text: string, today: Day): { title: string; date?: 
     date = d;
     return true;
   });
-  if (!date) take(new RegExp(`\\s(?:na|no|nesta|neste|próxima|próximo)\\s+(${Object.keys(DAYS).join('|')})(?:-feira)?${END}`, 'i'), (m) => {
-    const gap = (DAYS[m[1].toLowerCase()] - weekday(today) + 7) % 7 || 7;
-    date = addDays(today, gap);
-    return true;
-  });
+  const nextDay = (name: string) => { date = addDays(today, (DAYS[name.toLowerCase()] - weekday(today) + 7) % 7 || 7); return true; };
+  if (!date) take(new RegExp(`\\s(?:na|no|nesta|neste|próxima|próximo)\\s+(${Object.keys(DAYS).join('|')})(?:-feira)?${END}`, 'i'), (m) => nextDay(m[1]));
+  // "aula sexta" vale no fim do texto. "ler a segunda" e "toda sexta" ficam como estão.
+  if (!date && !new RegExp(`\\s(?:a|as|o|da|do|de|toda|todo)\\s+(?:${Object.keys(DAYS).join('|')})(?:-feira)?\\s*$`, 'i').test(rest)) take(new RegExp(`\\s(${Object.keys(DAYS).join('|')})(?:-feira)?\\s*$`, 'i'), (m) => nextDay(m[1]));
   const title = rest.replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').trim().replace(/[,;]$/, '');
   if (!title) return { title: text.trim() };
   if (time && !date) date = today;

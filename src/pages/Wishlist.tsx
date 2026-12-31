@@ -2,12 +2,13 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import * as A from '../core/actions';
 import * as M from '../core/money';
+import { shelfFor, toMedia, twin } from '../core/library';
 import { photoOk } from '../core/photo';
 import { suggestCosts } from '../core/shop';
 import { relativeDay } from '../core/dates';
 import { all, get, type Jar, type Wish, type WishStatus } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
-import { usePatch, useUi } from '../app/ui';
+import { useUi } from '../app/ui';
 import { AutoText, Button, Card, DateInput, Empty, Field, Icon, Pick, Sheet, Toggle } from '../ui/kit';
 import { shrink } from '../ui/photos';
 import { JarBox } from './Dinheiro';
@@ -65,19 +66,22 @@ export function Wishlist() {
 export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const db = useDb();
   const store = useStore();
-  const patch = usePatch();
   const { game } = useSettings();
   const { today } = useNow();
+  const ui = useUi();
   const file = useRef<HTMLInputElement>(null);
+  const [keep, setKeep] = useState(true);
   const [buying, setBuying] = useState(false);
   const [cardId, setCard] = useState('');
   const w = get(db, 'wish', id);
   if (!w) return null;
-  const save = (f: Partial<Wish>, m?: string) => patch('wish', id, f, m);
+  const save = (f: Partial<Wish>, m?: string) => store.run((d) => { const r = get(d, 'wish', id); return r ? [{ ...r, ...f }, ...('title' in f || 'image' in f ? twin(d, r, 'title' in f ? { title: f.title } : { image: f.image }) : [])] : []; }, m);
+  const media = get(db, 'media', w.mediaId);
+  const shelf = shelfFor(w.category);
   const jar = M.jarOfWish(db, id);
   const cards = all(db, 'card');
   const link = w.link && /^https?:\/\//i.test(w.link) ? w.link : undefined;
-  const finish = (register: boolean) => { store.run((d, c) => M.buyWish(d, c, w, register ? { cents: w.cents!, cardId: cardId || undefined } : undefined), register ? 'Compra registrada em Dinheiro' : 'Marcado como já tenho'); onClose(); };
+  const finish = (register: boolean) => { store.run((d, c) => { const out = M.buyWish(d, c, w, register ? { cents: w.cents!, cardId: cardId || undefined } : undefined); return !media && shelf && keep ? [...toMedia(c, { ...w, status: 'got' }, shelf.id, true), ...out.slice(1)] : out; }, register ? 'Compra registrada em Dinheiro' : 'Marcado como já tenho'); onClose(); };
   const image = async (f?: File) => { if (!f) return; try { const data = await shrink(f, 640); save({ image: data }, 'Imagem guardada'); } catch { store.say('Não consegui abrir essa imagem. Tente uma em JPG ou PNG.'); } };
   return (
     <Sheet title="Desejo" onClose={onClose}>
@@ -94,6 +98,8 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
         {isOpen(w) && (buying
           ? <div className="note stack tight"><p>{w.cents ? `Quer registrar ${M.brl(w.cents)} como gasto em Dinheiro?` : 'Sem preço, só marco como "já tenho". Para registrar o gasto, escreva o preço acima.'}</p>
             {!!w.cents && cards.length > 0 && <Pick label="Como pagou" value={cardId} options={[['', 'Na conta'], ...cards.map((k) => [k.id, k.name] as [string, string])]} onPick={(v) => setCard(v ?? '')} />}
+            {!media && shelf && <Toggle label={`Pôr em ${shelf.name} na biblioteca`} on={keep} onChange={setKeep} />}
+            {media && <p className="fine">Na biblioteca, vai ficar marcado como seu.</p>}
             <div className="actions">{!!w.cents && <Button kind="main" onClick={() => finish(true)}>Sim, registrar</Button>}<Button onClick={() => finish(false)}>{w.cents ? 'Não, só marcar' : 'Marcar'}</Button><Button kind="text" onClick={() => setBuying(false)}>Voltar</Button></div></div>
           : <Button kind="main" onClick={() => setBuying(true)}>Já tenho</Button>)}
         <details>
@@ -109,7 +115,7 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
             <div className="photo-row"><WishPic wish={w} /><div className="actions"><Button onClick={() => file.current?.click()}>{w.image ? 'Trocar imagem' : 'Pôr imagem'}</Button>{w.image && <Button kind="text" onClick={() => save({ image: undefined }, 'Imagem retirada')}>tirar</Button>}</div><input ref={file} type="file" accept="image/*" hidden data-slot="wish" onChange={(e) => { void image(e.target.files?.[0]); e.target.value = ''; }} /></div>
           </div>
         </details>
-        <div className="actions quiet"><Button kind="text" onClick={() => { store.run((d, c) => [...A.remove(c, w), ...(jar ? M.removeJar(d, c, jar) : [])], 'Desejo apagado'); onClose(); }}>Apagar</Button>{jar && <Link className="btn text" to="/dinheiro" onClick={onClose}>ver em Dinheiro</Link>}</div>
+        <div className="actions quiet"><Button kind="text" onClick={() => { store.run((d, c) => [...A.remove(c, w), ...(jar ? M.removeJar(d, c, jar) : [])], 'Desejo apagado'); onClose(); }}>Apagar</Button>{media ? <Button kind="text" onClick={() => ui.media(media.id)}>ver na biblioteca</Button> : shelf && <Button kind="text" onClick={() => store.run((_, c) => toMedia(c, w, shelf.id), `Também está em ${shelf.name}`)}>pôr na biblioteca</Button>}{jar && <Link className="btn text" to="/dinheiro" onClick={onClose}>ver em Dinheiro</Link>}</div>
       </div>
     </Sheet>
   );
