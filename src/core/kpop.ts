@@ -2,19 +2,29 @@ import data from '../data/kpop.json';
 import type { Change, Ctx } from './actions';
 import { newEvent, remove } from './actions';
 import { parseCapture } from './capture';
-import { addDays, clock, isDay, toDay, type Day } from './dates';
+import { addDays, clock, daysBetween, isDay, toDay, type Day } from './dates';
 import { lastDay } from './items';
 import { newMedia } from './library';
-import { all, get, settingsOf, type CalEvent, type Db } from './model';
+import { all, get, KPOP, settingsOf, type CalEvent, type Db } from './model';
 
-/** Agenda dos artistas. O catálogo é uma lista pública de datas; no banco da pessoa só entra o que ela marca. */
-export const KPOP = 'K-pop';
+/** Calendário dos artistas. O catálogo é uma lista pública de datas; no banco da pessoa só entra o que ela marca. */
 export type KpopType = 'show' | 'release' | 'tv' | 'mag' | 'event' | 'bday';
 export const KPOP_TYPES: [KpopType, string][] = [['show', 'Shows'], ['release', 'Lançamentos'], ['tv', 'TV e YouTube'], ['mag', 'Revistas'], ['event', 'Eventos'], ['bday', 'Aniversários']];
 interface Raw { id: string; who: string[]; type: string; title: string; day?: Day; end?: Day; /** Horário com fuso, quando divulgado. */ at?: string; place?: string; /** Vale o mês inteiro, sem dia certo. */ month?: boolean; src: string }
 export interface Item { id: string; who: string[]; type: KpopType; title: string; day: Day; end?: Day; time?: string; place?: string; month?: boolean; src?: string; /** Compromisso já guardado no app. */ event?: CalEvent; own?: boolean }
 export const ARTISTS: string[] = data.artists;
 export const CHECKED: Day = data.checked;
+
+/** Cor e sigla das bolinhas. Quem é do mesmo grupo tem a mesma cor. */
+const LOOK: [number, Record<string, string>][] = [
+  [0, { SEVENTEEN: 'SVT', Vernon: 'VN', 'S.Coups': 'SC', Mingyu: 'MG' }], [4, { 'EXO-CBX': 'CBX', Baekhyun: 'BH', Xiumin: 'XM' }], [7, { SHINee: 'SHN', Key: 'KEY' }],
+  [2, { 'NCT DREAM': 'DRM', Jaemin: 'JM', Chenle: 'CL', 'NCT WISH': 'WISH' }], [6, { 'Stray Kids': 'SKZ', Hyunjin: 'HJ' }], [8, { 'THE BOYZ': 'TBZ', 'Changmin (Q)': 'Q', Juyeon: 'JY' }],
+  [3, { ATEEZ: 'ATZ', Hongjoong: 'HJ', Seonghwa: 'SH' }], [7, { TXT: 'TXT', Yeonjun: 'YJ' }], [5, { 'MONSTA X': 'MX', 'I.M': 'I.M' }], [9, { ENHYPEN: 'EN-', Jake: 'JK', 'Ni-ki': 'NK', Jay: 'JAY', Sunghoon: 'SHN' }],
+  [6, { 'G-Dragon': 'GD' }], [4, { V: 'V' }], [1, { '&TEAM': '&T' }], [2, { BOYNEXTDOOR: 'BND' }], [5, { CORTIS: 'CRT' }], [1, { 'ALPHA DRIVE ONE': 'AD1' }], [0, { AND2BLE: 'A2B' }], [4, { ZEROBASEONE: 'ZB1' }],
+];
+const looks = new Map(LOOK.flatMap(([tone, names]) => Object.entries(names).map(([a, short]) => [a, { tone, short }] as const)));
+export const lookOf = (artist?: string) => looks.get(artist ?? '') ?? { tone: 5, short: '♪' };
+export const nameOf = (artist: string) => artist.replace(/ \(.*/, '');
 
 const GUESS: [KpopType, RegExp][] = [
   ['mag', /\b(revista|capa|vogue|elle|esquire|gq|w korea|bazaar|dazed|cosmopolitan|allure|photoshoot|ensaio|magazine|cover)\b/i],
@@ -89,3 +99,26 @@ export function readNotice(text: string, today: Day, korea = false): Notice {
   return { title, link, date: here.day, time: here.time, there: p.time };
 }
 export const addNotice = (c: Ctx, n: Notice, text: string): Change => [newEvent(c, n.title, n.date!, { endDate: n.endDate, time: n.time, area: KPOP, note: text.trim() })];
+/** O nome curto do que acontece, para caber na faixa: a cidade do show, o disco, o prêmio. */
+export function shortOf(i: Item): string {
+  if (i.own) return i.title;
+  if (i.type === 'bday') return 'Aniversário';
+  if (i.type === 'show') return i.title.includes(', ') ? i.title.split(', ').slice(1).join(', ') : i.title.split(' no ')[1] ?? i.title;
+  return i.title.match(/“(.+)”/)?.[1] ?? (i.type === 'release' ? 'Lançamento' : i.type === 'event' ? i.title.split(',')[0] : i.title);
+}
+export interface Bar { item: Item; from: number; size: number; lane: number; came: boolean; goes: boolean }
+/** Põe as datas em fileiras sem uma cobrir a outra. `room` diz quantos dias o nome ocupa, quando é mais largo que a faixa. */
+export function bars(list: Item[], first: Day, last: Day, room: (i: Item) => number = () => 1): Bar[] {
+  const lanes: number[] = [], total = daysBetween(first, last) + 1;
+  return list.flatMap((item) => {
+    const end = item.end ?? item.day;
+    if (item.month || end < first || item.day > last) return [];
+    const from = Math.max(0, daysBetween(first, item.day)), size = Math.min(total, daysBetween(first, end) + 1) - from;
+    // No fim do mês o nome cresce para a esquerda, para não sair da tela.
+    const start = Math.max(0, Math.min(from, total - room(item))), busy = from + size > start + room(item) ? from + size : start + room(item);
+    let lane = lanes.findIndex((until) => until <= start);
+    if (lane < 0) lane = lanes.length;
+    lanes[lane] = busy;
+    return [{ item, from, size, lane, came: item.day < first, goes: end > last }];
+  });
+}

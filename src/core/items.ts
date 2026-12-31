@@ -1,5 +1,5 @@
 import { addDays, type Day } from './dates';
-import { all, get, type CalEvent, type Db, type Habit, type HabitLog, type Occurrence, type Task } from './model';
+import { all, get, KPOP, type CalEvent, type Db, type Habit, type HabitLog, type Occurrence, type Task } from './model';
 import { nextOccurrence, occursOn } from './recurrence';
 
 /** Uma tarefa em um dia. Tarefas que se repetem viram um item por ocorrência, sem duplicar o registro. */
@@ -95,8 +95,9 @@ export function taskView(db: Db, view: TaskView, today: Day): TaskItem[] {
 }
 export const doneDay = (db: Db, i: TaskItem): Day | undefined => (i.occ ? occurrenceOf(db, i.task.id, i.occ)?.doneOn : i.task.doneOn);
 
-export const eventsOn = (db: Db, day: Day): CalEvent[] =>
-  all(db, 'event').filter((e) => covers(e, day) || (e.rule && occursOn(e.rule, e.date, day))).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+/** Compromissos do dia. Os de K-pop só vêm quando pedidos: na agenda eles tomariam o lugar dos outros. */
+export const eventsOn = (db: Db, day: Day, kpop = false): CalEvent[] =>
+  all(db, 'event').filter((e) => (kpop || e.area !== KPOP) && (covers(e, day) || (e.rule && occursOn(e.rule, e.date, day)))).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 export const deadlinesOn = (db: Db, day: Day): Task[] => all(db, 'task').filter((t) => isLive(t) && t.deadline === day && t.date !== day);
 export const projectDeadlinesOn = (db: Db, day: Day) => all(db, 'project').filter((p) => (p.status === 'open' || p.status === 'paused') && p.deadline === day);
 export function nextEvent(db: Db, today: Day, time: string, horizon = 60): { event: CalEvent; day: Day } | undefined {

@@ -36,7 +36,7 @@ function afterHold(s: Settings, at: Date): Date {
 }
 /** Resumo do dia: o que tem hora primeiro, poucas palavras. */
 export function daySummary(db: Db, day: Day, today: Day): string {
-  const events = eventsOn(db, day).filter((e) => !e.block).map((e) => (e.time ? `${e.title} às ${niceTime(e.time)}` : e.title));
+  const events = eventsOn(db, day, true).filter((e) => !e.block).map((e) => (e.time ? `${e.title} às ${niceTime(e.time)}` : e.title));
   const tasks = itemsOn(db, day).filter((i) => !i.done).map((i) => i.task.title);
   const lines = pendingLines(db, day < today ? day : today, day).filter((l) => l.money.flow === 'out' && l.date === day).map((l) => l.money.title);
   const dues = [...lines, ...pendingBills(db, today, day).filter((b) => b.due === day).map((b) => `Fatura ${b.card.name}`), ...deadlinesOn(db, day).map((t) => t.title), ...projectDeadlinesOn(db, day).map((p) => p.name)];
@@ -59,7 +59,7 @@ export function notices(db: Db, from: Day, to: Day): Notice[] {
   };
   for (const day of range(from, to)) {
     if (r.summary) add({ ref: `resumo|${day}`, kind: 'summary', at: when(day, r.summaryAt), title: 'Seu dia', body: daySummary(db, day, from) }, true);
-    if (r.events) for (const e of eventsOn(db, day)) {
+    if (r.events) for (const e of eventsOn(db, day, true)) {
       const before = e.remind ?? r.before;
       // Em vários dias seguidos, só o primeiro avisa.
       if (!e.time || e.block || before === 'off' || (!e.rule && e.date !== day)) continue;

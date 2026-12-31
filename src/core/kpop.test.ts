@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as A from './actions';
 import { isDay } from './dates';
+import { eventsOn, nextEvent } from './items';
 import * as K from './kpop';
 import { all, get, type Db, type Rec } from './model';
+import { daySummary } from './reminders';
 
 let n = 0;
 const c = A.makeCtx(new Date('2027-01-04T15:00:00'), () => `id${++n}`);
@@ -27,6 +29,20 @@ describe('agenda de K-pop', () => {
     expect(all(db, 'event')).toHaveLength(0);
     db = put(db, K.toggleFollow(db, c, find()));
     expect(get(db, 'event', 'kp:txt-01-07')).toBeTruthy();
+  });
+  it('o que é de K-pop fica fora da agenda, mas entra no resumo', () => {
+    let db: Db = new Map();
+    db = put(db, K.toggleFollow(db, c, K.kpopItems(db).find((i) => i.id === 'gda-1')!));
+    const day = all(db, 'event')[0].date;
+    expect(eventsOn(db, day)).toHaveLength(0);
+    expect(nextEvent(db, T, '10:00')).toBeUndefined();
+    expect(daySummary(db, day, day)).toContain('Golden Disc');
+  });
+  it('põe as faixas em fileiras sem sobrepor', () => {
+    const list = K.kpopItems(new Map());
+    const bars = K.bars(list, '2027-01-03', '2027-01-09');
+    for (const a of bars) for (const b of bars) if (a !== b && a.lane === b.lane) expect(a.from + a.size <= b.from || b.from + b.size <= a.from).toBe(true);
+    expect(K.bars(list, '2027-01-10', '2027-01-16').find((b) => b.item.id === 'jxj-01-08')).toMatchObject({ from: 0, size: 1, came: true, goes: false });
   });
   it('esconde só quando nenhum artista da data interessa', () => {
     const ids = (off: string[]) => K.kpopItems(put(new Map(), A.saveSettings(new Map(), c, { kpop: { off } }))).map((i) => i.id);

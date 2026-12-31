@@ -40,7 +40,7 @@ export function PhotoPicker({ slot, label }: { slot: PhotoSlot; label: string })
   const choose = async (f?: File) => {
     if (!f) return;
     setBusy(true);
-    try { const data = await shrink(f, SIDE[slot] ?? 1000); store.run((d, c) => setPhoto(d, c, slot, { data }), 'Foto trocada'); }
+    try { const data = await shrink(f, SIDE[slot] ?? (slot.startsWith('k-') ? 560 : 1000)); store.run((d, c) => setPhoto(d, c, slot, { data }), 'Foto trocada'); }
     catch { store.say('Não consegui abrir essa foto. Tente uma em JPG ou PNG.'); }
     setBusy(false);
     if (input.current) input.current.value = '';
