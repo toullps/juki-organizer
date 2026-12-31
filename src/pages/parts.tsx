@@ -17,7 +17,9 @@ export function useTaskActions() {
     move: (i: TaskItem, to: Day | undefined, today: Day) => store.run((db, c) => A.moveItem(db, c, i, to), to ? `Foi para ${relativeDay(to, today)}` : i.occ ? 'Pulada desta vez' : 'Ficou sem data'),
   };
 }
-export function TaskRow({ item, showDay, star }: { item: TaskItem; showDay?: boolean; star?: boolean }) {
+/** Cor da etiqueta: sempre a mesma para o mesmo nome. */
+export const tone = (name: string) => `t${[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 5}`;
+export function TaskRow({ item, showDay, star, tag }: { item: TaskItem; showDay?: boolean; star?: boolean; tag?: boolean }) {
   const db = useDb();
   const ui = useUi();
   const store = useStore();
@@ -35,16 +37,18 @@ export function TaskRow({ item, showDay, star }: { item: TaskItem; showDay?: boo
     wait && `depois de "${wait.title}"`,
     t.status === 'cancelled' && 'cancelada',
   ].filter(Boolean).join(' · ');
+  const project = t.projectId ? db.get(t.projectId) : undefined;
+  const label = tag ? (project?.kind === 'project' ? project.name : t.area) : undefined;
   const chosen = !!star && db.get(A.dayId(today))?.kind === 'day' && (db.get(A.dayId(today)) as { priorities?: string[] }).priorities?.includes(item.key);
   return (
     <li className={`row ${item.done ? 'done' : ''}`}>
       {!closed && <Check on={item.done} label={item.done ? `Reabrir ${t.title}` : `Concluir ${t.title}`} onClick={() => act.toggle(item)} />}
-      <button type="button" className="row-main" onClick={() => ui.task(item.key)}><b>{t.title}</b>{facts && <small>{facts}</small>}</button>
+      <button type="button" className="row-main flat" onClick={() => ui.task(item.key)}><b>{t.title}</b>{(label || facts) && <span>{label && <i className={`tag ${tone(label)}`}>{label}</i>}{facts && <small>{facts}</small>}</span>}</button>
       {star && !item.done && <Button kind="text" className="mini" aria-pressed={chosen} onClick={() => store.run((d, c) => A.togglePriority(d, c, item.key))}>{chosen ? 'é prioridade' : 'priorizar'}</Button>}
     </li>
   );
 }
-export const TaskList = ({ items, showDay, star }: { items: TaskItem[]; showDay?: boolean; star?: boolean }) => <ul className="rows">{items.map((i) => <TaskRow key={i.key} item={i} showDay={showDay} star={star} />)}</ul>;
+export const TaskList = ({ items, showDay, star, tag }: { items: TaskItem[]; showDay?: boolean; star?: boolean; tag?: boolean }) => <ul className="rows">{items.map((i) => <TaskRow key={i.key} item={i} showDay={showDay} star={star} tag={tag} />)}</ul>;
 
 export function HabitRow({ habit, date }: { habit: Habit; date: Day }) {
   const db = useDb();

@@ -53,4 +53,4 @@ Para os avisos, publique `supabase/functions/avisos` sem verificação de JWT (e
 
 ## Imagens e ícones
 
-Os ícones são do Phosphor. O laço em traço fica em `src/ui/kit.tsx`. As fotos do topo, do menu e do cartão são escolhidas pela pessoa em Ajustes, reduzidas no aparelho e guardadas como registros comuns (`src/core/photo.ts`), nunca no repositório.
+Os ícones são do Phosphor. Os desenhos em traço ficam em `src/ui/kit.tsx`. A capa de Hoje e a fotinha do menu são escolhidas pela pessoa em Ajustes, reduzidas no aparelho e guardadas como registros comuns (`src/core/photo.ts`), nunca no repositório.

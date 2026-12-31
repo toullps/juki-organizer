@@ -41,7 +41,7 @@ function Look() {
   const dark = s.theme === 'dark' || (s.theme === 'auto' && (time >= '18:00' || time < '06:00'));
   useEffect(() => {
     Object.assign(document.documentElement.dataset, { theme: dark ? 'dark' : 'light', text: s.text, contrast: s.contrast, motion: s.motion ? 'on' : 'off', ornaments: s.ornaments ? 'on' : 'off', palette: s.palette, backdrop: s.backdrop, charm: s.charm });
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--page').trim());
   }, [dark, s.text, s.contrast, s.motion, s.ornaments, s.palette, s.backdrop, s.charm]);
   return null;
 }
@@ -52,7 +52,7 @@ function Toasts() {
   return <div className="toasts" role="status" popover="manual" ref={(el) => { if (!el) return; if (toast) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } else if (el.matches(':popover-open')) el.hidePopover(); }}>{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <Button kind="text" onClick={toast.undo}>Desfazer</Button>}<Button kind="text" aria-label="Fechar aviso" onClick={store.dismiss}>×</Button></div>}</div>;
 }
 
-const GROUPS: [string, string[]][] = [['Dia a dia', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['biblioteca', 'wishlist', 'loja', 'pontos', 'notas']]];
+const GROUPS: [string, string[]][] = [['', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['biblioteca', 'wishlist', 'loja', 'pontos', 'notas']]];
 /** Tocar em um aviso com o app já aberto leva à página certa. */
 function useNoticeLinks() {
   const go = useNavigate();
@@ -74,14 +74,15 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
   return (
-    <div className="shell" data-page={pathname === '/' ? 'hoje' : 'outra'}>
+    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : 'outra'}>
       <aside>
-        <Link to="/" className="brand"><span className="portrait" {...menuPhoto}><LineBow className="big-bow" /></span><b>Organizador 2027</b></Link>
+        <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}><Icon name="tulipa" /></span><b>Meu 2027</b></Link>
+          <button type="button" className="icon-btn" aria-label="+ Anotar" title="Anotar" onClick={() => ui.capture()}><Icon name="nota" /></button></div>
         <nav aria-label="Principal">
-          {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}><small>{name}</small>{list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}</div>; })}
+          {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}>{name ? <small>{name}</small> : <NavLink to="/busca"><Icon name="busca" />Buscar</NavLink>}{list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}</div>; })}
           <div><small>Sistema</small><NavLink to="/ajustes"><Icon name="ajustes" />Ajustes</NavLink></div>
         </nav>
-        <div className="aside-foot">{sync === 'offline' && <p className="fine">Sem conexão. Está tudo salvo aqui.</p>}<Button kind="main" className="wide-btn" onClick={() => ui.capture()}>+ Anotar</Button></div>
+        {sync === 'offline' && <p className="fine aside-foot">Sem conexão. Está tudo salvo aqui.</p>}
       </aside>
       <div className="body">
         <main id="conteudo">
@@ -122,7 +123,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
       </div>
       <nav className="tabs" aria-label="Atalhos">
         <Tab to="/" icon="sol">Hoje</Tab><Tab to="/caixa" icon="caixa">Caixa</Tab>
-        <button type="button" onClick={() => ui.capture()}><span className="plus"><Icon name="soma" /></span>Anotar</button>
+        <button type="button" onClick={() => ui.capture()}><Icon name="anotar" />Anotar</button>
         <Tab to="/agenda" icon="agenda">Agenda</Tab><Tab to="/mais" icon="mais">Mais</Tab>
       </nav>
     </div>
@@ -137,7 +138,7 @@ function Mais() {
   return (
     <>
       <PageTitle icon="mais" title="Mais" />
-      <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), { id: 'busca', path: '/busca', name: 'Buscar', icon: 'busca' as const }, { id: 'lembretes', path: '/lembretes', name: 'Lembretes', icon: 'aviso' as const }, { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path} className="card"><Icon name={m.icon} scale={3} />{m.name}</Link>)}</div>
+      <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), { id: 'busca', path: '/busca', name: 'Buscar', icon: 'busca' as const }, { id: 'lembretes', path: '/lembretes', name: 'Lembretes', icon: 'aviso' as const }, { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path}><Icon name={m.icon} />{m.name}</Link>)}</div>
       {off.length > 0 && <Card title="Páginas desligadas"><p className="fine">Ligue só o que for usar. Dá para desligar depois em Ajustes.</p><ul className="rows">{off.map((m) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button aria-label={`Ligar ${m.name}`} onClick={() => store.run((d, c) => saveSettings(d, c, toggleModule(m, settingsOf(d))), `${m.name} está no menu`)}>Ligar</Button></li>)}</ul></Card>}
     </>
   );

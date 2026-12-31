@@ -1,5 +1,5 @@
 // Deixa o app abrir sem internet. Os dados ficam no IndexedDB, não aqui.
-const CACHE = 'organizador-2027-v1';
+const CACHE = 'organizador-2027-v2';
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);

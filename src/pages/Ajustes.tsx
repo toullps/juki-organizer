@@ -80,16 +80,15 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         <Field label="Tema">{() => <Pick label="Tema" value={s.theme} options={[['auto', 'Claro de dia, escuro à noite'], ['light', 'Claro'], ['dark', 'Escuro']]} onPick={(theme) => save({ theme })} />}</Field>
         <Field label="Tamanho do texto">{() => <Pick label="Tamanho do texto" value={s.text} options={[['normal', 'Normal'], ['large', 'Grande'], ['larger', 'Maior']]} onPick={(text) => save({ text })} />}</Field>
         <Field label="Contraste">{() => <Pick label="Contraste" value={s.contrast} options={[['soft', 'Suave'], ['strong', 'Forte']]} onPick={(contrast) => save({ contrast })} />}</Field>
-        <Toggle label="Enfeites" hint="Laços e desenhos do fundo" on={s.ornaments} onChange={(ornaments) => save({ ornaments })} />
+        <Toggle label="Enfeites" hint="Desenho da capa de Hoje" on={s.ornaments} onChange={(ornaments) => save({ ornaments })} />
         <Toggle label="Animações" on={s.motion} onChange={(motion) => save({ motion })} />
         <p className="fine">O app não tem sons.</p>
       </div></Card>
       <Themes />
       <Card title="Lembretes" action={<Link className="btn text" to="/lembretes">abrir</Link>}><p>{s.remind.on ? `Ligados.${s.remind.summary ? ` Resumo às ${niceTime(s.remind.summaryAt)}.` : ''}` : 'Desligados. Ligue no aparelho onde quer receber.'}</p></Card>
       <Card title="Fotos"><div className="stack">
-        <PhotoPicker slot="topo" label="Topo da tela Hoje" />
-        <PhotoPicker slot="menu" label="Menu do computador" />
-        <PhotoPicker slot="cartao" label="Cartão da frase" />
+        <PhotoPicker slot="topo" label="Capa da tela Hoje" />
+        <PhotoPicker slot="menu" label="Fotinha do menu" />
         <p className="fine">As fotos ficam guardadas junto com os seus dados.</p>
       </div></Card>
       <Card title="Indicadores"><div className="stack">

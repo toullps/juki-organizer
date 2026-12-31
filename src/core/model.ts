@@ -138,6 +138,8 @@ export interface DayState extends Base {
   energy?: Energy;
   mode?: Mode;
   priorities?: string[];
+  /** Recados da semana; fica no registro do domingo. */
+  memo?: string;
 }
 /** Extrato só de acréscimos: desfazer cria uma linha nova com sinal contrário. */
 export interface Ledger extends Base {
@@ -299,7 +301,7 @@ export interface Reminders {
 }
 export type Palette = 'rosa' | 'baunilha' | 'lavanda' | 'ceu' | 'jardim' | 'perola';
 export type Backdrop = 'fitas' | 'liso' | 'poa' | 'xadrez';
-export type Charm = 'laco' | 'coracao' | 'lua' | 'flor';
+export type Charm = 'tulipa' | 'laco' | 'coracao' | 'lua' | 'flor';
 export interface Settings extends Base {
   kind: 'settings';
   name: string;
@@ -366,6 +368,6 @@ export const DEFAULT_SETTINGS: Settings = {
   spend: ['Mercado', 'Casa', 'Transporte', 'Comida fora', 'Saúde', 'Lazer', 'Compras', 'Assinaturas'],
   budgets: {}, extra: [], shelves: [],
   remind: { on: false, summary: true, summaryAt: '06:00', tasks: true, events: true, habits: true, dues: true, releases: true, before: 30, noticeAt: '09:00', insist: true, every: 15, times: 6, quiet: true, from: '22:00', to: '06:00', atWork: true, discreet: false, silent: true },
-  palette: 'rosa', backdrop: 'fitas', charm: 'laco',
+  palette: 'rosa', backdrop: 'fitas', charm: 'tulipa',
 };
 export const settingsOf = (db: Db): Settings => { const s = get(db, 'settings', SETTINGS_ID); return { ...DEFAULT_SETTINGS, ...s, rewards: { ...DEFAULT_SETTINGS.rewards, ...s?.rewards }, remind: { ...DEFAULT_SETTINGS.remind, ...s?.remind } }; };

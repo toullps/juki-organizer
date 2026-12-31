@@ -117,6 +117,10 @@ export function setDay(db: Db, c: Ctx, patch: Partial<Pick<DayState, 'energy' | 
   const old = get(db, 'day', dayId(c.today));
   return [{ ...(old ?? { ...c.base(dayId(c.today)), kind: 'day', date: c.today }), ...patch }];
 }
+/** Recados da semana, guardados no registro do domingo. */
+export function setMemo(db: Db, c: Ctx, sunday: Day, memo: string): Change {
+  return [{ ...(get(db, 'day', dayId(sunday)) ?? { ...c.base(dayId(sunday)), kind: 'day', date: sunday }), memo: memo.trim() || undefined }];
+}
 export function togglePriority(db: Db, c: Ctx, key: string): Change {
   const now = get(db, 'day', dayId(c.today))?.priorities ?? [];
   return setDay(db, c, { priorities: now.includes(key) ? now.filter((k) => k !== key) : [...now, key].slice(-3) });
