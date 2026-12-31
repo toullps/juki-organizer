@@ -60,6 +60,15 @@ describe('agenda de K-pop', () => {
     expect(K.withoutDates(s)).toEqual(['Grupo Inventado']);
     expect(K.artistsOf(settingsOf(new Map()))).toEqual(K.ARTISTS);
   });
+  it('artistas do catálogo extra só aparecem para quem os escreveu', () => {
+    const db = put(new Map(), A.saveSettings(new Map(), c, { kpop: { groups: 'AESPA, Ikon', utts: 'Woodz, Bangchan' } })), mine = K.kpopItems(db);
+    expect(K.artistsOf(settingsOf(db))).toEqual(['aespa', 'iKON', 'WOODZ', 'Bangchan']);
+    expect(K.withoutDates(settingsOf(db))).toEqual([]);
+    expect(mine.filter((i) => i.type === 'bday').map((i) => i.id)).toEqual(['bday-woodz', 'bday-bangchan']);
+    expect(mine.every((i) => i.act || i.type === 'bday')).toBe(true);
+    const default_ = K.kpopItems(new Map()).map((i) => i.id);
+    for (const id of ['aespa-01-14', 'bday-taemin', 'bday-heeseung', 'evan-01-30']) expect(default_).not.toContain(id);
+  });
   it('outro interesse tem página própria e fica fora do K-pop e da agenda', () => {
     const db = put(new Map(), K.addNotice(c, K.readNotice('final dia 12 às 9h', T), 'final', 'Xadrez'));
     expect(K.topicItems(db, 'Xadrez')).toHaveLength(1);

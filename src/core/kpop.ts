@@ -19,10 +19,11 @@ export const CHECKED: Day = data.checked;
 
 /** Cor e sigla das bolinhas. Quem é do mesmo grupo tem a mesma cor. */
 const LOOK: [number, Record<string, string>][] = [
-  [0, { SEVENTEEN: 'SVT', Vernon: 'VN', 'S.Coups': 'SC', Mingyu: 'MG' }], [4, { 'EXO-CBX': 'CBX', Baekhyun: 'BH', Xiumin: 'XM' }], [7, { SHINee: 'SHN', Key: 'KEY' }],
-  [2, { 'NCT DREAM': 'DRM', Jaemin: 'JM', Chenle: 'CL', 'NCT WISH': 'WISH' }], [6, { 'Stray Kids': 'SKZ', Hyunjin: 'HJ' }], [8, { 'THE BOYZ': 'TBZ', 'Changmin (Q)': 'Q', Juyeon: 'JY' }],
-  [3, { ATEEZ: 'ATZ', Hongjoong: 'HJ', Seonghwa: 'SH' }], [7, { TXT: 'TXT', Yeonjun: 'YJ' }], [5, { 'MONSTA X': 'MX', 'I.M': 'I.M' }], [9, { ENHYPEN: 'EN-', Jake: 'JK', 'Ni-ki': 'NK', Jay: 'JAY', Sunghoon: 'SNG' }],
+  [0, { SEVENTEEN: 'SVT', Vernon: 'VN', 'S.Coups': 'SC', Mingyu: 'MG', Joshua: 'JSH', Wonwoo: 'WW' }], [4, { 'EXO-CBX': 'CBX', Baekhyun: 'BH', Xiumin: 'XM' }], [7, { SHINee: 'SHN', Key: 'KEY', Taemin: 'TM', Minho: 'MH' }],
+  [2, { 'NCT DREAM': 'DRM', Jaemin: 'JM', Chenle: 'CL', Jeno: 'JN', Renjun: 'RJ', Yuta: 'YT', 'NCT WISH': 'WISH' }], [6, { 'Stray Kids': 'SKZ', Hyunjin: 'HJ', Bangchan: 'BC', Jeongin: 'I.N' }], [8, { 'THE BOYZ': 'TBZ', 'Changmin (Q)': 'Q', Juyeon: 'JY', Younghoon: 'YH' }],
+  [3, { ATEEZ: 'ATZ', Hongjoong: 'HJ', Seonghwa: 'SH', Yunho: 'YNH', Mingi: 'MGI' }], [7, { TXT: 'TXT', Yeonjun: 'YJ', Soobin: 'SB', Beomgyu: 'BG' }], [5, { 'MONSTA X': 'MX', 'I.M': 'I.M' }], [9, { ENHYPEN: 'EN-', Jake: 'JK', 'Ni-ki': 'NK', Jay: 'JAY', Sunghoon: 'SNG' }],
   [6, { 'G-Dragon': 'GD' }], [4, { V: 'V' }], [1, { '&TEAM': '&T' }], [2, { BOYNEXTDOOR: 'BND' }], [5, { CORTIS: 'CRT' }], [1, { 'ALPHA DRIVE ONE': 'AD1' }], [0, { AND2BLE: 'A2B' }], [4, { ZEROBASEONE: 'ZB1' }],
+  [8, { 'Red Velvet': 'RV', Yeri: 'YR' }], [3, { EVAN: 'EVN', Heeseung: 'HS' }], [1, { WOODZ: 'WDZ' }], [6, { iKON: 'iKN', Jinhwan: 'JH' }], [4, { CHEN: 'CHN', Jongdae: 'JD', Kyungsoo: 'D.O' }], [2, { aespa: 'æ' }], [0, { TWICE: 'TWC' }], [9, { Gahyun: 'GH' }], [5, { Seongmin: 'SM' }],
 ];
 const looks = new Map(LOOK.flatMap(([tone, names]) => Object.entries(names).map(([a, short]) => [a, { tone, short }] as const)));
 export const lookOf = (artist?: string) => looks.get(artist ?? '') ?? { tone: 5, short: artist ? nameOf(artist).slice(0, 3) : '♪' };

@@ -17,7 +17,7 @@ const VIEWS: [View, string][] = [['mural', 'Mural'], ['month', 'Mês'], ['artist
 const KEY = 'juki2027:kpop';
 const lastView = (): View => { try { const v = localStorage.getItem(KEY); return VIEWS.some(([x]) => x === v) ? (v as View) : 'mural'; } catch { return 'mural'; } };
 const typeName = (t: K.KpopType) => ({ show: 'Show', release: 'Lançamento', tv: 'TV e YouTube', mag: 'Revista', event: 'Evento', bday: 'Aniversário' })[t];
-const whenOf = (i: K.Item, today: Day) => i.month ? 'edição deste mês' : [i.end ? `${shortDay(i.day)} a ${shortDay(i.end)}` : relativeDay(i.day, today), !i.end && i.time && niceTime(i.time)].filter(Boolean).join(' às ');
+const whenOf = (i: K.Item, today: Day) => i.month ? (i.type === 'mag' ? 'edição deste mês' : 'este mês, sem dia certo ainda') : [i.end ? `${shortDay(i.day)} a ${shortDay(i.end)}` : relativeDay(i.day, today), !i.end && i.time && niceTime(i.time)].filter(Boolean).join(' às ');
 const toneOf = (i: K.Item) => `t${K.lookOf(i.who[0]).tone}`;
 const headOf = (i: K.Item) => K.actOf(i) || typeName(i.type);
 
@@ -148,7 +148,7 @@ export function Kpop({ topic }: { topic?: string }) {
       {!topic && <div className="pick kp-types" role="group" aria-label="Tipo">{K.KPOP_TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={type === t} onClick={() => setType(type === t ? undefined : t)}><Pixel name={t} />{n}</button>)}</div>}
       {shownView === 'mural' ? <Mural key={`${type}${who}`} list={list} open={open} /> : <section><Months first={first} set={setFirst} />{shownView === 'month' ? <Month list={list} first={first} open={open} /> : <ByArtist list={list} first={first} open={open} />}</section>}
       {!topic && K.ownList(s) ? <details open={!artists.length}><summary>Meus grupos e utts</summary><KpopFields /></details> : !topic && <details><summary>Escolher artistas</summary><div className="pick" role="group" aria-label="Artistas que aparecem">{artists.map((a) => <button type="button" key={a} aria-pressed={!off.includes(a)} onClick={() => { if (who === a) setWho(''); store.run((d, c) => saveSettings(d, c, { kpop: { ...kpop, off: off.includes(a) ? off.filter((x) => x !== a) : [...off, a] } })); }}>{a}</button>)}</div></details>}
-      {waiting.length > 0 && <p className="fine">Ainda sem datas: {waiting.map(K.nameOf).join(', ')}. Elas entram aqui depois de pesquisadas.</p>}
+      {waiting.length > 0 && <p className="fine">Ainda sem datas: {waiting.map(K.nameOf).join(', ')}. Entram aqui quando houver alguma.</p>}
       {!topic && items.some((i) => !i.own) && <p className="fine">Datas pesquisadas em {shortDay(K.CHECKED)}. Os horários já estão no seu fuso; sem horário, vale o dia no local do evento. Podem mudar, então confira na fonte.</p>}
       {shown && <Details item={shown} onClose={() => setSeen(undefined)} />}
     </>
