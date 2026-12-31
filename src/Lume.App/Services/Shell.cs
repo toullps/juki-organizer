@@ -542,6 +542,7 @@ public sealed class Shell : IDisposable
             foreach (var (id, w) in _windows) if (w.Content is FrameworkElement e) shot($"{name}-{id}", e);
         }
         Take("1");
+        _dock.Rebuild(); // abrir ou fechar um app remonta a dock
         var report = _dock.LayoutReport().ToList();
         foreach (var w in _windows.Values)
             if (w.Content is FrameworkElement root) Titles(root, root, report);
