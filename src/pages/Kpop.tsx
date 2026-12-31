@@ -2,9 +2,10 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import { saveSettings } from '../core/actions';
 import { addDays, addMonths, daysBetween, longDay, MONTHS, monthStart, niceTime, range, relativeDay, shortDay, weekday, weekStart, WEEKDAYS, type Day } from '../core/dates';
 import * as K from '../core/kpop';
+import { settingsOf } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
-import { Button, DateInput, Empty, Field, Sheet, Toggle } from '../ui/kit';
+import { AutoText, Button, DateInput, Empty, Field, Sheet, Toggle } from '../ui/kit';
 import { PhotoPicker, usePhoto } from '../ui/photos';
 import { Pixel } from '../ui/pixel';
 
@@ -112,10 +113,11 @@ function ByArtist({ list, first, open }: { list: K.Item[]; first: Day; open: (i:
     </div></div>
   );
 }
-export function Kpop() {
+export function Kpop({ topic }: { topic?: string }) {
   const db = useDb();
   const store = useStore();
-  const { kpop } = useSettings();
+  const s = useSettings();
+  const { kpop } = s;
   const { today } = useNow();
   const [view, setView] = useState<View>(lastView);
   const [type, setType] = useState<K.KpopType>();
@@ -123,33 +125,44 @@ export function Kpop() {
   const [paste, setPaste] = useState(false);
   const [first, setFirst] = useState(monthStart(today < '2027-01-01' ? '2027-01-01' : today));
   const [seen, setSeen] = useState<string>();
-  const off = kpop?.off ?? [];
-  const items = K.kpopItems(db);
+  const off = kpop?.off ?? [], shownView = topic && view === 'artist' ? 'mural' : view;
+  const items = topic ? K.topicItems(db, topic) : K.kpopItems(db), artists = topic ? [] : K.artistsOf(s), waiting = topic ? [] : K.withoutDates(s);
   const list = items.filter((i) => (!type || i.type === type) && (!who || i.who.includes(who)));
   const open = (i: K.Item) => setSeen(i.id);
   const shown = seen ? items.find((i) => i.id === seen) : undefined;
   // Primeiro quem tem data mais perto; quem ainda não tem nenhuma fica no fim.
   const near = new Map<string, Day>();
   for (const i of K.upcoming(items, today)) for (const w of i.who) if (!near.has(w)) near.set(w, i.day);
-  const faces = K.ARTISTS.filter((a) => !off.includes(a)).sort((a, b) => (near.get(a) ?? '9').localeCompare(near.get(b) ?? '9'));
+  const faces = artists.filter((a) => !off.includes(a)).sort((a, b) => (near.get(a) ?? '9').localeCompare(near.get(b) ?? '9'));
   return (
     <>
-      <header className="kp-headline"><h1>K-pop</h1>
-        <div className="kp-tabs" role="group" aria-label="Ver como">{VIEWS.map(([v, n]) => <button type="button" key={v} aria-pressed={v === view} onClick={() => { setView(v); try { localStorage.setItem(KEY, v); } catch { /* sem armazenamento */ } }}>{n}</button>)}</div>
+      <header className="kp-headline"><h1>{topic ?? 'K-pop'}</h1>
+        <div className="kp-tabs" role="group" aria-label="Ver como">{VIEWS.filter(([v]) => !topic || v !== 'artist').map(([v, n]) => <button type="button" key={v} aria-pressed={v === shownView} onClick={() => { setView(v); try { localStorage.setItem(KEY, v); } catch { /* sem armazenamento */ } }}>{n}</button>)}</div>
         <Button kind="text" aria-expanded={paste} onClick={() => setPaste(!paste)}>+ Colar um aviso</Button></header>
-      {paste && <Paste done={() => setPaste(false)} />}
-      <div className="faces" role="group" aria-label="Artistas">{faces.map((a) => <button type="button" key={a} aria-pressed={who === a} className={(near.get(a) ?? '9') <= addDays(today, 6) ? 'soon-face' : ''} onClick={() => setWho(who === a ? '' : a)}><Face name={a} /><small>{K.nameOf(a)}</small></button>)}</div>
+      {paste && <Paste topic={topic} done={() => setPaste(false)} />}
+      {faces.length > 0 && <div className="faces" role="group" aria-label="Artistas">{faces.map((a) => <button type="button" key={a} aria-pressed={who === a} className={(near.get(a) ?? '9') <= addDays(today, 6) ? 'soon-face' : ''} onClick={() => setWho(who === a ? '' : a)}><Face name={a} /><small>{K.nameOf(a)}</small></button>)}</div>}
       {who && <details className="kp-photo"><summary>Foto de {K.nameOf(who)}</summary><PhotoPicker key={who} slot={`k-${who}`} label={K.nameOf(who)} /></details>}
-      <div className="pick kp-types" role="group" aria-label="Tipo">{K.KPOP_TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={type === t} onClick={() => setType(type === t ? undefined : t)}><Pixel name={t} />{n}</button>)}</div>
-      {view === 'mural' ? <Mural key={`${type}${who}`} list={list} open={open} /> : <section><Months first={first} set={setFirst} />{view === 'month' ? <Month list={list} first={first} open={open} /> : <ByArtist list={list} first={first} open={open} />}</section>}
-      <details><summary>Escolher artistas</summary><div className="pick" role="group" aria-label="Artistas que aparecem">{K.ARTISTS.map((a) => <button type="button" key={a} aria-pressed={!off.includes(a)} onClick={() => { if (who === a) setWho(''); store.run((d, c) => saveSettings(d, c, { kpop: { ...kpop, off: off.includes(a) ? off.filter((x) => x !== a) : [...off, a] } })); }}>{a}</button>)}</div></details>
-      <p className="fine">Datas pesquisadas em {shortDay(K.CHECKED)}. Os horários já estão no seu fuso; sem horário, vale o dia no local do evento. Podem mudar, então confira na fonte.</p>
+      {!topic && <div className="pick kp-types" role="group" aria-label="Tipo">{K.KPOP_TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={type === t} onClick={() => setType(type === t ? undefined : t)}><Pixel name={t} />{n}</button>)}</div>}
+      {shownView === 'mural' ? <Mural key={`${type}${who}`} list={list} open={open} /> : <section><Months first={first} set={setFirst} />{shownView === 'month' ? <Month list={list} first={first} open={open} /> : <ByArtist list={list} first={first} open={open} />}</section>}
+      {!topic && K.ownList(s) ? <details open={!artists.length}><summary>Meus grupos e utts</summary><KpopFields /></details> : !topic && <details><summary>Escolher artistas</summary><div className="pick" role="group" aria-label="Artistas que aparecem">{artists.map((a) => <button type="button" key={a} aria-pressed={!off.includes(a)} onClick={() => { if (who === a) setWho(''); store.run((d, c) => saveSettings(d, c, { kpop: { ...kpop, off: off.includes(a) ? off.filter((x) => x !== a) : [...off, a] } })); }}>{a}</button>)}</div></details>}
+      {waiting.length > 0 && <p className="fine">Ainda sem datas: {waiting.map(K.nameOf).join(', ')}. Elas entram aqui depois de pesquisadas.</p>}
+      {!topic && items.some((i) => !i.own) && <p className="fine">Datas pesquisadas em {shortDay(K.CHECKED)}. Os horários já estão no seu fuso; sem horário, vale o dia no local do evento. Podem mudar, então confira na fonte.</p>}
       {shown && <Details item={shown} onClose={() => setSeen(undefined)} />}
     </>
   );
 }
+/** Dois campos livres, sem lista pronta. Uma vírgula separa os nomes. */
+export function KpopFields() {
+  const store = useStore();
+  const { kpop } = useSettings();
+  const save = (f: { groups?: string; utts?: string }) => store.run((d, c) => saveSettings(d, c, { kpop: { ...settingsOf(d).kpop, ...f } }));
+  return <div className="stack">
+    <Field label="Grupos" hint="Separe por vírgula">{(x) => <AutoText id={x} placeholder="Escreva os grupos" value={kpop?.groups ?? ''} onSave={(groups) => save({ groups })} />}</Field>
+    <Field label="Utts" hint="Separe por vírgula">{(x) => <AutoText id={x} placeholder="Escreva os seus utts" value={kpop?.utts ?? ''} onSave={(utts) => save({ utts })} />}</Field>
+  </div>;
+}
 /** Colar um aviso como ele veio. O app acha a data e converte o horário. */
-function Paste({ done }: { done: () => void }) {
+function Paste({ done, topic }: { done: () => void; topic?: string }) {
   const store = useStore();
   const { today } = useNow();
   const [text, set] = useState('');
@@ -160,7 +173,7 @@ function Paste({ done }: { done: () => void }) {
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim() || !date) return;
-    store.run((_, c) => K.addNotice(c, { ...n, date }, text), 'Está no calendário de K-pop');
+    store.run((_, c) => K.addNotice(c, { ...n, date, title: topic && n.title === 'Compromisso de K-pop' ? topic : n.title }, text, topic), `Está no calendário de ${topic ?? 'K-pop'}`);
     done();
   };
   return (

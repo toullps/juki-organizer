@@ -5,7 +5,7 @@ import { parseCapture } from './capture';
 import { addDays, clock, daysBetween, isDay, toDay, type Day } from './dates';
 import { lastDay } from './items';
 import { newMedia } from './library';
-import { all, get, KPOP, settingsOf, type CalEvent, type Db } from './model';
+import { all, get, settingsOf, topicArea, type CalEvent, type Db, type Settings } from './model';
 
 /** Calendário dos artistas. O catálogo é uma lista pública de datas; no banco da pessoa só entra o que ela marca. */
 export type KpopType = 'show' | 'release' | 'tv' | 'mag' | 'event' | 'bday';
@@ -13,6 +13,8 @@ export const KPOP_TYPES: [KpopType, string][] = [['show', 'Shows'], ['release', 
 interface Raw { id: string; who: string[]; type: string; title: string; day?: Day; end?: Day; /** Horário com fuso, quando divulgado. */ at?: string; place?: string; act?: string; name?: string; city?: string; /** Vale o mês inteiro, sem dia certo. */ month?: boolean; src: string }
 export interface Item { id: string; who: string[]; type: KpopType; title: string; day: Day; end?: Day; time?: string; place?: string; act?: string; /** Nome da turnê, do álbum, da revista ou do prêmio. */ name?: string; city?: string; month?: boolean; src?: string; /** Compromisso já guardado no app. */ event?: CalEvent; own?: boolean }
 export const ARTISTS: string[] = data.artists;
+/** Artistas com datas no catálogo que só aparecem para quem os escreveu. */
+const KNOWN: string[] = [...ARTISTS, ...(data.more as string[])];
 export const CHECKED: Day = data.checked;
 
 /** Cor e sigla das bolinhas. Quem é do mesmo grupo tem a mesma cor. */
@@ -23,7 +25,7 @@ const LOOK: [number, Record<string, string>][] = [
   [6, { 'G-Dragon': 'GD' }], [4, { V: 'V' }], [1, { '&TEAM': '&T' }], [2, { BOYNEXTDOOR: 'BND' }], [5, { CORTIS: 'CRT' }], [1, { 'ALPHA DRIVE ONE': 'AD1' }], [0, { AND2BLE: 'A2B' }], [4, { ZEROBASEONE: 'ZB1' }],
 ];
 const looks = new Map(LOOK.flatMap(([tone, names]) => Object.entries(names).map(([a, short]) => [a, { tone, short }] as const)));
-export const lookOf = (artist?: string) => looks.get(artist ?? '') ?? { tone: 5, short: '♪' };
+export const lookOf = (artist?: string) => looks.get(artist ?? '') ?? { tone: 5, short: artist ? nameOf(artist).slice(0, 3) : '♪' };
 export const nameOf = (artist: string) => artist.replace(/ \(.*/, '');
 
 const GUESS: [KpopType, RegExp][] = [
@@ -35,10 +37,20 @@ const GUESS: [KpopType, RegExp][] = [
 ];
 export const guessType = (text: string): KpopType => GUESS.find(([, re]) => re.test(text))?.[0] ?? 'event';
 /** Encontra o artista como palavra inteira. Nomes de uma ou duas letras só contam em maiúsculas. */
-export const whoIn = (text: string): string[] => ARTISTS.filter((a) => {
+export const whoIn = (text: string, among = ARTISTS): string[] => among.filter((a) => {
   const name = a.replace(/ \(.*/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(^|[^\\p{L}\\p{N}&.])${name}(?=$|[^\\p{L}\\p{N}])`, name.length < 4 ? 'u' : 'iu').test(text);
 });
+
+const flat = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}&]/gu, '');
+/** Separa o que foi escrito, um nome por vírgula ou linha, e reconhece os que já têm datas. */
+export const namesIn = (text = ''): string[] => [...new Set(text.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => KNOWN.find((a) => flat(a) === flat(x) || flat(nameOf(a)) === flat(x)) ?? x))];
+/** Quem escreveu a própria lista só vê o que está nela, mesmo vazia. */
+export const ownList = (s: Settings) => s.kpop?.groups !== undefined || s.kpop?.utts !== undefined;
+const utts = (s: Settings) => namesIn(s.kpop?.utts);
+export const artistsOf = (s: Settings): string[] => (ownList(s) ? [...new Set([...namesIn(s.kpop?.groups), ...utts(s)])] : ARTISTS);
+/** Ainda sem nenhuma data pesquisada. */
+export const withoutDates = (s: Settings): string[] => (ownList(s) ? artistsOf(s).filter((a) => !KNOWN.includes(a)) : []);
 
 const local = (at: string) => { const d = new Date(at); return { day: toDay(d), time: clock(d) }; };
 const catalog = (data.events as Raw[]).map(({ at, ...r }): Item => ({ ...r, type: r.type as KpopType, day: r.day ?? '', ...(at ? local(at) : {}) }));
@@ -47,12 +59,14 @@ const laterId = (id: string) => `kpv:${id}`;
 
 /** Catálogo dos artistas escolhidos mais o que a pessoa anotou, em ordem de data. */
 export function kpopItems(db: Db): Item[] {
-  const off = settingsOf(db).kpop?.off ?? [];
+  const s = settingsOf(db), off = s.kpop?.off ?? [], mine = artistsOf(s), listed = ownList(s);
   const known = new Set(catalog.map((i) => followId(i.id)));
-  const own = all(db, 'event').filter((e) => e.area === KPOP && !known.has(e.id)).map((e): Item => ({ id: e.id, who: whoIn(e.title), type: guessType(e.title), title: e.title, day: e.date, end: lastDay(e) !== e.date ? e.endDate : undefined, time: e.time, src: linkIn(e.note), event: e, own: true }));
-  return [...catalog.filter((i) => i.who.some((w) => !off.includes(w))).map((i) => ({ ...i, event: get(db, 'event', followId(i.id)) })), ...own]
+  const own = all(db, 'event').filter((e) => e.area === topicArea() && !known.has(e.id)).map((e): Item => ({ id: e.id, who: whoIn(e.title, mine), type: guessType(e.title), title: e.title, day: e.date, end: lastDay(e) !== e.date ? e.endDate : undefined, time: e.time, src: linkIn(e.note), event: e, own: true }));
+  return [...catalog.filter((i) => i.who.some((w) => mine.includes(w) && !off.includes(w)) && (!listed || i.type !== 'bday' || i.who.some((w) => utts(s).includes(w)))).map((i) => ({ ...i, event: get(db, 'event', followId(i.id)) })), ...own]
     .sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '99').localeCompare(b.time ?? '99'));
 }
+/** Página de outro interesse: só o que a pessoa anotou. */
+export const topicItems = (db: Db, topic: string): Item[] => all(db, 'event').filter((e) => e.area === topicArea(topic)).map((e): Item => ({ id: e.id, who: [], type: guessType(e.title), title: e.title, day: e.date, end: lastDay(e) !== e.date ? e.endDate : undefined, time: e.time, src: linkIn(e.note), event: e, own: true })).sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '99').localeCompare(b.time ?? '99'));
 export const upcoming = (list: Item[], today: Day) => list.filter((i) => !i.month && (i.end ?? i.day) >= today);
 export const thisMonth = (list: Item[], today: Day) => list.filter((i) => i.month && i.day <= today && i.end! >= today);
 export const justPassed = (list: Item[], today: Day) => list.filter((i) => !i.month && i.type !== 'bday' && (i.end ?? i.day) < today && (i.end ?? i.day) >= addDays(today, -7)).reverse();
@@ -60,7 +74,7 @@ export const justPassed = (list: Item[], today: Day) => list.filter((i) => !i.mo
 export function toggleFollow(db: Db, c: Ctx, i: Item): Change {
   const e = i.event && get(db, 'event', i.event.id);
   if (e) return remove(c, e);
-  return [{ ...newEvent(c, i.title, i.day, { endDate: i.end, time: i.end ? undefined : i.time, area: KPOP, note: [i.place, i.src].filter(Boolean).join('\n') || undefined }), id: followId(i.id) }];
+  return [{ ...newEvent(c, i.title, i.day, { endDate: i.end, time: i.end ? undefined : i.time, area: topicArea(), note: [i.place, i.src].filter(Boolean).join('\n') || undefined }), id: followId(i.id) }];
 }
 export const isLater = (db: Db, i: Item) => !!get(db, 'media', laterId(i.id));
 /** "Ver depois" vai para a biblioteca, que nunca cobra. */
@@ -98,7 +112,7 @@ export function readNotice(text: string, today: Day, korea = false): Notice {
   const here = local(`${p.date}T${p.time}:00+09:00`);
   return { title, link, date: here.day, time: here.time, there: p.time };
 }
-export const addNotice = (c: Ctx, n: Notice, text: string): Change => [newEvent(c, n.title, n.date!, { endDate: n.endDate, time: n.time, area: KPOP, note: text.trim() })];
+export const addNotice = (c: Ctx, n: Notice, text: string, topic?: string): Change => [newEvent(c, n.title, n.date!, { endDate: n.endDate, time: n.time, area: topicArea(topic), note: text.trim() })];
 /** Quem faz e o nome do evento, sempre juntos. Um show solo leva o nome da pessoa, não o do grupo. */
 export const actOf = (i: Item): string => i.act ?? (i.who[0] ? nameOf(i.who[0]) : '');
 export const eventOf = (i: Item): string => i.name ?? (i.type === 'bday' ? 'Aniversário' : i.title);

@@ -313,9 +313,11 @@ export interface Reminders {
   atWork: boolean;
   discreet: boolean; silent: boolean;
 }
-export type Palette = 'rosa' | 'baunilha' | 'lavanda' | 'ceu' | 'jardim' | 'perola';
+export type Palette = 'rosa' | 'baunilha' | 'lavanda' | 'ceu' | 'jardim' | 'perola' | 'gotico';
 export type Backdrop = 'fitas' | 'liso' | 'poa' | 'xadrez';
-export type Charm = 'tulipa' | 'laco' | 'coracao' | 'lua' | 'flor';
+export type Charm = 'tulipa' | 'laco' | 'coracao' | 'lua' | 'flor' | Emblem;
+/** Símbolos da conta gótica. */
+export type Emblem = 'morcego' | 'caveira' | 'rosa' | 'vela';
 export interface Settings extends Base {
   kind: 'settings';
   name: string;
@@ -338,8 +340,12 @@ export interface Settings extends Base {
   welcomed?: boolean;
   /** Páginas opcionais que a pessoa ligou. */
   extra: string[];
-  /** K-pop: artistas que a pessoa não quer ver. */
-  kpop?: { off?: string[] };
+  /** Nome do app no menu. */
+  title?: string;
+  /** K-pop: artistas que a pessoa não quer ver. Quem chegou por convite escreve os próprios grupos e utts, e só vê datas deles. */
+  kpop?: { off?: string[]; groups?: string; utts?: string };
+  /** Outros assuntos com página de datas, no mesmo formato da de K-pop. */
+  topics?: string[];
   shelves: string[];
   remind: Reminders;
   palette: Palette;
@@ -388,6 +394,10 @@ export function get<K extends Kind>(db: Db, kind: K, id: string | undefined): Of
 
 /** Área dos compromissos dos artistas. Eles têm calendário próprio e não entram na agenda. */
 export const KPOP = 'K-pop';
+const TOPIC = 'Interesse: ';
+export const topicArea = (topic?: string) => (topic ? TOPIC + topic : KPOP);
+/** Datas de K-pop e de outros interesses têm página própria. */
+export const isApart = (area?: string) => area === KPOP || !!area?.startsWith(TOPIC);
 export const SETTINGS_ID = 'settings';
 export const START: Day = '2027-01-01';
 export const DEFAULT_SETTINGS: Settings = {

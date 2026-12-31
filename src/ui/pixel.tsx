@@ -12,10 +12,16 @@ const ART: Record<string, { name: string; rows: string[] }> = {
   mag: { name: 'Revista', rows: ['.ooooooooooo.', '.opppppppppo.', '.owwwwwwwwwo.', '.opppppppppo.', '.oppcccccppo.', '.oppckckcppo.', '.oppcccccppo.', '.opppcccpppo.', '.opwwwwwwwpo.', '.opppppppppo.', '.opwwwwpppwo.', '.ooooooooooo.'] },
   event: { name: 'Troféu', rows: ['..ooooooooo..', 'oooyywyyyyooo', 'o.oyywyyyyo.o', 'o.oyywyyyyo.o', '.oooyyyyyooo.', '....oyyyo....', '.....oyo.....', '.....oyo.....', '....ooooo....', '...occccco...', '...ooooooo...'] },
   bday: { name: 'Bolo', rows: ['......y......', '......y......', '......b......', '......b......', '..ooooooooo..', '.olllllllllo.', '.olplplplplo.', '.opppppppppo.', 'ooooooooooooo', 'occccccccccco', 'opcpcpcpcpcpo', 'ooooooooooooo'] },
+  morcego: { name: 'Morcego', rows: ['o.............o', 'oo...o...o...oo', 'ooo..oo.oo..ooo', 'oooo.ooooo.oooo', 'ooooookokoooooo', 'ooooooooooooooo', 'o.ooooooooooo.o', '...o.ooooo.o...', '......ooo......', '.......o.......'] },
+  caveira: { name: 'Caveira', rows: ['...ccccccc...', '..ccccccccc..', '.ccccccccccc.', '.cc..ccc..cc.', '.cc..ccc..cc.', '.ccccc.ccccc.', '..cccc.cccc..', '...ccccccc...', '...c.c.c.c...', '...c.c.c.c...'] },
+  rosa: { name: 'Rosa', rows: ['...ooooo...', '..opppppo..', '.oppooopop.', '.opoppopoo.', '.opopoopoo.', '.oppoooppo.', '..opppppo..', '...ooooo...', '.....g.....', '.gg..g.....', '..ggg.gg...', '.....ggg...', '.....g.....', '.....g.....'] },
+  vela: { name: 'Vela', rows: ['...y...', '..yy...', '..ypy..', '..ypy..', '...k...', '.ccccc.', '.ccccc.', '.ccccc.', '.ccccc.', '.ccccc.', '.ccccc.', 'ooooooo'] },
   lua: { name: 'Lua', rows: ['....oooo....', '..ooyyo.....', '.oyyyo......', '.oyyo....o..', 'oyyyo...oyo.', 'oyyyo....o..', 'oyyyyo......', '.oyyyyo...o.', '.oyyyyyooyo.', '..ooyyyyoo..', '....oooo....'] },
 };
+export const pixelRows = (name: string) => ART[name]?.rows ?? [];
 export const STICKERS = Object.entries(ART).map(([id, a]) => [id, a.name] as const);
+export const PixelCells = ({ rows }: { rows: string[] }) => <>{rows.flatMap((r, y) => [...r].map((c, x) => PALETTE[c] && <rect key={`${x},${y}`} x={x} y={y} width="1" height="1" style={{ fill: `var(--pa-${c}, ${PALETTE[c]})` }} />))}</>;
 export function Pixel({ name }: { name?: string }) {
   const { rows } = ART[name ?? ''] ?? ART.tulipa;
-  return <svg className="pixel" viewBox={`0 0 ${rows[0].length} ${rows.length}`} shapeRendering="crispEdges" aria-hidden="true">{rows.flatMap((r, y) => [...r].map((c, x) => PALETTE[c] && <rect key={`${x},${y}`} x={x} y={y} width="1" height="1" fill={PALETTE[c]} />))}</svg>;
+  return <svg className="pixel" viewBox={`0 0 ${rows[0].length} ${rows.length}`} shapeRendering="crispEdges" aria-hidden="true"><PixelCells rows={rows} /></svg>;
 }

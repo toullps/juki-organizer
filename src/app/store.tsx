@@ -4,6 +4,7 @@ import { makeCtx, type Change, type Ctx } from '../core/actions';
 import { lastTouch } from '../core/items';
 import { daysBetween, toDay } from '../core/dates';
 import { settingsOf, type Db, type Rec } from '../core/model';
+import { gothic } from '../core/themes';
 import { undoChange } from '../core/undo';
 import { cloud, remoteOf } from '../data/cloud';
 import { Local } from '../data/local';
@@ -12,7 +13,7 @@ import { sync } from '../data/sync';
 
 export type SyncState = 'local' | 'synced' | 'syncing' | 'offline';
 export interface Toast { id: number; text: string; undo?: () => void }
-interface Snapshot { db: Db; toast?: Toast; sync: SyncState; away: number }
+interface Snapshot { db: Db; toast?: Toast; sync: SyncState; /** Já tentou buscar na nuvem ao menos uma vez. */ ready: boolean; away: number }
 
 export class Store {
   private snap: Snapshot;
@@ -23,18 +24,18 @@ export class Store {
   private toasts = 0;
   private reminders = new Scheduler();
 
-  private constructor(readonly local: Local, recs: Rec[]) {
+  private constructor(readonly local: Local, recs: Rec[], readonly guest: boolean) {
     const db = new Map(recs.map((r) => [r.id, r]));
     const last = lastTouch(db);
-    this.snap = { db, sync: this.online ? 'syncing' : 'local', away: last ? daysBetween(toDay(new Date(last)), toDay(new Date())) : 0 };
+    this.snap = { db, sync: this.online ? 'syncing' : 'local', ready: !this.online, away: last ? daysBetween(toDay(new Date(last)), toDay(new Date())) : 0 };
     if ('BroadcastChannel' in globalThis) {
       this.channel = new BroadcastChannel(`juki2027:${local.scope}`);
       this.channel.onmessage = (e: MessageEvent<Rec[]>) => this.apply(e.data);
     }
   }
-  static async open(scope: string): Promise<Store> {
+  static async open(scope: string, guest = false): Promise<Store> {
     const local = await Local.open(scope);
-    const store = new Store(local, await local.load());
+    const store = new Store(local, await local.load(), guest);
     if (store.online) {
       void store.syncNow();
       refresh().catch(() => undefined);
@@ -101,6 +102,7 @@ export class Store {
         // Só depois de sincronizar: assim a lista nunca sai de dados antigos. Sem ela, o app segue normal.
         await this.reminders.upload(this.snap.db).catch(() => undefined);
       } catch { this.set({ sync: 'offline' }); }
+      this.set({ ready: true });
       this.running = undefined;
     })();
     return this.running;
@@ -111,7 +113,8 @@ const Ctxt = createContext<Store | null>(null);
 export const useStore = () => useContext(Ctxt)!;
 export const useSnap = () => { const s = useStore(); return useSyncExternalStore(s.subscribe, s.snapshot); };
 export const useDb = () => useSnap().db;
-export const useSettings = () => settingsOf(useDb());
+/** A conta de quem chegou por convite é sempre preta e vermelha. */
+export const useSettings = () => { const s = settingsOf(useDb()); return useStore().guest ? gothic(s) : s; };
 
 /** Hora atual, atualizada a cada meio minuto para virar o dia sozinha. */
 export function useNow() {
@@ -126,7 +129,7 @@ export function useNow() {
   return { today, time };
 }
 
-export type Account = { state: 'loading' } | { state: 'out' } | { state: 'recover' } | { state: 'in'; scope: string; email?: string };
+export type Account = { state: 'loading' } | { state: 'out' } | { state: 'recover' } | { state: 'in'; scope: string; email?: string; guest?: boolean };
 const LOCAL_ONLY = 'juki2027:so-aparelho';
 const flag = { get: () => { try { return localStorage.getItem(LOCAL_ONLY) === '1'; } catch { return false; } }, set: (v: boolean) => { try { if (v) localStorage.setItem(LOCAL_ONLY, '1'); else localStorage.removeItem(LOCAL_ONLY); } catch { /* sem armazenamento */ } } };
 
@@ -138,7 +141,8 @@ export function useAccount() {
       if (event === 'PASSWORD_RECOVERY') return set({ state: 'recover' });
       set((old) => {
         if (old.state === 'recover' && event !== 'USER_UPDATED') return old;
-        if (session) return old.state === 'in' && old.scope === session.user.id ? old : { state: 'in', scope: session.user.id, email: session.user.email };
+        const guest = session?.user.app_metadata?.look === 'gotico';
+        if (session) return old.state === 'in' && old.scope === session.user.id && !!old.guest === guest ? old : { state: 'in', scope: session.user.id, email: session.user.email, guest };
         return flag.get() ? { state: 'in', scope: 'local' } : { state: 'out' };
       });
     };
@@ -152,20 +156,20 @@ export function useAccount() {
   };
 }
 
-export function StoreProvider({ scope, wait, children }: { scope: string; wait: ReactNode; children: ReactNode }) {
+export function StoreProvider({ scope, guest, wait, children }: { scope: string; guest?: boolean; wait: ReactNode; children: ReactNode }) {
   const [store, set] = useState<Store>();
   const [failed, fail] = useState(false);
   useEffect(() => {
     let alive = true;
     let opened: Store | undefined;
     (async () => {
-      opened = await Store.open(scope);
+      opened = await Store.open(scope, guest);
       if (!alive) return opened.close();
       if (scope !== 'local') await adoptLocal(opened);
       if (alive) set(opened);
     })().catch(() => alive && fail(true));
     return () => { alive = false; opened?.close(); set(undefined); };
-  }, [scope]);
+  }, [scope, guest]);
   if (failed) return <p className="lone">Este navegador não deixou abrir o armazenamento. Saia da janela anônima e tente de novo.</p>;
   return store ? <Ctxt.Provider value={store}>{children}</Ctxt.Provider> : <>{wait}</>;
 }

@@ -1,6 +1,6 @@
 {
 "checked": "2026-12-31",
-"artists": ["G-Dragon", "EXO-CBX", "Baekhyun", "Xiumin", "SEVENTEEN", "Vernon", "S.Coups", "Mingyu", "SHINee", "Key", "V", "NCT DREAM", "Jaemin", "Chenle", "Stray Kids", "Hyunjin", "THE BOYZ", "Changmin (Q)", "Juyeon", "ATEEZ", "Hongjoong", "Seonghwa", "TXT", "Yeonjun", "MONSTA X", "I.M", "ENHYPEN", "Jake", "Ni-ki", "Jay", "Sunghoon", "&TEAM", "BOYNEXTDOOR", "CORTIS", "NCT WISH", "ALPHA DRIVE ONE", "AND2BLE", "ZEROBASEONE"],
+"artists": ["G-Dragon", "EXO-CBX", "Baekhyun", "Xiumin", "SEVENTEEN", "Vernon", "S.Coups", "Mingyu", "SHINee", "Key", "V", "NCT DREAM", "Jaemin", "Chenle", "Stray Kids", "Hyunjin", "THE BOYZ", "Changmin (Q)", "Juyeon", "ATEEZ", "Hongjoong", "Seonghwa", "TXT", "Yeonjun", "MONSTA X", "I.M", "ENHYPEN", "Jake", "Ni-ki", "Jay", "Sunghoon", "&TEAM", "BOYNEXTDOOR", "CORTIS", "NCT WISH", "ALPHA DRIVE ONE", "AND2BLE", "ZEROBASEONE"], "more": [],
 "events": [
 {"id": "skz-01-01", "who": ["Stray Kids"], "type": "show", "title": "Stray Kids · RUN IT SEOUL SPECIAL, Seul", "day": "2027-01-01", "end": "2027-01-02", "place": "Gocheok Sky Dome", "src": "https://www.ibtimes.sg/A000PRr", "act": "Stray Kids", "name": "RUN IT SEOUL SPECIAL", "city": "Seul"},
 {"id": "mag-hyunjin-esquire", "who": ["Hyunjin", "Stray Kids"], "type": "mag", "title": "Hyunjin na capa da Esquire Hong Kong", "day": "2027-01-01", "end": "2027-01-31", "month": true, "src": "https://cokodive.com/products/stray-kids-hyunjin-esquire-hong-kong-magazine-2027-january-issue-cover", "act": "Hyunjin", "name": "Esquire Hong Kong"},
