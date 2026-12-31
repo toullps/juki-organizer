@@ -3,7 +3,8 @@ import { addDays, longDay, shortDay, weekday, WEEKDAYS } from '../core/dates';
 import { history, reportOf, together, type Count, type Listen, type Report } from '../core/listens';
 import { useNow, useSettings, useStore } from '../app/store';
 import { useUs } from '../app/us';
-import { Button, Icon, Pick } from '../ui/kit';
+import { Button, Pick } from '../ui/kit';
+import { Capa } from './Capa';
 import { Face, useWhen } from './Us';
 
 type Kind = 'songs' | 'albums' | 'artists';
@@ -16,7 +17,7 @@ function useHistory(user: string | undefined, days: number): Listen[] | 'error' 
   useEffect(() => { let on = true; if (user) history(user, days).then((l) => on && set(l), () => on && set((old) => old ?? 'error')); return () => { on = false; }; }, [user, days]);
   return got;
 }
-const Pic = ({ c }: { c: Count }) => <span className="us-pic"><Icon name="musica" />{c.cover && <img key={c.cover} src={c.cover} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true; }} />}</span>;
+const Pic = ({ c, kind }: { c: Count; kind: Kind }) => <Capa cover={c.cover} want={kind === 'artists' ? { kind: 'artist', title: '', artist: c.name } : { kind: kind === 'albums' ? 'album' : 'song', title: c.name, artist: c.artist }} />;
 
 /** O relatório das músicas: de hoje para trás, com os números de cada um. */
 export function Relatorio({ mine, theirs }: { mine?: string; theirs?: string }) {
@@ -50,7 +51,7 @@ export function Relatorio({ mine, theirs }: { mine?: string; theirs?: string }) 
         <div className="us-axis" aria-hidden="true">{Array.from({ length: days }, (_, i) => { const d = addDays(from, i); return <small key={d}>{days === 7 ? WEEKDAYS[weekday(d)].slice(0, 3) : (days - 1 - i) % 7 === 0 ? shortDay(d) : ''}</small>; })}</div></div>
     </div>}
     {any && <><Pick label="Ver" value={kind} options={KINDS.map(([k, n]) => [k, n] as const)} onPick={(k) => setKind(k ?? 'songs')} />
-      <div className="us-both">{list.map((x) => <Top key={x.who} who={x.who} mine={x.mine} list={x.r[kind].slice(0, 5)} label={KINDS.find(([k]) => k === kind)![2]} />)}</div>
+      <div className="us-both">{list.map((x) => <Top key={x.who} who={x.who} mine={x.mine} list={x.r[kind].slice(0, 5)} kind={kind} label={KINDS.find(([k]) => k === kind)![2]} />)}</div>
       <div className="us-tiles">
         {both && <div className="card"><small>Combinação</small><b className="big">{both.match}%</b><span>{both.artists.length ? `Em comum: ${both.artists.slice(0, 3).map((c) => c.name).join(', ')}` : 'Nenhum artista em comum desta vez'}</span></div>}
         {both?.songs[0] && <div className="card"><small>A música dos dois</small><b>{both.songs[0].name}</b><span>{both.songs[0].artist}, {times(both.songs[0].n)} somando os dois</span></div>}
@@ -61,9 +62,9 @@ export function Relatorio({ mine, theirs }: { mine?: string; theirs?: string }) 
       </div></>}
   </section>;
 }
-function Top({ who, mine, list, label }: { who: string; mine: boolean; list: Count[]; label: string }) {
+function Top({ who, mine, list, label, kind }: { who: string; mine: boolean; list: Count[]; label: string; kind: Kind }) {
   const [first, ...rest] = list;
   return <div className="card us-hear"><header><Face mine={mine} /><h3>{who}</h3></header>
-    {!first ? <p className="fine">Nada neste período.</p> : <><div className="us-first"><Pic c={first} /><div><small>{label}</small><b>{first.link ? <a href={first.link} target="_blank" rel="noreferrer noopener">{first.name}</a> : first.name}</b>{first.artist && <span>{first.artist}</span>}<small>{times(first.n)}</small></div></div>
-      <ul>{rest.map((c) => <li key={c.key} className="us-song"><Pic c={c} /><div><b>{c.name}</b>{c.artist && <span>{c.artist}</span>}</div><small>{times(c.n)}</small></li>)}</ul></>}</div>;
+    {!first ? <p className="fine">Nada neste período.</p> : <><div className="us-first"><Pic c={first} kind={kind} /><div><small>{label}</small><b>{first.link ? <a href={first.link} target="_blank" rel="noreferrer noopener">{first.name}</a> : first.name}</b>{first.artist && <span>{first.artist}</span>}<small>{times(first.n)}</small></div></div>
+      <ul>{rest.map((c) => <li key={c.key} className="us-song"><Pic c={c} kind={kind} /><div><b>{c.name}</b>{c.artist && <span>{c.artist}</span>}</div><small>{times(c.n)}</small></li>)}</ul></>}</div>;
 }
