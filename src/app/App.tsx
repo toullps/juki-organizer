@@ -23,6 +23,7 @@ import { saveSettings } from '../core/actions';
 import { settingsOf } from '../core/model';
 import { Pixel } from '../ui/pixel';
 import { isDark } from '../core/themes';
+import { ownList } from '../core/kpop';
 import { LineBow, Button, Card, Icon } from '../ui/kit';
 import { remember } from '../ui/look';
 import { usePhoto } from '../ui/photos';
@@ -83,7 +84,8 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const { pathname } = useLocation();
   useNoticeLinks();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname, s.welcomed]);
-  if (!s.welcomed) return !ready ? <main className="lone"><LineBow className="big-bow" /><p>Abrindo</p></main> : store.guest ? <Chegada /> : <BoasVindas />;
+  // Quem já tinha entrado antes de a conta virar convidada também passa pela chegada, uma vez.
+  if (store.guest ? !ownList(s) : !s.welcomed) return !ready ? <main className="lone"><LineBow className="big-bow" /><p>Abrindo</p></main> : store.guest ? <Chegada /> : <BoasVindas />;
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
   const shown = (id: string) => modules.some((m) => m.id === id);

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import * as A from '../core/actions';
 import { settingsOf, type Charm } from '../core/model';
-import { MODULES } from '../app/modules';
+import { isOn, MODULES } from '../app/modules';
 import { topicsIn } from './Conta';
 import { Emblems } from './Temas';
 import { authMessage, cloud } from '../data/cloud';
@@ -79,7 +79,7 @@ export function Chegada() {
   const first = settingsOf(store.db);
   const [name, setName] = useState(first.name);
   const [charm, setCharm] = useState<Charm>('morcego');
-  const [menu, setMenu] = useState(MENU.map(([id]) => id).filter((id) => id !== 'estudos' && id !== 'trabalho'));
+  const [menu, setMenu] = useState(MODULES.filter((m) => isOn(m, first)).map((m) => m.id));
   const [topics, setTopics] = useState('');
   const [groups, setGroups] = useState('');
   const [utts, setUtts] = useState('');
@@ -88,7 +88,7 @@ export function Chegada() {
   const [busy, setBusy] = useState(false);
   const save = (skip = false) => store.run((db, c) => A.saveSettings(db, c, skip ? { welcomed: true, charm, kpop: { groups: '', utts: '' } } : {
     welcomed: true, name: name.trim(), charm, topics: topicsIn(topics), kpop: { groups: groups.trim(), utts: utts.trim() },
-    extra: MODULES.filter((m) => m.optional && menu.includes(m.id)).map((m) => m.id), hidden: MODULES.filter((m) => !m.optional && MENU.some(([id]) => id === m.id) && !menu.includes(m.id)).map((m) => m.id),
+    extra: MODULES.filter((m) => m.optional && (menu.includes(m.id) || (first.extra.includes(m.id) && !MENU.some(([id]) => id === m.id)))).map((m) => m.id), hidden: MODULES.filter((m) => !m.optional && !m.fixed && !menu.includes(m.id)).map((m) => m.id),
   }));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
