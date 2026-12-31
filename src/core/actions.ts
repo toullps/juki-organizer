@@ -3,7 +3,7 @@ import { habitCounts, itemsOn, logId, logOf, occId, occurrenceOf, type TaskItem 
 import { grant, revoke } from './ledger';
 import {
   all, DEFAULT_SETTINGS, get, SETTINGS_ID, settingsOf,
-  type Base, type CalEvent, type DayState, type Db, type Focus, type Habit, type HabitLog, type Inbox, type Note, type Occurrence, type Project, type Rec, type Settings, type Step, type Task,
+  type Base, type CalEvent, type DayState, type Db, type Focus, type Habit, type HabitLog, type Inbox, type Note, type Occurrence, type Project, type Rec, type Settings, type Step, type Task, type Wish,
 } from './model';
 
 /** Regras de negócio puras: recebem os dados e devolvem os registros que mudam. Quem salva é a loja. */
@@ -93,7 +93,8 @@ export function logFocus(db: Db, c: Ctx, label: string, minutes: number, taskId?
   return [f, ...(minutes >= 5 ? grant(db, c, 'focus', `focus:${f.id}`, `Foco: ${label}`, c.today) : [])];
 }
 
-export type ConvertTo = 'task' | 'event' | 'project' | 'habit' | 'note';
+export const newWish = (c: Ctx, title: string, extra: Partial<Wish> = {}): Wish => ({ ...c.base(), kind: 'wish', status: 'want', ...extra, title: title.trim() });
+export type ConvertTo = 'task' | 'event' | 'project' | 'habit' | 'note' | 'wish';
 /** O texto original continua na caixa de entrada, ligado ao registro novo. */
 export function convertInbox(db: Db, c: Ctx, item: Inbox, to: ConvertTo, date?: Day): Change {
   const title = first(item.text);
@@ -102,6 +103,7 @@ export function convertInbox(db: Db, c: Ctx, item: Inbox, to: ConvertTo, date?: 
     : to === 'event' ? newEvent(c, title, date ?? c.today, { note: rest })
       : to === 'project' ? { ...newProject(c, title), description: rest }
         : to === 'habit' ? newHabit(db, c, title)
+          : to === 'wish' ? newWish(c, title, { why: rest })
           : newNote(c, item.text);
   return [made, { ...item, status: 'converted', convertedTo: made.id }];
 }

@@ -4,11 +4,11 @@ App pessoal em português do Brasil para computador, celular e iPad. A complexid
 
 ## O que já funciona
 
-Hoje, Caixa de entrada, Agenda, Tarefas (com repetição, etapas e dependências), Casa, Hábitos com versão mínima, Projetos (lista e quadro), Anotações, Foco, Rever com calma, XP e pontos com extrato, preferências de conforto, backup e recuperação de apagados.
+Hoje, Caixa de entrada, Agenda, Tarefas (com repetição, etapas e dependências), Casa, Hábitos com versão mínima, Dinheiro (gastos, contas, cartões com parcelas, dívidas e reservas), Wishlist, Loja de recompensas, Projetos (lista e quadro), Anotações, Foco, Rever com calma, XP e pontos com extrato, preferências de conforto, backup e recuperação de apagados.
 
 ## O que ainda não existe
 
-Dinheiro, wishlist, loja, biblioteca, metas, estudos, revisões, anexos e lembretes no celular. Projetos ainda não têm calendário nem cronograma próprios.
+Biblioteca, metas, estudos, revisões, anexos e lembretes no celular. Projetos ainda não têm calendário nem cronograma próprios.
 
 ## Como rodar
 
@@ -27,6 +27,8 @@ Requer Node 20.19 ou mais novo.
 - `src/data`: banco do aparelho (IndexedDB), fila de envio e sincronização. Em cada registro vale a edição mais recente.
 - `src/app`: a única porta de escrita (`Store.run`), que salva e permite desfazer.
 - `src/pages` e `src/ui`: telas e peças visuais.
+
+Dinheiro: o saldo, a fatura e o que falta de uma dívida são sempre calculados a partir dos lançamentos. Compra no cartão conta como gasto no dia da compra e sai da conta quando a fatura é paga. Um desejo pode ter uma reserva e um custo em pontos; resgatar na loja gasta só pontos, e o gasto em dinheiro só é criado com confirmação.
 
 O extrato de XP e pontos só recebe acréscimos. Desfazer uma ação cria uma linha contrária, e o id de cada linha impede contar a mesma conclusão duas vezes. A contagem começa em 01/01/2027.
 

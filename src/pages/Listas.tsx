@@ -10,7 +10,7 @@ import { useUi, usePatch } from '../app/ui';
 import { AutoText, Button, Card, Empty, Pick } from '../ui/kit';
 import { HabitRow, PageTitle, TaskList } from './parts';
 
-const CONVERT: [A.ConvertTo, string][] = [['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['note', 'Anotação']];
+const CONVERT: [A.ConvertTo, string][] = [['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['note', 'Anotação'], ['wish', 'Desejo']];
 const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 
 export function Caixa() {

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
-import { ArchiveIcon, BookOpenIcon, CalendarDotsIcon, ClockIcon, CoffeeIcon, CoinsIcon, EnvelopeSimpleIcon, FlowerTulipIcon, GameControllerIcon, GearSixIcon, HandHeartIcon, HouseLineIcon, ListChecksIcon, MagnifyingGlassIcon, MoonIcon, NotePencilIcon, PlusIcon, SparkleIcon, SquaresFourIcon, SunIcon, type Icon as Glyph } from '@phosphor-icons/react';
+import { ArchiveIcon, BookOpenIcon, CalendarDotsIcon, ClockIcon, CoffeeIcon, CoinsIcon, CreditCardIcon, EnvelopeSimpleIcon, FlowerTulipIcon, GameControllerIcon, GearSixIcon, GiftIcon, HandHeartIcon, HeartIcon, HouseLineIcon, ListChecksIcon, MagnifyingGlassIcon, MoonIcon, NotePencilIcon, PlusIcon, SparkleIcon, SquaresFourIcon, StarIcon, StorefrontIcon, SunIcon, type Icon as Glyph } from '@phosphor-icons/react';
 
-const ICONS = { sol: FlowerTulipIcon, caixa: EnvelopeSimpleIcon, agenda: CalendarDotsIcon, casa: HouseLineIcon, moeda: CoinsIcon, projetos: NotePencilIcon, livro: BookOpenIcon, jogo: GameControllerIcon, morango: ArchiveIcon, xicara: CoffeeIcon, mais: SquaresFourIcon, nota: BookOpenIcon, habitos: HandHeartIcon, tarefas: ListChecksIcon, ajustes: GearSixIcon, pontos: SparkleIcon, busca: MagnifyingGlassIcon, relogio: ClockIcon, lua: MoonIcon, dia: SunIcon, soma: PlusIcon } satisfies Record<string, Glyph>;
+const ICONS = { sol: FlowerTulipIcon, caixa: EnvelopeSimpleIcon, agenda: CalendarDotsIcon, casa: HouseLineIcon, moeda: CoinsIcon, projetos: NotePencilIcon, livro: BookOpenIcon, jogo: GameControllerIcon, morango: ArchiveIcon, xicara: CoffeeIcon, mais: SquaresFourIcon, nota: BookOpenIcon, habitos: HandHeartIcon, tarefas: ListChecksIcon, ajustes: GearSixIcon, pontos: SparkleIcon, busca: MagnifyingGlassIcon, relogio: ClockIcon, lua: MoonIcon, dia: SunIcon, soma: PlusIcon, cartao: CreditCardIcon, desejo: HeartIcon, favorito: StarIcon, loja: StorefrontIcon, presente: GiftIcon } satisfies Record<string, Glyph>;
 export type IconName = keyof typeof ICONS;
 export const Icon = ({ name, scale = 2 }: { name: IconName; scale?: number }) => { const I = ICONS[name]; return <I aria-hidden="true" size={scale * 11} weight={name === 'soma' || name === 'busca' ? 'bold' : 'fill'} />; };
 
@@ -44,9 +44,9 @@ export function AutoText({ value, onSave, multiline, required, ...p }: { value: 
     ? <textarea id={p.id} placeholder={p.placeholder} aria-label={p['aria-label']} rows={Math.min(12, Math.max(3, text.split('\n').length + 1))} value={text} onChange={(e) => set(e.target.value)} onBlur={blur} />
     : <input {...p} value={text} onChange={(e) => set(e.target.value)} onBlur={blur} />;
 }
-export function Pick<T extends string | number>({ label, value, options, onPick, clearable }: { label: string; value: T | undefined; options: readonly (readonly [T, string])[]; onPick: (v: T | undefined) => void; clearable?: boolean }) {
+export function Pick<T extends string | number>({ label, value, options, onPick, clearable, className = '' }: { label: string; value: T | undefined; options: readonly (readonly [T, string])[]; onPick: (v: T | undefined) => void; clearable?: boolean; className?: string }) {
   return (
-    <div className="pick" role="group" aria-label={label}>
+    <div className={`pick ${className}`} role="group" aria-label={label}>
       {options.map(([v, name]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onPick(clearable && v === value ? undefined : v)}>{name}</button>)}
     </div>
   );

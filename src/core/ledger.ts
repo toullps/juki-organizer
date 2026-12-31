@@ -32,3 +32,5 @@ export function restoreNet(db: Db, ctx: Ctx, source: string, target: { xp: numbe
   const back = target.xp > now.xp;
   return [entry(db, ctx, source, back ? `${label} (refeito)` : `${label} (desfeito)`, ctx.today, target.xp - now.xp, target.points - now.points)];
 }
+/** Gasta pontos em um resgate. O XP nunca muda. */
+export const spend = (db: Db, ctx: Ctx, source: string, label: string, points: number): Ledger => entry(db, ctx, source, label, ctx.today, 0, -points);

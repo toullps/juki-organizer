@@ -23,7 +23,7 @@ export function Pontos() {
       <PageTitle icon="pontos" title="XP e pontos" />
       <div className="columns">
         <Card title="XP de evolução"><p className="number">{xp}</p><p className="fine">Só cresce com o que você faz. Nunca é gasto.</p></Card>
-        <Card title="Pontos de recompensa"><p className="number">{points}</p><p className="fine">Vão servir para a loja, na próxima entrega.</p></Card>
+        <Card title="Pontos de recompensa"><p className="number">{points}</p><p className="fine">Servem para resgatar na loja. <Link className="btn text" to="/loja">abrir a loja</Link></p></Card>
       </div>
       <Card title="Extrato">{list.length ? <ul className="rows">{list.slice(0, limit).map((l) => <li key={l.id} className="row"><div className="row-main"><b>{l.label}</b><small>{shortDay(l.date)}</small></div><span className="amount">{l.xp > 0 ? '+' : ''}{l.xp} XP<br />{l.points > 0 ? '+' : ''}{l.points} pts</span></li>)}</ul> : <p className="fine">A contagem começa em 01/01/2027, quando você concluir algo.</p>}
         {list.length > limit && <Button kind="text" onClick={() => setLimit(limit + 30)}>Ver mais</Button>}</Card>
@@ -34,6 +34,7 @@ const REWARDS: [Reward, string][] = [['habit', 'Hábito'], ['task', 'Tarefa'], [
 const NAMES: Partial<Record<Rec['kind'], (r: never) => string>> = {
   task: (r: { title: string }) => r.title, event: (r: { title: string }) => r.title, habit: (r: { name: string }) => r.name,
   project: (r: { name: string }) => r.name, note: (r: { text: string }) => r.text || 'Anotação vazia', inbox: (r: { text: string }) => r.text,
+  money: (r: { title: string }) => r.title, card: (r: { name: string }) => r.name, debt: (r: { name: string }) => r.name, wish: (r: { title: string }) => r.title, treat: (r: { title: string }) => r.title,
 };
 export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const db = useDb();
@@ -92,6 +93,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         <Toggle label="Tenho horário fixo de trabalho" hint="O app não sugere tarefas nesse período" on={!!s.work} onChange={(on) => save({ work: on ? { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' } : undefined })} />
         {s.work && <><div className="pick" role="group" aria-label="Dias de trabalho">{WEEKDAYS.map((n, d) => <button type="button" key={d} aria-label={n} aria-pressed={s.work!.days.includes(d)} onClick={() => save({ work: { ...s.work!, days: s.work!.days.includes(d) ? s.work!.days.filter((x) => x !== d) : [...s.work!.days, d] } })}>{n.slice(0, 3)}</button>)}</div>
           <div className="two"><Field label="Das">{(x) => <input id={x} type="time" value={s.work!.start} onChange={(e) => e.target.value && save({ work: { ...s.work!, start: e.target.value } })} />}</Field><Field label="Às">{(x) => <input id={x} type="time" value={s.work!.end} onChange={(e) => e.target.value && save({ work: { ...s.work!, end: e.target.value } })} />}</Field></div></>}
+        <Field label="Categorias de gasto" hint="Separe por vírgula">{(x) => <AutoText id={x} value={s.spend.join(', ')} onSave={(v) => save({ spend: [...new Set(v.split(',').map((a) => a.trim()).filter(Boolean))] })} />}</Field>
         <Field label="Áreas da vida" hint="Separe por vírgula">{(x) => <AutoText id={x} value={s.areas.join(', ')} onSave={(v) => save({ areas: [...new Set(['Casa', ...v.split(',').map((a) => a.trim()).filter(Boolean)])] })} />}</Field>
       </div></Card>
       <Card title="Menu"><ul className="rows">{order.map((m, n) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button kind="text" className="mini" disabled={n === 0} aria-label={`Subir ${m.name}`} onClick={() => swap(n)}>↑</Button><Button kind="text" className="mini" onClick={() => save({ hidden: s.hidden.includes(m.id) ? s.hidden.filter((h) => h !== m.id) : [...s.hidden, m.id] })}>{s.hidden.includes(m.id) ? 'mostrar' : 'esconder'}</Button></li>)}</ul></Card>

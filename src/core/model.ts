@@ -136,6 +136,56 @@ export interface Photo extends Base {
   /** Parte vertical que aparece: 0 em cima, 100 embaixo. */
   y: number;
 }
+/** Todo valor é guardado em centavos inteiros. */
+export interface Money extends Base {
+  kind: 'money';
+  title: string;
+  cents: number;
+  flow: 'in' | 'out';
+  /** Dia em que aconteceu ou em que vence. */
+  date: Day;
+  /** Só para o que não repete nem está no cartão. */
+  paid?: boolean;
+  paidOn?: Day;
+  category?: string;
+  cardId?: string;
+  /** Parcelas no cartão. */
+  times?: number;
+  rule?: Rule;
+  debtId?: string;
+  wishId?: string;
+  /** Acerto do saldo: muda o dinheiro disponível, mas não é gasto nem ganho. */
+  adjust?: boolean;
+  note?: string;
+}
+/** Um mês pago (ou pulado) de algo que se repete. Guarda o valor da época. */
+export interface MoneyOcc extends Base { kind: 'moneyOcc'; moneyId: string; date: Day; status: 'paid' | 'skipped'; cents: number; paidOn: Day }
+export interface CreditCard extends Base { kind: 'card'; name: string; closeDay: number; dueDay: number; limit?: number }
+/** Pagamento de fatura. `month` é o mês em que ela fecha: AAAA-MM. */
+export interface Invoice extends Base { kind: 'invoice'; cardId: string; month: string; cents: number; paidOn: Day }
+export interface Debt extends Base { kind: 'debt'; name: string; total: number; note?: string }
+/** Reserva. O dinheiro continua seu, só fica separado do disponível. */
+export interface Jar extends Base { kind: 'jar'; name: string; goal?: number; wishId?: string }
+export interface JarMove extends Base { kind: 'jarMove'; jarId: string; cents: number; date: Day }
+export type WishStatus = 'want' | 'research' | 'plan' | 'unlocked' | 'redeemed' | 'got' | 'removed';
+export interface Wish extends Base {
+  kind: 'wish';
+  title: string;
+  status: WishStatus;
+  category?: string;
+  link?: string;
+  store?: string;
+  cents?: number;
+  favorite?: boolean;
+  why?: string;
+  wantBy?: Day;
+  /** Custo na loja de recompensas. */
+  points?: number;
+  image?: string;
+}
+/** Recompensa da loja que pode ser resgatada várias vezes. */
+export interface Treat extends Base { kind: 'treat'; title: string; points: number }
+export interface Redeem extends Base { kind: 'redeem'; refId: string; title: string; points: number; date: Day; used?: boolean }
 export type Reward = 'habit' | 'task' | 'stage' | 'focus' | 'project';
 export interface WorkHours { days: number[]; start: string; end: string }
 export interface Settings extends Base {
@@ -154,9 +204,13 @@ export interface Settings extends Base {
   showProgress: boolean;
   game: boolean;
   rewards: Record<Reward, number>;
+  spend: string[];
+  /** Limite por mês de cada categoria de gasto, em centavos. */
+  budgets: Record<string, number>;
   welcomed?: boolean;
 }
-export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings | Photo;
+export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings | Photo
+  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem;
 export type Kind = Rec['kind'];
 export type Of<K extends Kind> = Extract<Rec, { kind: K }>;
 export type Db = ReadonlyMap<string, Rec>;
@@ -190,5 +244,7 @@ export const DEFAULT_SETTINGS: Settings = {
   areas: ['Pessoal', 'Casa', 'Finanças', 'Trabalho', 'Bem-estar', 'Relacionamentos', 'Lazer'],
   showOverdue: false, showProgress: false, game: true,
   rewards: { habit: 5, task: 10, stage: 15, focus: 15, project: 100 },
+  spend: ['Mercado', 'Casa', 'Transporte', 'Comida fora', 'Saúde', 'Lazer', 'Compras', 'Assinaturas'],
+  budgets: {},
 };
 export const settingsOf = (db: Db): Settings => ({ ...DEFAULT_SETTINGS, ...get(db, 'settings', SETTINGS_ID) });

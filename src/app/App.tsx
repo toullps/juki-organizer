@@ -3,6 +3,9 @@ import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-
 import { Agenda } from '../pages/Agenda';
 import { Ajustes, Pontos } from '../pages/Ajustes';
 import { BoasVindas, Login } from '../pages/Entrada';
+import { Dinheiro } from '../pages/Dinheiro';
+import { Loja } from '../pages/Loja';
+import { Wishlist } from '../pages/Wishlist';
 import { Foco } from '../pages/Foco';
 import { Hoje } from '../pages/Hoje';
 import { Caixa, Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
@@ -40,7 +43,7 @@ function Toasts() {
   return <div className="toasts" role="status" popover="manual" ref={(el) => { if (!el) return; if (toast) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } else if (el.matches(':popover-open')) el.hidePopover(); }}>{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <Button kind="text" onClick={toast.undo}>Desfazer</Button>}<Button kind="text" aria-label="Fechar aviso" onClick={store.dismiss}>×</Button></div>}</div>;
 }
 
-const GROUPS: [string, string[]][] = [['Dia a dia', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos']], ['Guardados', ['notas', 'pontos']]];
+const GROUPS: [string, string[]][] = [['Dia a dia', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'dinheiro']], ['Para mim', ['wishlist', 'loja', 'pontos', 'notas']]];
 function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const s = useSettings();
   const ui = useUi();
@@ -73,6 +76,9 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/projetos" element={<Projetos />} />
             <Route path="/projetos/:id" element={<Projeto />} />
             <Route path="/notas" element={<Notas />} />
+            <Route path="/dinheiro" element={<Dinheiro />} />
+            <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/loja" element={<Loja />} />
             <Route path="/pontos" element={<Pontos />} />
             <Route path="/retorno" element={<Retorno />} />
             <Route path="/ajustes" element={<Ajustes email={email} goLogin={goLogin} />} />
@@ -97,7 +103,7 @@ function Mais() {
     <>
       <PageTitle icon="mais" title="Mais" />
       <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path} className="card"><Icon name={m.icon} scale={3} />{m.name}</Link>)}</div>
-      <Card title="Chega nas próximas entregas"><ul className="plain"><li><b>Dinheiro e recompensas:</b> gastos, cartão, parcelas, dívidas, reservas, wishlist e loja.</li><li><b>Biblioteca e evolução:</b> jogos, séries, fanfics, livros, K-pop, metas, estudos e revisões.</li><li><b>Lembretes:</b> avisos no celular e no iPad e o resumo do dia.</li></ul></Card>
+      <Card title="Chega nas próximas entregas"><ul className="plain"><li><b>Biblioteca e evolução:</b> jogos, séries, fanfics, livros, K-pop, metas, estudos e revisões.</li><li><b>Lembretes:</b> avisos no celular e no iPad e o resumo do dia.</li></ul></Card>
     </>
   );
 }

@@ -4,6 +4,7 @@ import * as A from '../core/actions';
 import { parseCapture } from '../core/capture';
 import { addDays, longDay, niceTime, relativeDay, shortDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { habitCounts, habitsOn, itemsOn, logOf, nextEvent, projectProgress, taskView } from '../core/items';
+import { brl, nextDue } from '../core/money';
 import { all, get, type Energy, type Habit, type Mode } from '../core/model';
 import { busyNow, defaultEnergy, overload, suggest, type Suggestion } from '../core/suggest';
 import { useDb, useNow, useSettings, useSnap, useStore } from '../app/store';
@@ -35,6 +36,7 @@ export function Hoje() {
   const next = nextEvent(db, today, time);
   const deadlines = all(db, 'task').filter((t) => (t.status === 'open' || t.status === 'doing') && t.deadline && t.deadline >= today && t.date !== today).sort((a, b) => a.deadline!.localeCompare(b.deadline!)).slice(0, 2);
   const topPhoto = usePhoto('topo');
+  const bill = s.hidden.includes('dinheiro') ? undefined : nextDue(db, today);
   const cardPhoto = usePhoto('cartao');
   const full = mode === 'complete';
   const dark = s.theme === 'dark' || (s.theme === 'auto' && (time >= '18:00' || time < '06:00'));
@@ -85,8 +87,9 @@ export function Hoje() {
           <LineBow />
         </Card>}
         <Card className="c-next" title="Vem aí" icon="agenda" action={<Link to="/agenda" className="btn text">ver tudo →</Link>}>
-          {next || deadlines.length > 0 ? <ul className="rows">
+          {next || bill || deadlines.length > 0 ? <ul className="rows">
             {next && <li className="row"><button type="button" className="row-main" onClick={() => ui.event(next.event.id)}><b>{next.event.title}</b><small>{relativeDay(next.day, today)}{next.event.time ? ` às ${niceTime(next.event.time)}` : ''}</small></button></li>}
+            {bill && <li className="row"><Link to="/dinheiro" className="row-main"><b>{bill.title}</b><small>vence {relativeDay(bill.date, today)}, {brl(bill.cents)}</small></Link></li>}
             {deadlines.map((t) => <li className="row" key={t.id}><button type="button" className="row-main" onClick={() => ui.task(t.id)}><b>{t.title}</b><small>prazo {relativeDay(t.deadline!, today)}</small></button></li>)}
           </ul> : <p className="fine">Nenhum compromisso marcado.</p>}
           <LineBow />

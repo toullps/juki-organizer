@@ -6,12 +6,14 @@ import { useStore } from './store';
 import { Capture } from '../pages/Capture';
 import { TaskSheet } from '../pages/TaskSheet';
 import { EventSheet } from '../pages/EventSheet';
+import { MoneySheet } from '../pages/MoneySheet';
+import { WishSheet } from '../pages/Wishlist';
 import { HabitSheet } from '../pages/HabitSheet';
 
-export type Target = 'inbox' | 'task' | 'event' | 'habit' | 'project' | 'note';
+export type Target = 'inbox' | 'task' | 'event' | 'habit' | 'project' | 'note' | 'money' | 'wish';
 export interface CaptureOptions { to?: Target; date?: Day; area?: string; projectId?: string }
-type Open = { type: 'capture'; options: CaptureOptions } | { type: 'task'; key: string } | { type: 'event'; id: string } | { type: 'habit'; id: string };
-interface Ui { capture: (o?: CaptureOptions) => void; task: (key: string) => void; event: (id: string) => void; habit: (id: string) => void; close: () => void }
+type Open = { type: 'capture'; options: CaptureOptions } | { type: 'task'; key: string } | { type: 'event'; id: string } | { type: 'habit' | 'money' | 'wish'; id: string };
+interface Ui { capture: (o?: CaptureOptions) => void; task: (key: string) => void; event: (id: string) => void; habit: (id: string) => void; money: (id: string) => void; wish: (id: string) => void; close: () => void }
 const C = createContext<Ui | null>(null);
 export const useUi = () => useContext(C)!;
 
@@ -22,6 +24,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
     task: (key) => set({ type: 'task', key }),
     event: (id) => set({ type: 'event', id }),
     habit: (id) => set({ type: 'habit', id }),
+    money: (id) => set({ type: 'money', id }),
+    wish: (id) => set({ type: 'wish', id }),
     close: () => set(undefined),
   }), []);
   return (
@@ -31,6 +35,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
       {open?.type === 'task' && <TaskSheet key={open.key} itemKey={open.key} onClose={ui.close} />}
       {open?.type === 'event' && <EventSheet key={open.id} id={open.id} onClose={ui.close} />}
       {open?.type === 'habit' && <HabitSheet key={open.id} id={open.id} onClose={ui.close} />}
+      {open?.type === 'money' && <MoneySheet key={open.id} id={open.id} onClose={ui.close} />}
+      {open?.type === 'wish' && <WishSheet key={open.id} id={open.id} onClose={ui.close} />}
     </C.Provider>
   );
 }
