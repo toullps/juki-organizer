@@ -3,7 +3,7 @@ import * as A from '../core/actions';
 import { settingsOf } from '../core/model';
 import { authMessage, cloud } from '../data/cloud';
 import { useStore } from '../app/store';
-import { Bow, Button, Check, Field } from '../ui/kit';
+import { Button, Check, Field, LineBow } from '../ui/kit';
 
 export function Login({ recover, stayLocal }: { recover?: boolean; stayLocal: () => void }) {
   const [mode, setMode] = useState<'in' | 'up' | 'forgot' | 'new'>(recover ? 'new' : 'in');
@@ -27,7 +27,7 @@ export function Login({ recover, stayLocal }: { recover?: boolean; stayLocal: ()
   };
   const title = { in: 'Entrar', up: 'Criar conta', forgot: 'Trocar senha', new: 'Nova senha' }[mode];
   return (
-    <main className="lone"><Bow width={150} /><h1>{title}</h1>
+    <main className="lone"><LineBow className="big-bow" /><h1>{title}</h1>
       <form className="stack" onSubmit={submit}>
         {mode !== 'new' && <Field label="E-mail">{(x) => <input id={x} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}</Field>}
         {mode !== 'forgot' && <Field label="Senha" hint={mode === 'in' ? undefined : 'Pelo menos 8 caracteres'}>{(x) => <input id={x} type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} required minLength={mode === 'in' ? 1 : 8} value={password} onChange={(e) => setPassword(e.target.value)} />}</Field>}
@@ -56,7 +56,7 @@ export function BoasVindas() {
     ...(skip ? [] : CARE.filter(([n]) => care.includes(n)).map(([n, minimum], order) => A.newHabit(db, c, n, { minimum, order }))),
   ]);
   return (
-    <main className="lone"><Bow width={150} /><h1>Oi! Vamos começar leve</h1>
+    <main className="lone"><LineBow className="big-bow" /><h1>Oi! Vamos começar leve</h1>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); save(); }}>
         <Field label="Como quer ser chamada?">{(x) => <input id={x} value={name} onChange={(e) => setName(e.target.value)} />}</Field>
         <Field label="Quer começar com algum cuidado?" hint="Cada um tem uma versão mínima que conta igual">{() => <ul className="rows">{CARE.map(([n, min]) => { const on = care.includes(n); const flip = () => setCare(on ? care.filter((x) => x !== n) : [...care, n]); return <li key={n} className="row"><Check on={on} label={n} onClick={flip} /><button type="button" tabIndex={-1} className="row-main" onClick={flip}><b>{n}</b><small>mínimo: {min}</small></button></li>; })}</ul>}</Field>

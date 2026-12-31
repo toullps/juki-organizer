@@ -10,6 +10,7 @@ import { Local } from '../data/local';
 import { MODULES } from '../app/modules';
 import { useDb, useSettings, useSnap, useStore } from '../app/store';
 import { AutoText, Button, Card, Field, Icon, Pick, Toggle } from '../ui/kit';
+import { PhotoPicker } from '../ui/photos';
 import { PageTitle } from './parts';
 
 export function Pontos() {
@@ -72,9 +73,15 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         <Field label="Tema">{() => <Pick label="Tema" value={s.theme} options={[['auto', 'Claro de dia, escuro à noite'], ['light', 'Claro'], ['dark', 'Escuro']]} onPick={(theme) => save({ theme })} />}</Field>
         <Field label="Tamanho do texto">{() => <Pick label="Tamanho do texto" value={s.text} options={[['normal', 'Normal'], ['large', 'Grande'], ['larger', 'Maior']]} onPick={(text) => save({ text })} />}</Field>
         <Field label="Contraste">{() => <Pick label="Contraste" value={s.contrast} options={[['soft', 'Suave'], ['strong', 'Forte']]} onPick={(contrast) => save({ contrast })} />}</Field>
-        <Toggle label="Enfeites" hint="Laços, fitas e fotos" on={s.ornaments} onChange={(ornaments) => save({ ornaments })} />
+        <Toggle label="Enfeites" hint="Laços e fitas dos cantos" on={s.ornaments} onChange={(ornaments) => save({ ornaments })} />
         <Toggle label="Animações" on={s.motion} onChange={(motion) => save({ motion })} />
         <p className="fine">O app não tem sons.</p>
+      </div></Card>
+      <Card title="Fotos"><div className="stack">
+        <PhotoPicker slot="topo" label="Topo da tela Hoje" />
+        <PhotoPicker slot="menu" label="Menu do computador" />
+        <PhotoPicker slot="cartao" label="Cartão da frase" />
+        <p className="fine">As fotos ficam guardadas junto com os seus dados.</p>
       </div></Card>
       <Card title="Indicadores"><div className="stack">
         <Toggle label="Mostrar quantas ficaram para trás" on={s.showOverdue} onChange={(showOverdue) => save({ showOverdue })} />

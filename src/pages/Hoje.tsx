@@ -9,6 +9,7 @@ import { busyNow, defaultEnergy, overload, suggest, type Suggestion } from '../c
 import { useDb, useNow, useSettings, useSnap, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { Button, Card, Icon, LineBow, Pick } from '../ui/kit';
+import { usePhoto } from '../ui/photos';
 import { TaskList } from './parts';
 
 const hello = (time: string) => (time < '05:00' ? 'boa madrugada' : time < '12:00' ? 'bom dia' : time < '18:00' ? 'boa tarde' : 'boa noite');
@@ -33,6 +34,8 @@ export function Hoje() {
   const careShown = mode === 'light' ? care.filter((h) => h.minimum || habitCounts(logOf(db, h.id, today))) : care;
   const next = nextEvent(db, today, time);
   const deadlines = all(db, 'task').filter((t) => (t.status === 'open' || t.status === 'doing') && t.deadline && t.deadline >= today && t.date !== today).sort((a, b) => a.deadline!.localeCompare(b.deadline!)).slice(0, 2);
+  const topPhoto = usePhoto('topo');
+  const cardPhoto = usePhoto('cartao');
   const full = mode === 'complete';
   const dark = s.theme === 'dark' || (s.theme === 'auto' && (time >= '18:00' || time < '06:00'));
   const project = all(db, 'project').filter((p) => p.status === 'open').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
@@ -46,7 +49,8 @@ export function Hoje() {
         <Card className="soft"><div className="spot-row"><Icon name="xicara" scale={4} /><div className="grow"><h2>Que bom te ver por aqui</h2><p>Nada se perdeu. Quer escolher junto o que ainda importa?</p></div>
           <div className="actions"><Link className="btn main" to="/retorno">Rever com calma</Link><Button kind="text" onClick={store.welcomeBack}>Agora não</Button></div></div></Card>
       )}
-      <header className="hero">
+      <header className="hero" {...topPhoto}>
+        <LineBow className="hero-bow" />
         <div className="hero-tools">
           <Link to="/tarefas" aria-label="Buscar tarefas"><Icon name="busca" /></Link>
           <button type="button" aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} onClick={() => store.run((d, c) => A.saveSettings(d, c, { theme: dark ? 'light' : 'dark' }))}><Icon name={dark ? 'dia' : 'lua'} /></button>
@@ -61,7 +65,7 @@ export function Hoje() {
           {extra > 0 && mode === 'complete' && <p className="note">Hoje parece cheio. Se quiser, <Link to="/tarefas">mude algo de dia</Link>.</p>}
           <QuickAdd today={today} />
         </Card>
-        {full && <section className="card c-photo"><p>o mínimo<br />também conta</p><Heart /></section>}
+        {full && <section className="card c-photo" {...cardPhoto}><p>o mínimo<br />também conta</p><Heart /></section>}
         {mode !== 'essential' && care.length > 0 && <Card className="c-care" title="Cuidados" icon="habitos" action={<Link to="/habitos" className="btn text">ver tudo →</Link>}>
           {careShown.length ? <HabitWeek list={careShown.slice(0, 6)} today={today} /> : <p className="fine blank">Hoje pode ficar para depois.</p>}
           <LineBow />

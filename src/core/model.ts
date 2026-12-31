@@ -127,6 +127,15 @@ export interface Ledger extends Base {
   xp: number;
   points: number;
 }
+/** Foto escolhida pela pessoa para um lugar do app, já reduzida. */
+export type PhotoSlot = 'topo' | 'menu' | 'cartao';
+export interface Photo extends Base {
+  kind: 'photo';
+  slot: PhotoSlot;
+  data: string;
+  /** Parte vertical que aparece: 0 em cima, 100 embaixo. */
+  y: number;
+}
 export type Reward = 'habit' | 'task' | 'stage' | 'focus' | 'project';
 export interface WorkHours { days: number[]; start: string; end: string }
 export interface Settings extends Base {
@@ -147,7 +156,7 @@ export interface Settings extends Base {
   rewards: Record<Reward, number>;
   welcomed?: boolean;
 }
-export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings;
+export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings | Photo;
 export type Kind = Rec['kind'];
 export type Of<K extends Kind> = Extract<Rec, { kind: K }>;
 export type Db = ReadonlyMap<string, Rec>;

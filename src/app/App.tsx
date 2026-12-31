@@ -8,7 +8,8 @@ import { Hoje } from '../pages/Hoje';
 import { Caixa, Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
 import { Projeto, Projetos } from '../pages/Projetos';
 import { Retorno } from '../pages/Retorno';
-import { Bow, Button, Card, Icon } from '../ui/kit';
+import { LineBow, Button, Card, Icon } from '../ui/kit';
+import { usePhoto } from '../ui/photos';
 import { PageTitle } from '../pages/parts';
 import { modulesOf } from './modules';
 import { StoreProvider, useAccount, useNow, useSettings, useSnap, useStore } from './store';
@@ -16,7 +17,7 @@ import { UiProvider, useUi } from './ui';
 
 export function App() {
   const { account, stayLocal, goLogin } = useAccount();
-  const wait = <main className="lone"><Bow width={150} /><p>Abrindo</p></main>;
+  const wait = <main className="lone"><LineBow className="big-bow" /><p>Abrindo</p></main>;
   if (account.state === 'loading') return wait;
   if (account.state === 'out' || account.state === 'recover') return <Login key={account.state} recover={account.state === 'recover'} stayLocal={stayLocal} />;
   return <StoreProvider key={account.scope} scope={account.scope} wait={wait}><Look /><BrowserRouter><UiProvider><Frame email={account.email} goLogin={goLogin} /><Toasts /></UiProvider></BrowserRouter></StoreProvider>;
@@ -44,6 +45,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const s = useSettings();
   const ui = useUi();
   const { sync } = useSnap();
+  const menuPhoto = usePhoto('menu');
   const { pathname } = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname, s.welcomed]);
   if (!s.welcomed) return <BoasVindas />;
@@ -52,7 +54,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   return (
     <div className="shell" data-page={pathname === '/' ? 'hoje' : 'outra'}>
       <aside>
-        <Link to="/" className="brand"><span className="portrait"><Bow width={84} /></span><b>Organizador 2027</b></Link>
+        <Link to="/" className="brand"><span className="portrait" {...menuPhoto}><LineBow className="big-bow" /></span><b>Organizador 2027</b></Link>
         <nav aria-label="Principal">
           {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}><small>{name}</small>{list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}</div>; })}
           <div><small>Sistema</small><NavLink to="/ajustes"><Icon name="ajustes" />Ajustes</NavLink></div>

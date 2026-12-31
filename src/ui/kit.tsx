@@ -1,16 +1,12 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ArchiveIcon, BookOpenIcon, CalendarDotsIcon, ClockIcon, CoffeeIcon, CoinsIcon, EnvelopeSimpleIcon, FlowerTulipIcon, GameControllerIcon, GearSixIcon, HandHeartIcon, HouseLineIcon, ListChecksIcon, MagnifyingGlassIcon, MoonIcon, NotePencilIcon, PlusIcon, SparkleIcon, SquaresFourIcon, SunIcon, type Icon as Glyph } from '@phosphor-icons/react';
-import bow from './arte/bow.webp';
 
 const ICONS = { sol: FlowerTulipIcon, caixa: EnvelopeSimpleIcon, agenda: CalendarDotsIcon, casa: HouseLineIcon, moeda: CoinsIcon, projetos: NotePencilIcon, livro: BookOpenIcon, jogo: GameControllerIcon, morango: ArchiveIcon, xicara: CoffeeIcon, mais: SquaresFourIcon, nota: BookOpenIcon, habitos: HandHeartIcon, tarefas: ListChecksIcon, ajustes: GearSixIcon, pontos: SparkleIcon, busca: MagnifyingGlassIcon, relogio: ClockIcon, lua: MoonIcon, dia: SunIcon, soma: PlusIcon } satisfies Record<string, Glyph>;
 export type IconName = keyof typeof ICONS;
 export const Icon = ({ name, scale = 2 }: { name: IconName; scale?: number }) => { const I = ICONS[name]; return <I aria-hidden="true" size={scale * 11} weight={name === 'soma' || name === 'busca' ? 'bold' : 'fill'} />; };
 
 /** Laço em traço fino, para o canto dos cartões. */
-export const LineBow = () => <svg className="line-bow" viewBox="0 0 120 96" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M53 33C40 14 20 5 9 10c-7 4-5 32 1 39 9 7 30-1 43-9M67 33c13-19 33-28 44-23 7 4 5 32-1 39-9 7-30-1-43-9M53 31c4-3 10-3 14 0 3 4 3 8 0 12-4 3-10 3-14 0-3-4-3-8 0-12ZM52 35C40 31 27 27 17 28M52 39c-10 1-20 4-29 8M68 35c12-4 25-8 35-7M68 39c10 1 20 4 29 8M54 44C48 58 40 72 27 85l13-1 6 8c8-14 13-30 14-47M66 44c6 14 14 28 27 41l-13-1-6 8C66 78 61 62 60 45" /></svg>;
-
-/** Laço de cetim. */
-export const Bow = ({ width = 100 }: { width?: number }) => <img src={bow} alt="" className="bow" width={width} height={Math.round(width * 1.207)} draggable={false} />;
+export const LineBow = ({ className = 'line-bow' }: { className?: string }) => <svg className={className} viewBox="0 0 120 96" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M53 33C40 14 20 5 9 10c-7 4-5 32 1 39 9 7 30-1 43-9M67 33c13-19 33-28 44-23 7 4 5 32-1 39-9 7-30-1-43-9M53 31c4-3 10-3 14 0 3 4 3 8 0 12-4 3-10 3-14 0-3-4-3-8 0-12ZM52 35C40 31 27 27 17 28M52 39c-10 1-20 4-29 8M68 35c12-4 25-8 35-7M68 39c10 1 20 4 29 8M54 44C48 58 40 72 27 85l13-1 6 8c8-14 13-30 14-47M66 44c6 14 14 28 27 41l-13-1-6 8C66 78 61 62 60 45" /></svg>;
 
 export const Button = ({ kind = 'plain', className = '', ...p }: { kind?: 'main' | 'plain' | 'text' } & ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" {...p} className={`btn ${kind} ${className}`} />;
 export const Check = ({ on, label, onClick, half }: { on: boolean; half?: boolean; label: string; onClick: () => void }) => (

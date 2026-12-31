@@ -41,10 +41,6 @@ VITE_SUPABASE_KEY=sb_publishable_xxx
 
 Em Authentication, configure a Site URL e as Redirect URLs com o endereço do app. A chave publishable pode ficar no navegador: quem protege os dados são as políticas de acesso por conta.
 
-## Imagens
+## Imagens e ícones
 
-As imagens de `src/ui/arte/` (laço, renda, foto do topo e rosas) foram feitas para o app com Blender (pacote Python `bpy`). Parte das fontes está em `arte3d/`. Os ícones são do Phosphor.
-
-## Ícone do app
-
-`python3 scripts/pixel_art.py` (com Pillow) gera o ícone do app. Os laços e molduras das telas ficam em `src/ui/kit.tsx`.
+Os ícones são do Phosphor. O laço em traço fica em `src/ui/kit.tsx`. As fotos do topo, do menu e do cartão são escolhidas pela pessoa em Ajustes, reduzidas no aparelho e guardadas como registros comuns (`src/core/photo.ts`), nunca no repositório.
