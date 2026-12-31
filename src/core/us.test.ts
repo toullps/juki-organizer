@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as A from './actions';
 import type { Db, Rec } from './model';
 import { heardOf, weekOf } from './listens';
+import { reportOf, together, type Listen } from './listens';
 import * as U from './us';
 
 const c = A.makeCtx(new Date('2027-01-04T15:00:00'));
@@ -106,5 +107,22 @@ describe('Ouvindo no us', () => {
   it('mais ouvidos contam só os últimos 7 dias', () => {
     const at = (d: number, artist_name: string) => ({ listened_at: d * 86400, track_metadata: { track_name: 't', artist_name } });
     expect(weekOf([at(99, 'A'), at(98, 'B'), at(98, 'B'), at(80, 'C')], 100 * 86_400_000)).toEqual(['B', 'A']);
+  });
+});
+
+describe('relatório das músicas', () => {
+  const at = (day: string, time: string) => Date.parse(U.instant(day, time)) / 1000;
+  const l = (day: string, time: string, track: string, artist: string, album?: string): Listen => ({ listened_at: at(day, time), track_metadata: { track_name: track, artist_name: artist, release_name: album } });
+  const list = [l('2027-01-10', '20:00', 'Um', 'A', 'X'), l('2027-01-10', '21:00', 'um', 'a', 'X'), l('2027-01-10', '22:00', 'Um', 'A', 'X'), l('2027-01-04', '00:30', 'Dois', 'B'), l('2027-01-03', '23:59', 'Dois', 'B'), l('2026-12-10', '10:00', 'Três', 'A')];
+  it('conta hoje e os 6 dias antes, no fuso de quem olha', () => {
+    const r = reportOf(list, 'u', '2027-01-10', 7);
+    expect(r).toMatchObject({ total: 4, before: 1, days: [1, 0, 0, 0, 0, 0, 3], parts: [1, 0, 0, 3], fresh: [] });
+    expect(r.songs[0]).toMatchObject({ name: 'Um', n: 3 }); expect(r.albums).toHaveLength(1); expect(r.repeat).toMatchObject({ n: 3, day: '2027-01-10' });
+  });
+  it('sem histórico antes, não compara nem chama de novo', () => { const r = reportOf(list.slice(0, 4), 'u', '2027-01-10', 7); expect([r.before, r.fresh]).toEqual([undefined, []]); });
+  it('combinação vai de 0 a 100', () => {
+    const r = reportOf(list, 'u', '2027-01-10', 7), none = reportOf([], 'v', '2027-01-10', 7);
+    expect(together(r, r).match).toBe(100); expect(together(r, none)).toEqual({ artists: [], songs: [], match: 0 });
+    expect(together(r, reportOf([l('2027-01-09', '10:00', 'Outra', 'B')], 'v', '2027-01-10', 7))).toMatchObject({ match: 25, artists: [{ name: 'B', n: 2 }], songs: [] });
   });
 });
