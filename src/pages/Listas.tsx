@@ -28,8 +28,8 @@ export function Tarefas() {
   const [view, setView] = useState<TaskView>('today');
   const [q, setQ] = useState('');
   const [limit, setLimit] = useState(50);
-  const find = q.trim().toLocaleLowerCase('pt-BR');
-  const items = find ? all(db, 'task').filter((t) => t.title.toLocaleLowerCase('pt-BR').includes(find)).map((t) => nextItem(db, t, today) ?? { key: t.id, task: t, day: t.date, done: false }) : taskView(db, view, today);
+  const find = plain(q.trim());
+  const items = find ? all(db, 'task').filter((t) => plain(t.title).includes(find)).map((t) => nextItem(db, t, today) ?? { key: t.id, task: t, day: t.date, done: false }) : taskView(db, view, today);
   return (
     <>
       <PageTitle icon="tarefas" title="Tarefas"><Button kind="main" onClick={() => ui.capture({ to: 'task', date: view === 'today' ? today : undefined })}>+ Tarefa</Button></PageTitle>
