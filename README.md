@@ -32,6 +32,8 @@ Requer Node 20.19 ou mais novo.
 
 Dinheiro: o saldo, a fatura e o que falta de uma dívida são sempre calculados a partir dos lançamentos. Compra no cartão conta como gasto no dia da compra e sai da conta quando a fatura é paga. Um desejo pode ter uma reserva e um custo em pontos; resgatar na loja gasta só pontos, e o gasto em dinheiro só é criado com confirmação.
 
+Wishlist pelo link: o desejo é guardado na hora e `functions/api/link.ts` (Cloudflare Pages Functions, publicada junto com o app) lê a página da loja e devolve nome, foto, preço e loja. A leitura fica em `src/core/link.ts`. Só preenche campos vazios, e preço em outra moeda não é convertido. Loja que bloqueia fica com o nome que estiver no endereço. No iPhone, um atalho abre `/wishlist?link=ENDEREÇO`. `npm run dev` não roda a função; para testar, `npm run build` e `npx wrangler pages dev dist`.
+
 Biblioteca: cada avanço guarda só a diferença do dia, e metas de leitura somam essas linhas. Um item da biblioteca e o mesmo item na wishlist são ligados, e nome e capa mudam juntos. Metas, níveis, conquistas e revisões são sempre calculados dos registros.
 
 Lembretes: `src/core/reminders.ts` calcula os avisos a partir dos registros. Depois de cada sincronização, a lista pronta vai para `push_queue`; a cada minuto o banco chama a função `avisos`, que envia por Web Push. Concluir, adiar ou mudar um item refaz a lista.

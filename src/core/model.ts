@@ -207,6 +207,10 @@ export interface Wish extends Base {
   favorite?: boolean;
   why?: string;
   wantBy?: Day;
+  /** Preço em outra moeda, como a loja mostrou. */
+  abroad?: string;
+  /** Dia de perguntar se ainda quer. */
+  restUntil?: Day;
   /** Custo na loja de recompensas. */
   points?: number;
   image?: string;
@@ -336,6 +340,8 @@ export interface Settings extends Base {
   charm: Charm;
   /** Cor escolhida para cada área na agenda. */
   tones?: Record<string, number>;
+  /** Dias que um desejo novo descansa antes da pergunta. 0 desliga. */
+  rest?: number;
   /** Cartões da tela Hoje, na ordem. Sem isto, valem os do começo. */
   home?: Widget[];
 }
