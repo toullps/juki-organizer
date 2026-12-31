@@ -14,9 +14,8 @@ const KEY = 'juki2027:kpop';
 const lastView = (): View => { try { const v = localStorage.getItem(KEY); return VIEWS.some(([x]) => x === v) ? (v as View) : 'mural'; } catch { return 'mural'; } };
 const typeName = (t: K.KpopType) => ({ show: 'Show', release: 'Lançamento', tv: 'TV e YouTube', mag: 'Revista', event: 'Evento', bday: 'Aniversário' })[t];
 const whenOf = (i: K.Item, today: Day) => i.month ? 'edição deste mês' : [i.end ? `${shortDay(i.day)} a ${shortDay(i.end)}` : relativeDay(i.day, today), !i.end && i.time && niceTime(i.time)].filter(Boolean).join(' às ');
-const away = (i: K.Item, today: Day) => { if (i.month) return 'neste mês'; const n = daysBetween(today, i.day); return n < 0 || n === 0 ? (i.end && n < 0 ? 'acontecendo' : 'hoje') : n === 1 ? 'amanhã' : `faltam ${n} dias`; };
 const toneOf = (i: K.Item) => `t${K.lookOf(i.who[0]).tone}`;
-const headOf = (i: K.Item) => (i.own ? i.who[0] ?? i.title : i.type === 'event' ? K.shortOf(i) : K.nameOf(i.who[0]));
+const headOf = (i: K.Item) => K.actOf(i) || typeName(i.type);
 
 const Face = ({ name }: { name: string }) => { const l = K.lookOf(name); const photo = usePhoto(`k-${name}`); return <i className={`face t${l.tone}`} aria-hidden="true" {...photo}>{photo['data-photo'] ? '' : l.short}</i>; };
 
@@ -53,7 +52,7 @@ function Poster({ item: i, open }: { item: K.Item; open: () => void }) {
       <button type="button" className="poster-main" onClick={open} aria-label={`${typeName(i.type)}: ${i.title}, ${whenOf(i, today)}`} title={i.title}>
         <span className={`poster-top ${toneOf(i)}`} {...photo}><b className={/\S{11}/.test(headOf(i)) ? 'long' : undefined}>{headOf(i)}</b><Pixel name={i.type} /></span>
         <span className="poster-text"><strong>{i.month ? 'Este mês' : i.end ? `${Number(i.day.slice(8))} a ${Number(i.end.slice(8))}` : Number(i.day.slice(8))}{!i.month && <small> {MONTHS[Number((i.end ?? i.day).slice(5, 7)) - 1].slice(0, 3)}</small>}</strong>
-          <span>{i.type === 'event' && !i.own ? i.who.map(K.nameOf).join(', ') : K.shortOf(i)}</span>{!i.month && <small>{[away(i, today), !i.end && i.time && niceTime(i.time)].filter(Boolean).join(' · ')}</small>}</span>
+          <span>{K.eventOf(i)}</span><small>{[i.city, !i.end && i.time && niceTime(i.time)].filter(Boolean).join(' · ')}</small></span>
       </button>
       {!i.own && !i.month && <button type="button" className="poster-pin" aria-pressed={!!i.event} aria-label={`Me lembrar: ${i.title}, ${shortDay(i.day)}`} title="Me lembrar" onClick={() => store.run((d, c) => K.toggleFollow(d, c, i), i.event ? 'Lembrete tirado' : 'Vou lembrar você')}><i aria-hidden="true">{i.event ? '✓' : '+'}</i></button>}
     </li>
@@ -87,7 +86,7 @@ function Month({ list, first, open }: { list: K.Item[]; first: Day; open: (i: K.
       {range(weekStart(first), last).filter((d) => weekday(d) === 0).map((w) => { const days = range(w, addDays(w, 6)); const inside = days.filter((d) => d >= first && d <= last); return (
         <div className="kp-week" key={w}>
           {days.map((d, n) => <button type="button" key={d} className={`kp-day ${d === today ? 'now' : ''} ${d === day ? 'picked' : ''}`} style={{ gridColumn: n + 1 }} disabled={!inside.includes(d)} aria-label={longDay(d)} aria-pressed={d === day} onClick={() => pick(d)}>{inside.includes(d) && <b>{Number(d.slice(8))}</b>}</button>)}
-          {K.bars(list, inside[0], inside[inside.length - 1]).map((b) => <button type="button" key={b.item.id} className={`kp-bar ${toneOf(b.item)} ${b.came ? 'came' : ''} ${b.goes ? 'goes' : ''}`} style={{ gridColumn: `${weekday(inside[0]) + b.from + 1} / span ${b.size}`, gridRow: b.lane + 2 }} title={b.item.title} aria-label={b.item.title} onClick={() => open(b.item)}><Pixel name={b.item.type} /><span>{b.item.own || b.item.type === 'event' ? K.shortOf(b.item) : b.item.type === 'bday' ? K.nameOf(b.item.who[0]) : `${K.nameOf(b.item.who[0])} · ${K.shortOf(b.item)}`}</span></button>)}
+          {K.bars(list, inside[0], inside[inside.length - 1]).map((b) => <button type="button" key={b.item.id} className={`kp-bar ${toneOf(b.item)} ${b.came ? 'came' : ''} ${b.goes ? 'goes' : ''} ${b.size === 1 ? 'one' : ''}`} style={{ gridColumn: `${weekday(inside[0]) + b.from + 1} / span ${b.size}`, gridRow: b.lane + 2 }} title={b.item.title} aria-label={b.item.title} onClick={() => open(b.item)}><Pixel name={b.item.type} />{b.size === 1 && !b.item.own ? <span>{K.actOf(b.item)}<small>{K.eventOf(b.item)}</small></span> : <span>{K.labelOf(b.item)}</span>}</button>)}
         </div>); })}
     </div>
     <section className="kp-picked"><h2>{relativeDay(day, today) === 'hoje' ? 'Hoje' : longDay(day)}</h2>{at.length ? <ul className="rows">{at.map((i) => <KpopRow key={i.id} item={i} />)}</ul> : <p className="fine">Nada neste dia.</p>}</section>
@@ -99,7 +98,7 @@ function ByArtist({ list, first, open }: { list: K.Item[]; first: Day; open: (i:
   const rows = new Map<string, K.Item[]>();
   for (const i of list) if (!i.month && i.day <= last && (i.end ?? i.day) >= first) for (const w of i.type === 'event' && i.who.length ? i.who : [i.who[0] ?? 'Outros']) rows.set(w, [...(rows.get(w) ?? []), i]);
   if (!rows.size) return <Empty icon="musica">Nenhuma data neste mês.</Empty>;
-  const room = (i: K.Item) => Math.ceil((K.shortOf(i).length * 6.6 + 34) / 28);
+  const room = (i: K.Item) => Math.ceil((Math.max(K.eventOf(i).length, i.city?.length ?? 0) * 6.6 + 34) / 28);
   // No celular, abre já na semana de hoje.
   const start = (el: HTMLDivElement | null) => { if (el && today >= first && today <= last && !el.dataset.set) { el.dataset.set = 'on'; el.scrollLeft = (el.scrollWidth - 120) * Math.max(0, daysBetween(first, today) - 1) / total; } };
   return (
@@ -108,7 +107,7 @@ function ByArtist({ list, first, open }: { list: K.Item[]; first: Day; open: (i:
       {[...rows].sort(([, a], [, b]) => a[0].day.localeCompare(b[0].day)).map(([name, items]) => { const list = K.bars(items, first, last, room); return <div className="kp-line" key={name}>
         <span className="kp-name"><Face name={name} /><b>{K.nameOf(name)}</b></span>
         {today >= first && today <= last && <i className="kp-now" aria-hidden="true" style={{ gridColumn: daysBetween(first, today) + 2, gridRow: `1 / span ${Math.max(...list.map((b) => b.lane)) + 1}` }} />}
-        {list.map((b) => <button type="button" key={b.item.id} className={`kp-bar ${toneOf({ ...b.item, who: [name] })}`} style={{ gridColumn: `${b.from + 2} / span ${b.size}`, gridRow: b.lane + 1, justifySelf: b.from + room(b.item) > total ? 'end' : undefined }} title={b.item.title} aria-label={`${b.item.title}, ${shortDay(b.item.day)}`} onClick={() => open(b.item)}><Pixel name={b.item.type} /><span>{K.shortOf(b.item)}</span></button>)}
+        {list.map((b) => <button type="button" key={b.item.id} className={`kp-bar ${toneOf({ ...b.item, who: [name] })}`} style={{ gridColumn: `${b.from + 2} / span ${b.size}`, gridRow: b.lane + 1, justifySelf: b.from + room(b.item) > total ? 'end' : undefined }} title={b.item.title} aria-label={`${b.item.title}, ${shortDay(b.item.day)}`} onClick={() => open(b.item)}><Pixel name={b.item.type} /><span>{K.eventOf(b.item)}{b.item.city && <small>{b.item.city}</small>}</span></button>)}
       </div>; })}
     </div></div>
   );
