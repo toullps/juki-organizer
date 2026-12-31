@@ -157,7 +157,7 @@ export interface Ledger extends Base {
   points: number;
 }
 /** Foto escolhida pela pessoa para um lugar do app, já reduzida. */
-export type PhotoSlot = 'topo' | 'menu' | 'cartao' | `w-${string}` | `k-${string}`;
+export type PhotoSlot = 'topo' | 'menu' | 'cartao' | 'us' | `w-${string}` | `k-${string}`;
 export interface Photo extends Base {
   kind: 'photo';
   slot: PhotoSlot;
@@ -351,7 +351,7 @@ export interface Settings extends Base {
   /** K-pop: artistas que a pessoa não quer ver. Quem chegou por convite escreve os próprios grupos e utts, e só vê datas deles. */
   kpop?: { off?: string[]; groups?: string; utts?: string };
   /** O espaço das duas contas: o que abro para a outra pessoa e o que já vi. Tudo começa desligado. */
-  us?: { on?: boolean; busy?: boolean; focus?: boolean; memories?: boolean; quietAt?: string; seen?: string; unpinned?: string[] };
+  us?: { on?: boolean; busy?: boolean; quietAt?: string; seen?: string; unpinned?: string[] };
   /** Outros assuntos com página de datas, no mesmo formato da de K-pop. */
   topics?: string[];
   shelves: string[];

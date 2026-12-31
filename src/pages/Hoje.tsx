@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import * as A from '../core/actions';
 import { longDay, shortDay } from '../core/dates';
@@ -8,7 +8,7 @@ import { defaultEnergy } from '../core/suggest';
 import { flipTheme, isDark } from '../core/themes';
 import * as W from '../core/widgets';
 import { useDb, useNow, useSettings, useSnap, useStore } from '../app/store';
-import { Button, Card, Icon, LineBow, Pick } from '../ui/kit';
+import { Button, Card, Icon, LineBow, Pick, useNarrow } from '../ui/kit';
 import { usePhoto } from '../ui/photos';
 import { Board } from './Quadro';
 import { Waiting } from './Lembretes';
@@ -66,12 +66,6 @@ export function Hoje() {
       {today < '2027-01-01' && s.game && <p className="fine center">XP e pontos começam em {shortDay('2027-01-01')}</p>}
     </>
   );
-}
-function useNarrow() {
-  const [query] = useState(() => window.matchMedia('(max-width: 700px)'));
-  const [narrow, set] = useState(query.matches);
-  useEffect(() => { const on = () => set(query.matches); query.addEventListener('change', on); return () => query.removeEventListener('change', on); }, [query]);
-  return narrow;
 }
 
 const MODES: [Mode, string][] = [['complete', 'Tudo'], ['essential', 'Essencial'], ['light', 'Leve']];

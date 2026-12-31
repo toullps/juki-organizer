@@ -3,7 +3,7 @@ import { remove } from './actions';
 import { addDays, clock, toDate, toDay, type Day } from './dates';
 import { eventsOn } from './items';
 import { newMedia } from './library';
-import { all, topicArea, type CalEvent, type Db, type Media, type Rec, type Wish } from './model';
+import { topicArea, type CalEvent, type Db, type Media, type Rec, type Wish } from './model';
 
 /** "us": o que duas contas mandam uma para a outra. Fica fora dos registros pessoais; aqui só chegam cópias do que alguém quis mandar. */
 export type UsKind = 'post' | 'reply' | 'react' | 'plan' | 'answer' | 'item' | 'watch' | 'progress' | 'note' | 'wish' | 'gift' | 'busy' | 'focus' | 'goal' | 'voucher';
@@ -104,6 +104,16 @@ export function freeSlots(busy: [string, string][], from: Day, days: number, min
   }
   return out;
 }
+/** Tudo o que sobra de um dia entre duas horas, em espaços de pelo menos `minutes`. O que já passou não conta. */
+export function freeSpans(busy: [string, string][], day: Day, hours: [number, number], minutes: number, now: string): [string, string][] {
+  const at = (h: number) => instant(day, `${String(h).padStart(2, '0')}:00`), half = 1_800_000, last = at(hours[1]), out: [string, string][] = [];
+  let from = at(hours[0]);
+  if (now > from) from = new Date(Math.ceil(Date.parse(now) / half) * half).toISOString();
+  const put = (a: string, b: string) => { if (Date.parse(b) - Date.parse(a) >= minutes * 60_000) out.push([a, b]); };
+  for (const [a, b] of join(busy.map(([x, y]) => [x, y]))) { if (b <= from || a >= last) continue; put(from, a); from = b; }
+  put(from, last);
+  return out;
+}
 /** Aceito quando a outra pessoa disse sim para este mesmo horário. */
 export const agreed = (items: UsRow[], p: UsRow) => of(items, 'answer', p.id).some((a) => !!a.data.yes && a.data.start === p.data.start && a.id !== `answer:${p.id}:${p.data.by}`);
 
@@ -122,13 +132,11 @@ export function profiles(items: UsRow[], service: Service): { row?: UsRow; mine?
   return { row, mine: row?.mine ? a : b, theirs: row?.mine ? b : a };
 }
 export const LISTS = ['Filmes', 'Jogos', 'Músicas', 'Para fazer online'];
-/** Onde a pessoa está, em um número só: a temporada vale mais que o episódio. */
-export const epOf = (m: Pick<Media, 'at' | 'season'>) => ((m.season ?? 1) - 1) * 10_000 + (m.at ?? 0);
-export function epName(ep: number, unit = 'episódios'): string {
-  const season = Math.floor(ep / 10_000), n = ep % 10_000, one = unit === '%' ? '%' : unit === 'páginas' ? 'página' : unit.replace(/s$/, '');
-  if (!n) return season ? `começo da temporada ${season + 1}` : 'no começo';
-  return `${season ? `temporada ${season + 1}, ` : ''}${unit === '%' ? `${n}%` : `${one} ${n}`}`;
-}
+/** Foto e recado curto de cada conta, no alto do us. */
+export const faceId = (user: string) => `face:${user}`;
+export const faces = (items: UsRow[]): { mine?: UsRow; theirs?: UsRow } => { const all = of(items, 'item').filter((i) => i.id.startsWith('face:')); return { mine: all.find((i) => i.mine), theirs: all.find((i) => !i.mine) }; };
+/** Até onde os horários ocupados são mandados. */
+export const AHEAD = 42;
 /** Quando apareceu para quem lê: a cápsula conta do dia em que abre. */
 export const shownAt = (p: UsRow) => (p.openAt && p.openAt > p.at ? p.openAt : p.at);
 
@@ -137,11 +145,9 @@ export function upkeep(db: Db, items: UsRow[], me: string, opts: { busy?: boolea
   const put: { id: string; kind: UsKind; data: Data; parent?: string; ep?: number }[] = [], drop: UsRow[] = [];
   const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
   const busy = items.find((i) => i.id === `busy:${me}`);
-  if (opts.busy) { const spans = busySpans(db, today, 21); if (!busy || !same(busy.data.spans, spans)) put.push({ id: `busy:${me}`, kind: 'busy', data: { spans } }); } else if (busy) drop.push(busy);
-  for (const w of of(items, 'watch')) {
-    const m = all(db, 'media').find((x) => x.together === w.id), id = `prog:${w.id}:${me}`, old = items.find((i) => i.id === id);
-    if (m && old?.ep !== epOf(m)) put.push({ id, kind: 'progress', data: {}, parent: w.id, ep: epOf(m) });
-  }
+  if (opts.busy) { const data = { spans: busySpans(db, today, AHEAD), until: addDays(today, AHEAD) }; if (!busy || !same(busy.data, data)) put.push({ id: `busy:${me}`, kind: 'busy', data }); } else if (busy) drop.push(busy);
+  // Partes que saíram do us: o que era desta conta para de aparecer do outro lado.
+  drop.push(...items.filter((i) => i.mine && (i.kind === 'progress' || i.kind === 'focus')));
   for (const i of of(items, 'wish')) if (i.mine) {
     const w = db.get(i.id.slice(5)); // aparelho novo ainda pode não ter o desejo: aí não mexe
     if (w?.kind !== 'wish') continue;
