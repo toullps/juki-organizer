@@ -53,9 +53,11 @@ export function Board({ now, phone, editing, done }: { now: Now; phone: boolean;
   const stretch = (w: Widget) => (e: PointerEvent) => {
     if (size?.id !== w.id) return;
     const box = e.currentTarget.closest('[data-w]')!.getBoundingClientRect(), cols = phone ? 2 : 4;
-    const unit = (board.current!.clientWidth + GAP) / cols;
-    const wide = Math.min(cols, W.clamp((e.clientX - box.left + GAP) / unit));
-    setSize({ id: w.id, w: phone && wide === 2 ? Math.max(2, w.w) : wide, h: W.clamp((e.clientY - box.top + GAP) / (ROW + GAP)) });
+    // Com o app diminuído, a tela e o cartão medem em escalas diferentes.
+    const area = board.current!.getBoundingClientRect(), z = area.width / board.current!.offsetWidth || 1, gap = GAP * z;
+    const unit = (area.width + gap) / cols;
+    const wide = Math.min(cols, W.clamp((e.clientX - box.left + gap) / unit));
+    setSize({ id: w.id, w: phone && wide === 2 ? Math.max(2, w.w) : wide, h: W.clamp((e.clientY - box.top + gap) / (ROW * z + gap)) });
   };
   const add = (type: WidgetType) => {
     setAdding(false);

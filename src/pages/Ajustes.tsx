@@ -12,6 +12,7 @@ import { useDb, useSettings, useSnap, useStore } from '../app/store';
 import { AutoText, Button, Card, Field, Icon, Pick, Toggle } from '../ui/kit';
 import { PhotoPicker } from '../ui/photos';
 import { PageTitle } from './parts';
+import { readSize, saveSize, SIZES } from '../ui/size';
 import { Themes } from './Temas';
 import { turnOff } from '../data/push';
 
@@ -41,6 +42,8 @@ const NAMES: Partial<Record<Rec['kind'], (r: never) => string>> = {
   media: (r: { title: string }) => r.title, goal: (r: { name: string }) => r.name, topic: (r: { name: string }) => r.name, win: (r: { text: string }) => r.text,
 };
 export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => void }) {
+  const [size, setSize] = useState(readSize);
+  const fine = window.matchMedia('(pointer: fine) and (min-width: 900px)').matches;
   const db = useDb();
   const store = useStore();
   const s = useSettings();
@@ -79,6 +82,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
       <Card title="Conforto"><div className="stack">
         <Field label="Tema">{() => <Pick label="Tema" value={s.theme} options={[['auto', 'Claro de dia, escuro à noite'], ['light', 'Claro'], ['dark', 'Escuro']]} onPick={(theme) => save({ theme })} />}</Field>
         <Field label="Tamanho do texto">{() => <Pick label="Tamanho do texto" value={s.text} options={[['normal', 'Normal'], ['large', 'Grande'], ['larger', 'Maior']]} onPick={(text) => save({ text })} />}</Field>
+        {fine && <Field label="Tamanho do app neste computador" hint="Muda letras, cartões e agenda de uma vez">{() => <Pick label="Tamanho do app neste computador" value={size} options={SIZES} onPick={(v) => { if (v) { saveSize(v); setSize(v); } }} />}</Field>}
         <Field label="Contraste">{() => <Pick label="Contraste" value={s.contrast} options={[['soft', 'Suave'], ['strong', 'Forte']]} onPick={(contrast) => save({ contrast })} />}</Field>
         <Toggle label="Enfeites" hint="Desenho da capa de Hoje" on={s.ornaments} onChange={(ornaments) => save({ ornaments })} />
         <Toggle label="Animações" on={s.motion} onChange={(motion) => save({ motion })} />

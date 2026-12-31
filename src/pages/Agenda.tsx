@@ -87,7 +87,7 @@ export function Agenda() {
   const memo = (w: Day) => <AutoText key={w} multiline aria-label={`Recados da semana de ${shortDay(w)}`} placeholder={w === weekStart(today) ? 'Anote aqui' : ''} value={get(db, 'day', A.dayId(w))?.memo ?? ''} onSave={(v) => store.run((d, c) => A.setMemo(d, c, w, v))} />;
   /** Uma semana ou o mês, no mesmo desenho: recados à esquerda e sete colunas. */
   const grid = (weeks: Day[], most: number) => (
-    <div className={`plan ${weeks.length === 1 ? 'one' : ''}`}>
+    <div className={`plan ${weeks.length === 1 ? 'one' : ''}`} style={{ '--weeks': weeks.length } as CSSProperties}>
       <div className="plan-week plan-head"><span>Recados</span>{WEEKDAYS.map((w) => <span key={w} aria-label={w}>{w.slice(0, 3)}</span>)}</div>
       {weeks.map((w) => { const place = lanes(w); return <div key={w} className="plan-week"><div className="plan-memo">{memo(w)}</div>
         {range(w, addDays(w, 6)).map((d) => {
@@ -133,7 +133,7 @@ export function Agenda() {
                 {spans.map((p) => { const from = toDay(new Date(p.createdAt)); const l = Math.min(spot(from), 55); return <Link key={p.id} to={`/projetos/${p.id}`} className={`span ${p.deadline! > last ? 'goes' : ''}`} style={{ '--l': `${l}%`, '--w': `${Math.max(12, spot(addDays(p.deadline!, 1)) - l)}%` } as CSSProperties}><b>{p.name}</b><small>até {shortDay(p.deadline!)}</small><i aria-hidden="true" /></Link>; })}</div>}
             </div>}
             {(view === 'month' || view === 'week') && legend(view === 'month' ? range(first, last) : range(sunday, saturday))}
-            {view === 'month' && <>{grid(range(weekStart(first), last).filter((d) => weekday(d) === 0), 4)}<div className="narrow-only">{agenda(range(first, last), 'Nada marcado neste mês.')}</div></>}
+            {view === 'month' && <>{grid(range(weekStart(first), last).filter((d) => weekday(d) === 0), 3)}<div className="narrow-only">{agenda(range(first, last), 'Nada marcado neste mês.')}</div></>}
             {view === 'week' && <>{grid([sunday], 14)}<div className="narrow-only"><h3>Recados da semana</h3><div className="plan-memo">{memo(sunday)}</div></div></>}
             {view === 'day' && <div className="columns">
               <Card>{work(day)}{at(day).length ? <ul className="rows">{at(day).map(line)}</ul> : <p className="fine">Dia livre.</p>}</Card>
