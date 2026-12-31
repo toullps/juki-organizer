@@ -47,6 +47,12 @@ describe('página da loja', () => {
     expect(L.readPage('<title>Shopee</title>', 'https://shopee.com.br/x')).toEqual({});
     expect(L.readPage('<script type="application/ld+json">{oi</script><title>Vaso azul</title>', 'https://a.com/x').title).toBe('Vaso azul');
   });
+  it('na Amazon só vale o preço da caixa de compra', () => {
+    const page = (x: string) => L.readPage(`<span id="productTitle"> Fone </span><span class="a-offscreen">R$ 23,78</span>${x}`, 'https://www.amazon.com.br/dp/1');
+    expect(page('')).toEqual({ title: 'Fone', store: 'Amazon' });
+    expect(page('<input type="hidden" name="items[0.base][customerVisiblePrice][amount]" value="1899.0">').cents).toBe(189900);
+    expect(page('<div id="corePriceDisplay_desktop_feature_div"><span class="a-price priceToPay"><span class="a-offscreen"> </span><span>R$</span><span>1.899<span>,</span></span><span>05</span></span></div>').cents).toBe(189905);
+  });
   it('entende os jeitos de escrever preço', () => {
     expect(['1.234,56', '1,234.56', '45.9', 45, 'R$ 1.299', '99,00', 'grátis', 0].map(L.priceCents)).toEqual([123456, 123456, 4590, 4500, 129900, 9900, undefined, undefined]);
   });

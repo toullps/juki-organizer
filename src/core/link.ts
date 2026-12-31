@@ -84,6 +84,9 @@ function offer(p: Json): { price?: unknown; currency?: string } {
   }
   return {};
 }
+/** A página da Amazon tem dezenas de preços (parcela, acessórios, parecidos). Só vale o da caixa de compra; sem ele, melhor nenhum. */
+const amazonPrice = (html: string): string | undefined => html.match(/name="items\[0\.base\]\[customerVisiblePrice\]\[amount\]"\s+value="([\d.]+)"/)?.[1]
+  ?? html.match(/id="corePrice(?:Display)?_(?:desktop|mobile)_feature_div"[\s\S]{0,2500}?priceToPay[\s\S]{0,300}?(R\$[\s\S]{0,120}?\d+,\d{2})(?!\d)/)?.[1]?.replace(/<[^>]*>/g, '');
 export function readPage(html: string, link: string): PageInfo {
   const meta = new Map<string, string>();
   for (const [tag] of html.matchAll(/<meta\s[^>]*>/gi)) {
@@ -97,7 +100,7 @@ export function readPage(html: string, link: string): PageInfo {
   const store = site && site.length <= 30 && !STORES.some(([re]) => re.test(host)) ? site : storeName(link);
   const tidy = (t: string | undefined) => {
     const s = t && plain(t.replace(/<[^>]*>/g, ' ')).replace(/^Amazon\.[a-z.]+\s*[:|]\s*/i, '').replace(/\s+[|–—-]\s+[^|–—-]{2,40}$/, (end) => (end.toLowerCase().replace(/[^a-z0-9]/g, '').includes(store.toLowerCase().replace(/[^a-z0-9]/g, '')) || (meta.get('og:site_name') && end.includes(meta.get('og:site_name')!)) ? '' : end));
-    return s && !WALL.test(s) && s.toLowerCase() !== store.toLowerCase() && s !== meta.get('og:site_name') ? s.slice(0, 200) : undefined;
+    return s && !WALL.test(s) && s.toLowerCase() !== store.toLowerCase() && !/^mercado li[bv]re( brasil)?$/i.test(s) && s !== meta.get('og:site_name') ? s.slice(0, 200) : undefined;
   };
   const title = tidy(typeof p.name === 'string' ? p.name : undefined) ?? (amazon ? tidy(html.match(/id="productTitle"[^>]*>([\s\S]*?)<\//)?.[1]) : undefined)
     ?? tidy(meta.get('og:title')) ?? tidy(meta.get('twitter:title')) ?? tidy(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]);
@@ -106,7 +109,7 @@ export function readPage(html: string, link: string): PageInfo {
   let image: string | undefined;
   try { const u = src ? new URL(plain(src), link) : undefined; if (u && /^https?:$/.test(u.protocol)) { u.protocol = 'https:'; image = u.href; } } catch { /* sem imagem */ }
   const o = offer(p);
-  const price = o.price ?? meta.get('product:sale_price:amount') ?? meta.get('product:price:amount') ?? meta.get('og:price:amount') ?? meta.get('price') ?? (amazon ? html.match(/class="a-offscreen">\s*(R\$[^<]+)</)?.[1] : undefined);
+  const price = o.price ?? meta.get('product:sale_price:amount') ?? meta.get('product:price:amount') ?? meta.get('og:price:amount') ?? meta.get('price') ?? (amazon ? amazonPrice(html) : undefined);
   const currency = (o.currency ?? meta.get('product:sale_price:currency') ?? meta.get('product:price:currency') ?? meta.get('og:price:currency') ?? meta.get('pricecurrency') ?? (/\.br$/.test(host) ? 'BRL' : '')).toUpperCase();
   const cents = priceCents(price);
   return { title, image, store, ...(cents && currency === 'BRL' ? { cents } : cents && /^[A-Z]{3}$/.test(currency) ? { abroad: (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency }) } : {}) };
