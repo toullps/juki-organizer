@@ -4,7 +4,8 @@ import { hear, profileOf, type Heard, type Listener } from '../core/listens';
 import { LASTFM, LISTENBRAINZ, of, profileName, profiles, shownAt } from '../core/us';
 import { useStore } from '../app/store';
 import { useUs } from '../app/us';
-import { Button, Field, Icon, Sheet } from '../ui/kit';
+import { Button, Field, Sheet } from '../ui/kit';
+import { Capa } from './Capa';
 import { CardView } from './Mandar';
 import { Relatorio } from './Relatorio';
 import { Face, useWhen } from './Us';
@@ -27,7 +28,7 @@ function useHeard(user?: string): Listener | undefined {
   return p;
 }
 const why = (user: string | undefined, p: Listener | undefined) => (!user ? 'As músicas ainda não estão ligadas.' : !p ? 'Procurando…' : p.error === 'missing' ? 'Não achei este nome no ListenBrainz.' : p.error ? 'O ListenBrainz não respondeu agora.' : 'Nenhuma música chegou ainda.');
-const Disc = ({ t }: { t: Heard }) => <span className="us-pic"><Icon name="musica" />{t.cover && <img key={t.cover} src={t.cover} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.hidden = true; }} />}</span>;
+const Disc = ({ t }: { t: Heard }) => <Capa cover={t.cover} want={{ kind: 'song', title: t.title, artist: t.artist }} />;
 const Now = () => <span className="us-bars"><i /><i /><i /><span className="sr">tocando agora</span></span>;
 
 /** No feed, só a música de agora de cada um. */
