@@ -50,8 +50,8 @@ function Poster({ item: i, open }: { item: K.Item; open: () => void }) {
   const store = useStore();
   return (
     <li className="poster">
-      <button type="button" className="poster-main" onClick={open} aria-label={`${i.title}, ${whenOf(i, today)}`}>
-        <span className={`poster-top ${toneOf(i)}`} {...photo}><small>{typeName(i.type)}</small><b className={/\S{11}/.test(headOf(i)) ? 'long' : undefined}>{headOf(i)}</b><Pixel name={i.type} /></span>
+      <button type="button" className="poster-main" onClick={open} aria-label={`${typeName(i.type)}: ${i.title}, ${whenOf(i, today)}`} title={i.title}>
+        <span className={`poster-top ${toneOf(i)}`} {...photo}><b className={/\S{11}/.test(headOf(i)) ? 'long' : undefined}>{headOf(i)}</b><Pixel name={i.type} /></span>
         <span className="poster-text"><strong>{i.month ? 'Este mês' : i.end ? `${Number(i.day.slice(8))} a ${Number(i.end.slice(8))}` : Number(i.day.slice(8))}{!i.month && <small> {MONTHS[Number((i.end ?? i.day).slice(5, 7)) - 1].slice(0, 3)}</small>}</strong>
           <span>{i.type === 'event' && !i.own ? i.who.map(K.nameOf).join(', ') : K.shortOf(i)}</span>{!i.month && <small>{[away(i, today), !i.end && i.time && niceTime(i.time)].filter(Boolean).join(' · ')}</small>}</span>
       </button>
