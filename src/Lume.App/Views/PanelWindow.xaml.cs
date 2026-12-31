@@ -89,7 +89,8 @@ public partial class PanelWindow : Window, IDisposable
         LoadJuki();
     }
 
-    private void OnAlerts() => AlertsText.Text = _shell.Alerts.State;
+    private void OnAlerts() => AlertsText.Text = string.Join("\n\n",
+        _shell.Alerts.Recent.Select(a => $"{a.App} · {a.Title}\n{a.Body}").Prepend(_shell.Alerts.State));
 
     private static DockPanel Row(string title, string subtitle, params (string Text, Action Run)[] actions)
     {
@@ -183,7 +184,11 @@ public partial class PanelWindow : Window, IDisposable
             _shell.Tasks.Refresh();
         }
         catch (JukiException ex) { JukiStatusText.Text = ex.Message; }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { JukiStatusText.Text = "Sem conexão. Tente de novo."; }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            var reason = ConnectionProblem.Describe(ex);
+            JukiStatusText.Text = $"Sem conexão: {reason}. Tente de novo.";
+        }
         finally { LoginButton.IsEnabled = true; }
     }
 

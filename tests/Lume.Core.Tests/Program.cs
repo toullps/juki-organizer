@@ -22,6 +22,16 @@ JsonObject Obj(string json) => (JsonObject)JsonNode.Parse(json)!;
     var juki = new JukiService(store, new Plain(), new HttpClient(new FakeJuki()));
     return (new TaskService(store, juki, () => today), store);
 }
+Test("falha de conexão diz onde parou, sem dados sensíveis", () =>
+{
+    Eq("não achei o endereço do servidor (DNS)", ConnectionProblem.Describe(new HttpRequestException(HttpRequestError.NameResolutionError)));
+    Eq("falha na conexão segura (TLS)", ConnectionProblem.Describe(new HttpRequestException(HttpRequestError.SecureConnectionError)));
+    Eq("a conexão foi recusada ou bloqueada (erro de rede 10013)", ConnectionProblem.Describe(
+        new HttpRequestException(HttpRequestError.ConnectionError, "x", new System.Net.Sockets.SocketException(10013))));
+    Eq("o servidor não respondeu em 20 segundos", ConnectionProblem.Describe(new TaskCanceledException()));
+    Eq("falha de rede (Unknown)", ConnectionProblem.Describe(new HttpRequestException("segredo")));
+});
+
 
 Test("Enter cria uma única tarefa para hoje; 5 tarefas mostram 3 + 'Ver mais 2'", () =>
 {

@@ -47,3 +47,9 @@ Droptop Four, Winstep Nexus, Rainmeter, BeWidgets (apenas como inspiração de e
 - Fontes: https://docs.discord.com/developers/topics/oauth2 ·
   https://learn.microsoft.com/windows/apps/develop/notifications/app-notifications/notification-listener ·
   https://support.discord.com/hc/articles/115002192352
+
+## Barra do Windows (depois, só se pedido)
+Modo opcional e reversível a investigar depois da dock estável: ocultação automática do Windows e/ou appbar
+reservando a borda. Testar Iniciar, bandeja, notificações, vários monitores e tela cheia. Nada é alterado hoje.
+- https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows
+- https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars

@@ -76,6 +76,29 @@ internal static class Native
     }
 
     public static string ClassName(IntPtr hwnd) { var s = new StringBuilder(128); GetClassName(hwnd, s, s.Capacity); return s.ToString(); }
+    [DllImport("user32.dll")] private static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string? cls, string? title);
+
+    /// <summary>
+    /// Onde pôr um widget para ficar atrás dos apps, mas na frente dos ícones da área de trabalho.
+    /// Zero = topo da faixa comum; null = já está no lugar.
+    /// </summary>
+    public static IntPtr? JustAboveDesktop(IntPtr self)
+    {
+        var host = GetShellWindow();
+        EnumWindows((h, _) =>
+        {
+            if (FindWindowEx(h, IntPtr.Zero, "SHELLDLL_DefView", null) == IntPtr.Zero) return true;
+            host = h;
+            return false;
+        }, IntPtr.Zero);
+        if (host == IntPtr.Zero) return HWND_BOTTOM;
+        var previous = GetWindow(host, 3); // GW_HWNDPREV
+        if (previous == self) return null;
+        if (previous == IntPtr.Zero || ((long)GetWindowLongPtr(previous, GWL_EXSTYLE) & 0x8) != 0) return IntPtr.Zero; // WS_EX_TOPMOST
+        return previous;
+    }
+
     public static bool IsDesktop(IntPtr hwnd) => ClassName(hwnd) is "Progman" or "WorkerW";
 
     /// <summary>A janela ativa cobre um monitor inteiro (jogo, vídeo em tela cheia)?</summary>

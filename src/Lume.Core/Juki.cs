@@ -170,7 +170,7 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
             throw new JukiException("O Juki está mudando em outro aparelho. Tento de novo em instantes.");
         }
         catch (JukiException e) { Set(e.Auth ? JukiStatus.NeedsLogin : JukiStatus.Error, e.Message); }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Set(JukiStatus.Offline, "Sem conexão. As mudanças ficam guardadas e vão depois."); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Set(JukiStatus.Offline, $"Sem conexão: {ConnectionProblem.Describe(e)}. As mudanças ficam guardadas e vão depois."); }
         catch (Exception e) when (e is System.Text.Json.JsonException or IOException or InvalidOperationException or InvalidDataException) { Set(JukiStatus.Error, "Não consegui sincronizar: " + e.Message); }
         finally { _lock.Release(); }
     }

@@ -27,6 +27,7 @@ public sealed class Shell : IDisposable
     private readonly DispatcherTimer _fullscreen = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly Dictionary<string, DesktopWindow> _windows = [];
     private readonly Native.WinEventProc _foregroundProc;
+    private readonly DispatcherTimer _fullscreen = new() { Interval = TimeSpan.FromSeconds(2) };
     private IntPtr _hook;
     private DockView _dock = null!;
     private MusicCard _music = null!;
@@ -83,6 +84,8 @@ public sealed class Shell : IDisposable
         SystemEvents.TimeChanged += OnTimeChanged;
         NetworkChange.NetworkAvailabilityChanged += OnNetwork;
         SystemParameters.StaticPropertyChanged += OnSystemParameter;
+        _fullscreen.Tick += (_, _) => { if (!Editing) CheckFullscreen(); };
+        _fullscreen.Start();
         _hook = Native.SetWinEventHook(3, 3, IntPtr.Zero, _foregroundProc, 0, 0, 0); // EVENT_SYSTEM_FOREGROUND
 
         if (!Settings.FirstRunDone)
@@ -204,7 +207,11 @@ public sealed class Shell : IDisposable
     private void OnForeground(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time)
     {
         if (Editing) return;
-        if (Native.IsDesktop(hwnd)) foreach (var w in _windows.Values.Where(w => w.IsVisible)) w.RaiseOverDesktop();
+        if (Native.IsDesktop(hwnd))
+        {
+            foreach (var w in _windows.Values.Where(w => w.IsVisible)) w.RaiseOverDesktop();
+            _ = RaiseAgainAsync();
+        }
         else
         {
             Native.GetWindowThreadProcessId(hwnd, out var pid);
@@ -212,6 +219,13 @@ public sealed class Shell : IDisposable
             if (pid != Environment.ProcessId) foreach (var w in _windows.Values.Where(w => w.IsVisible)) w.ApplyZOrder();
         }
         CheckFullscreen();
+    }
+
+    private async Task RaiseAgainAsync()
+    {
+        await Task.Delay(400);
+        if (!Editing && Native.IsDesktop(Native.GetForegroundWindow()))
+            foreach (var w in _windows.Values.Where(w => w.IsVisible)) w.RaiseOverDesktop();
     }
 
     /// <summary>A faixa e o que estiver "sempre visível" somem durante tela cheia e voltam depois.</summary>

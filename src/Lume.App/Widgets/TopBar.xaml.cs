@@ -36,7 +36,24 @@ public partial class TopBar : UserControl
         Player.Attach(shell.Media);
         shell.Media.Changed += Update;
         shell.Alerts.Changed += ShowAlerts;
+        shell.Alerts.Changed += Flash;
+        _flashOff.Tick += (_, _) => { _flashOff.Stop(); _flash = null; Update(); };
         ShowAlerts();
+        Update();
+    }
+
+    private readonly DispatcherTimer _flashOff = new() { Interval = TimeSpan.FromSeconds(6) };
+    private DateTimeOffset _seen = DateTimeOffset.Now;
+    private string? _flash;
+
+    /// <summary>Aviso novo: a faixa recolhida mostra só o app e quem chamou, sem o texto.</summary>
+    private void Flash()
+    {
+        if (_shell.Alerts.Recent.FirstOrDefault() is not { } a || a.At <= _seen) return;
+        _seen = a.At;
+        _flash = a.App + " · " + a.Title;
+        _flashOff.Stop();
+        _flashOff.Start();
         Update();
     }
 
@@ -89,7 +106,7 @@ public partial class TopBar : UserControl
         var glyph = m.Playing ? "\uE769" : "\uE768";
 
         // Recolhida: o foco tem prioridade, a música continua acessível pelo botão.
-        PillText.Text = f.Active ? (f.Finished ? "Tempo!" : "Foco " + Time(f.Remaining)) : m.HasMedia ? m.Title : "";
+        PillText.Text = _flash is not null ? _flash : f.Active ? (f.Finished ? "Tempo!" : "Foco " + Time(f.Remaining)) : m.HasMedia ? m.Title : "";
         PillText.Visibility = PillText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         PillCover.Source = m.Cover;
         PillCover.Visibility = m.HasMedia && m.Cover is not null ? Visibility.Visible : Visibility.Collapsed;

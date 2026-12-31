@@ -106,7 +106,8 @@ public class DesktopWindow : Window
             var pos = Marshal.PtrToStructure<Native.WINDOWPOS>(l);
             if ((pos.Flags & Native.SWP_NOZORDER) == 0)
             {
-                pos.InsertAfter = Native.HWND_BOTTOM;
+                if (Native.JustAboveDesktop(hwnd) is { } after) pos.InsertAfter = after;
+                else pos.Flags |= Native.SWP_NOZORDER;
                 Marshal.StructureToPtr(pos, l, false);
             }
         }
@@ -120,7 +121,13 @@ public class DesktopWindow : Window
     {
         if (Handle == IntPtr.Zero) return;
         Topmost = AlwaysOnTop || Editing;
-        if (!Topmost) { Z(Native.HWND_NOTOPMOST); Z(Native.HWND_BOTTOM); }
+        if (!Topmost)
+        {
+            _raising = true;
+            Z(Native.HWND_NOTOPMOST);
+            _raising = false;
+            Z(Native.HWND_BOTTOM); // o gancho acima troca por "logo acima da área de trabalho"
+        }
     }
 
     /// <summary>Traz à frente quando a área de trabalho é mostrada (Win+D).</summary>

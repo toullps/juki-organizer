@@ -26,6 +26,10 @@ Atualizado em 31/12/2026.
   antigo). Reproduzido nas capturas, que agora remontam a dock, e corrigido. Também corrigidos o ícone
   Iniciar ausente, o alinhamento dos ícones e o recuo das tarefas (conferidos por medição em
   `resultado.txt`). Falta confirmar no PC.
+- Teste da build 53058062192: dock, três modos e Spotify web funcionaram. Juki não entrou ("Sem conexão";
+  causa desconhecida — a próxima build mostra a etapa que falhou). Corrigido sem confirmação no PC: mensagens
+  dos avisos não apareciam; widgets sumiam ao clicar/Win+D/cancelar edição (hipótese de ordem das janelas);
+  dock sobre vídeo em tela cheia.
 - Próximo passo: roteiro de `docs/PLANO.md` no PC.
 
 ## Decisões
