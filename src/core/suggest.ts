@@ -1,4 +1,5 @@
-import { daysBetween, minutesOf, weekday, type Day } from './dates';
+import { daysBetween, minutesOf, type Day } from './dates';
+import { worksOn } from './folgas';
 import { blockers, eventsOn, habitCounts, habitsOn, isLive, itemsOn, logOf, nextStep, type TaskItem } from './items';
 import { all, settingsOf, type Db, type Energy, type Habit } from './model';
 
@@ -8,8 +9,8 @@ export interface Moment { today: Day; time: string; energy?: Energy; minutes?: n
 /** À noite as sugestões começam pelo leve. */
 export const defaultEnergy = (time: string): Energy => (time >= '18:00' ? 1 : 2);
 export function busyNow(db: Db, m: Moment): string | undefined {
-  const work = settingsOf(db).work;
-  if (work && work.days.includes(weekday(m.today)) && m.time >= work.start && m.time < work.end) return 'trabalho';
+  const s = settingsOf(db), work = s.work;
+  if (work && worksOn(s, m.today) && m.time >= work.start && m.time < work.end) return 'trabalho';
   return eventsOn(db, m.today).find((e) => e.time && e.time <= m.time && m.time < (e.endTime ?? e.time))?.title;
 }
 export function suggest(db: Db, m: Moment): Suggestion[] {

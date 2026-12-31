@@ -1,6 +1,7 @@
 import type { Change, Ctx } from './actions';
 import { remove } from './actions';
-import { addDays, clock, toDate, toDay, weekday, type Day } from './dates';
+import { addDays, clock, toDate, toDay, type Day } from './dates';
+import { worksOn } from './folgas';
 import { eventsOn } from './items';
 import { newMedia } from './library';
 import { settingsOf, topicArea, type CalEvent, type Db, type Media, type Rec, type Wish } from './model';
@@ -77,7 +78,7 @@ export function keep(c: Ctx, id: string, card: UsCard): Rec | undefined {
 /** O trabalho em horário fixo deste dia. Se termina no dia seguinte, passa da meia-noite. */
 export function workSpan(db: Db, day: Day): [string, string] | undefined {
   const w = settingsOf(db).work;
-  return w && w.start !== w.end && w.days.includes(weekday(day)) ? [instant(day, w.start), instant(w.end > w.start ? day : addDays(day, 1), w.end)] : undefined;
+  return w && w.start !== w.end && worksOn(settingsOf(db), day) ? [instant(day, w.start), instant(w.end > w.start ? day : addDays(day, 1), w.end)] : undefined;
 }
 /** Períodos ocupados, com o trabalho, sem nenhum motivo: só início e fim, já juntos quando encostam. */
 export function busySpans(db: Db, from: Day, days: number): [string, string][] {

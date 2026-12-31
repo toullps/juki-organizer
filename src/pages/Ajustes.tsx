@@ -11,6 +11,7 @@ import { canUse, isOn, menuOf, raise, toggleModule } from '../app/modules';
 import { useDb, useSettings, useSnap, useStore } from '../app/store';
 import { AutoText, Button, Card, Field, Icon, Pick, Toggle } from '../ui/kit';
 import { PhotoPicker } from '../ui/photos';
+import { Folgas } from './Folgas';
 import { PageTitle } from './parts';
 import { KpopFields } from './Kpop';
 import { EndAccount, Password, topicsIn } from './Conta';
@@ -104,7 +105,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         <Field label="Como o app chama você">{(x) => <AutoText id={x} value={s.name} onSave={(v) => save({ name: v.trim() })} />}</Field>
         <Toggle label="Tenho horário fixo de trabalho" hint="O app não sugere tarefas nesse período" on={!!s.work} onChange={(on) => save({ work: on ? { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' } : undefined })} />
         {s.work && <><div className="pick" role="group" aria-label="Dias de trabalho">{WEEKDAYS.map((n, d) => <button type="button" key={d} aria-label={n} aria-pressed={s.work!.days.includes(d)} onClick={() => save({ work: { ...s.work!, days: s.work!.days.includes(d) ? s.work!.days.filter((x) => x !== d) : [...s.work!.days, d] } })}>{n.slice(0, 3)}</button>)}</div>
-          <div className="two"><Field label="Das">{(x) => <input id={x} type="time" value={s.work!.start} onChange={(e) => e.target.value && save({ work: { ...s.work!, start: e.target.value } })} />}</Field><Field label="Às">{(x) => <input id={x} type="time" value={s.work!.end} onChange={(e) => e.target.value && save({ work: { ...s.work!, end: e.target.value } })} />}</Field></div></>}
+          <div className="two"><Field label="Das">{(x) => <input id={x} type="time" value={s.work!.start} onChange={(e) => e.target.value && save({ work: { ...s.work!, start: e.target.value } })} />}</Field><Field label="Às">{(x) => <input id={x} type="time" value={s.work!.end} onChange={(e) => e.target.value && save({ work: { ...s.work!, end: e.target.value } })} />}</Field></div><Folgas /></>}
         <Field label="Categorias de gasto" hint="Separe por vírgula">{(x) => <AutoText id={x} value={s.spend.join(', ')} onSave={(v) => save({ spend: [...new Set(v.split(',').map((a) => a.trim()).filter(Boolean))] })} />}</Field>
         <Field label="Coleções da biblioteca" hint="As suas, separadas por vírgula">{(x) => <AutoText id={x} value={s.shelves.join(', ')} onSave={(v) => save({ shelves: [...new Set(v.split(',').map((a) => a.trim()).filter(Boolean))] })} />}</Field>
         <Field label="Interesses com página de datas" hint="Um time, um jogo, uma série. Separe por vírgula">{(x) => <AutoText id={x} value={(s.topics ?? []).join(', ')} onSave={(v) => save({ topics: topicsIn(v) })} />}</Field>

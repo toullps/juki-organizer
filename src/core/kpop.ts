@@ -19,11 +19,11 @@ export const CHECKED: Day = data.checked;
 
 /** Cor e sigla das bolinhas. Quem é do mesmo grupo tem a mesma cor. */
 const LOOK: [number, Record<string, string>][] = [
-  [0, { SEVENTEEN: 'SVT', Vernon: 'VN', 'S.Coups': 'SC', Mingyu: 'MG', Joshua: 'JSH', Wonwoo: 'WW' }], [4, { 'EXO-CBX': 'CBX', Baekhyun: 'BH', Xiumin: 'XM' }], [7, { SHINee: 'SHN', Key: 'KEY', Taemin: 'TM', Minho: 'MH' }],
-  [2, { 'NCT DREAM': 'DRM', Jaemin: 'JM', Chenle: 'CL', Jeno: 'JN', Renjun: 'RJ', Yuta: 'YT', 'NCT WISH': 'WISH' }], [6, { 'Stray Kids': 'SKZ', Hyunjin: 'HJ', Bangchan: 'BC', Jeongin: 'I.N' }], [8, { 'THE BOYZ': 'TBZ', 'Changmin (Q)': 'Q', Juyeon: 'JY', Younghoon: 'YH' }],
+  [0, { SEVENTEEN: 'SVT', Vernon: 'VN', 'S.Coups': 'SC', Mingyu: 'MG', Joshua: 'JSH', Wonwoo: 'WW' }], [4, { 'EXO-CBX': 'CBX', Baekhyun: 'BH', Xiumin: 'XM' }], [7, { SHINee: 'SHN', Key: 'KEY', Taemin: 'TM' }],
+  [2, { 'NCT DREAM': 'DRM', Jaemin: 'JM', Chenle: 'CL', Jeno: 'JN', Renjun: 'RJ', Yuta: 'YT', 'NCT WISH': 'WISH' }], [6, { 'Stray Kids': 'SKZ', Hyunjin: 'HJ', Bangchan: 'BC', Jeongin: 'I.N', Seungmin: 'SM', 'Lee Know': 'LK' }], [8, { 'THE BOYZ': 'TBZ', 'Changmin (Q)': 'Q', Juyeon: 'JY', Younghoon: 'YH' }],
   [3, { ATEEZ: 'ATZ', Hongjoong: 'HJ', Seonghwa: 'SH', Yunho: 'YNH', Mingi: 'MGI' }], [7, { TXT: 'TXT', Yeonjun: 'YJ', Soobin: 'SB', Beomgyu: 'BG' }], [5, { 'MONSTA X': 'MX', 'I.M': 'I.M' }], [9, { ENHYPEN: 'EN-', Jake: 'JK', 'Ni-ki': 'NK', Jay: 'JAY', Sunghoon: 'SNG' }],
   [6, { 'G-Dragon': 'GD' }], [4, { V: 'V' }], [1, { '&TEAM': '&T' }], [2, { BOYNEXTDOOR: 'BND' }], [5, { CORTIS: 'CRT' }], [1, { 'ALPHA DRIVE ONE': 'AD1' }], [0, { AND2BLE: 'A2B' }], [4, { ZEROBASEONE: 'ZB1' }],
-  [8, { 'Red Velvet': 'RV', Yeri: 'YR' }], [3, { EVAN: 'EVN', Heeseung: 'HS' }], [1, { WOODZ: 'WDZ' }], [6, { iKON: 'iKN', Jinhwan: 'JH' }], [4, { CHEN: 'CHN', Jongdae: 'JD', Kyungsoo: 'D.O' }], [2, { aespa: 'æ' }], [0, { TWICE: 'TWC' }], [9, { Gahyun: 'GH' }], [5, { Seongmin: 'SM' }],
+  [8, { 'Red Velvet': 'RV', Yeri: 'YR' }], [3, { EVAN: 'EVN', Heeseung: 'HS' }], [1, { WOODZ: 'WDZ' }], [6, { iKON: 'iKN', Jinhwan: 'JH' }], [4, { CHEN: 'CHN', Jongdae: 'JD', Kyungsoo: 'D.O' }], [2, { aespa: 'æ' }], [0, { TWICE: 'TWC' }], [9, { Gahyun: 'GH' }],
 ];
 const looks = new Map(LOOK.flatMap(([tone, names]) => Object.entries(names).map(([a, short]) => [a, { tone, short }] as const)));
 export const lookOf = (artist?: string) => looks.get(artist ?? '') ?? { tone: 5, short: artist ? nameOf(artist).slice(0, 3) : '♪' };
@@ -43,9 +43,11 @@ export const whoIn = (text: string, among = ARTISTS): string[] => among.filter((
   return new RegExp(`(^|[^\\p{L}\\p{N}&.])${name}(?=$|[^\\p{L}\\p{N}])`, name.length < 4 ? 'u' : 'iu').test(text);
 });
 
+/** Outros jeitos de escrever quem está no catálogo. */
+const ALSO: Record<string, string> = data.also;
 const flat = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}&]/gu, '');
 /** Separa o que foi escrito, um nome por vírgula ou linha, e reconhece os que já têm datas. */
-export const namesIn = (text = ''): string[] => [...new Set(text.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => KNOWN.find((a) => flat(a) === flat(x) || flat(nameOf(a)) === flat(x)) ?? x))];
+export const namesIn = (text = ''): string[] => [...new Set(text.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean).map((x) => ALSO[flat(x)] ?? KNOWN.find((a) => flat(a) === flat(x) || flat(nameOf(a)) === flat(x)) ?? x))];
 /** Quem escreveu a própria lista só vê o que está nela, mesmo vazia. */
 export const ownList = (s: Settings) => s.kpop?.groups !== undefined || s.kpop?.utts !== undefined;
 const utts = (s: Settings) => namesIn(s.kpop?.utts);

@@ -336,6 +336,10 @@ export interface Settings extends Base {
   order: string[];
   areas: string[];
   work?: WorkHours;
+  /** Folgas e férias cadastradas, em que o horário fixo não vale. */
+  daysOff?: { from: Day; to?: Day; name?: string }[];
+  /** Trabalha também nos feriados nacionais. */
+  workHolidays?: boolean;
   showOverdue: boolean;
   showProgress: boolean;
   game: boolean;

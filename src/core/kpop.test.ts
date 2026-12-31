@@ -66,6 +66,7 @@ describe('agenda de K-pop', () => {
     expect(K.withoutDates(settingsOf(db))).toEqual([]);
     expect(mine.filter((i) => i.type === 'bday').map((i) => i.id)).toEqual(['bday-woodz', 'bday-bangchan']);
     expect(mine.every((i) => i.act || i.type === 'bday')).toBe(true);
+    expect(K.namesIn('Seongmin, Minho')).toEqual(['Seungmin', 'Lee Know']);
     const default_ = K.kpopItems(new Map()).map((i) => i.id);
     for (const id of ['aespa-01-14', 'bday-taemin', 'bday-heeseung', 'evan-01-30']) expect(default_).not.toContain(id);
   });
