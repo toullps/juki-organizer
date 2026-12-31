@@ -3,13 +3,13 @@ import { PHOTO_MAX, photoOf, setPhoto } from '../core/photo';
 import { remove } from '../core/actions';
 import type { PhotoSlot } from '../core/model';
 import { useDb, useStore } from '../app/store';
-import { Button, Pick } from './kit';
+import { Button, Icon, Pick, type IconName } from './kit';
 
 export function usePhoto(slot: PhotoSlot): { 'data-photo'?: 'on'; style?: CSSProperties } {
   const p = photoOf(useDb(), slot);
   return p ? { 'data-photo': 'on', style: { '--photo': `url("${p.data}")`, '--photo-y': `${p.y}%` } as CSSProperties } : {};
 }
-const SIDE: Partial<Record<PhotoSlot, number>> = { topo: 1500, menu: 640 };
+const SIDE: Partial<Record<PhotoSlot, number>> = { topo: 1500, us: 1500, menu: 640 };
 /** Diminui a foto no próprio aparelho até caber no banco. */
 export async function shrink(file: File, max: number): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -58,16 +58,16 @@ export function PhotoPicker({ slot, label }: { slot: PhotoSlot; label: string })
   );
 }
 /** Escolhe uma imagem e devolve já reduzida. Outros tipos de arquivo não cabem no banco. */
-export function ImageButton({ label, onPick }: { label: string; onPick: (data: string) => void }) {
+export function ImageButton({ label, icon, max = 1200, onPick }: { label: string; icon?: IconName; max?: number; onPick: (data: string) => void }) {
   const store = useStore();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const choose = async (f?: File) => {
     if (!f) return;
     setBusy(true);
-    try { onPick(await shrink(f, 1200)); } catch { store.say('Não consegui abrir essa imagem. Tente uma em JPG ou PNG.'); }
+    try { onPick(await shrink(f, max)); } catch { store.say('Não consegui abrir essa imagem. Tente uma em JPG ou PNG.'); }
     setBusy(false);
     if (input.current) input.current.value = '';
   };
-  return <><Button disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Abrindo' : label}</Button><input ref={input} type="file" accept="image/*" hidden onChange={(e) => choose(e.target.files?.[0])} /></>;
+  return <>{icon ? <button type="button" className="icon-btn" aria-label={label} title={label} disabled={busy} onClick={() => input.current?.click()}><Icon name={icon} /></button> : <Button disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Abrindo' : label}</Button>}<input ref={input} type="file" accept="image/*" hidden onChange={(e) => choose(e.target.files?.[0])} /></>;
 }

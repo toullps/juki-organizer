@@ -104,7 +104,6 @@ export class Us {
     this.store.run((d, c) => saveSettings(d, c, { us: { ...settingsOf(d).us, quietAt: quiet ? new Date().toISOString() : undefined } }));
     await this.sync();
   }
-  add = async (goal: string, amount: number): Promise<boolean> => { try { await rpc('us_add', { goal, amount }); } catch { this.store.say('Somar precisa de internet. Tente de novo daqui a pouco.'); return false; } await this.sync(); return true; };
   /** Nome, símbolo, listas de K-pop e horário de silêncio desta conta. Só vai quando muda. */
   private async tellMe() {
     const s = settingsOf(this.store.db);
