@@ -50,6 +50,7 @@ export function Planos() {
   const column = (day: Day) => {
     const free = theirs && day < until ? U.freeSpans([...own, ...spans], day, [...PARTS[part]], 60, now) : [];
     return <div key={day} className="us-day" data-off={day < today || undefined} onClick={(e) => { if (e.target === e.currentTarget) start(e, day); }}>
+      {[addDays(day, -1), day].map((d) => { const w = U.workSpan(db, d), at = w && place(day, w[0], w[1]); return at && <span key={`w${d}`} className="us-own" style={at}>Trabalho</span>; })}
       {eventsOn(db, day, true).filter((e) => !kept.has(e.id) && (e.time || e.block)).map((e) => {
         const a = U.instant(day, e.time ?? '00:00'), b = !e.time ? U.instant(addDays(day, 1), '00:00') : e.endTime && e.endTime > e.time ? U.instant(day, e.endTime) : new Date(Date.parse(a) + 3_600_000).toISOString(), at = place(day, a, b);
         return at && <span key={e.id} className="us-own" style={at} title={`${e.title}, só você vê o nome`}>{e.title}</span>;

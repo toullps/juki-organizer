@@ -1,9 +1,9 @@
 import type { Change, Ctx } from './actions';
 import { remove } from './actions';
-import { addDays, clock, toDate, toDay, type Day } from './dates';
+import { addDays, clock, toDate, toDay, weekday, type Day } from './dates';
 import { eventsOn } from './items';
 import { newMedia } from './library';
-import { topicArea, type CalEvent, type Db, type Media, type Rec, type Wish } from './model';
+import { settingsOf, topicArea, type CalEvent, type Db, type Media, type Rec, type Wish } from './model';
 
 /** "us": o que duas contas mandam uma para a outra. Fica fora dos registros pessoais; aqui só chegam cópias do que alguém quis mandar. */
 export type UsKind = 'post' | 'reply' | 'react' | 'plan' | 'answer' | 'item' | 'watch' | 'progress' | 'note' | 'wish' | 'gift' | 'busy' | 'focus' | 'goal' | 'voucher';
@@ -74,11 +74,18 @@ export function keep(c: Ctx, id: string, card: UsCard): Rec | undefined {
   return undefined;
 }
 
-/** Períodos ocupados sem nenhum motivo: só início e fim, já juntos quando encostam. */
+/** O trabalho em horário fixo deste dia. Se termina no dia seguinte, passa da meia-noite. */
+export function workSpan(db: Db, day: Day): [string, string] | undefined {
+  const w = settingsOf(db).work;
+  return w && w.start !== w.end && w.days.includes(weekday(day)) ? [instant(day, w.start), instant(w.end > w.start ? day : addDays(day, 1), w.end)] : undefined;
+}
+/** Períodos ocupados, com o trabalho, sem nenhum motivo: só início e fim, já juntos quando encostam. */
 export function busySpans(db: Db, from: Day, days: number): [string, string][] {
-  const raw: [string, string][] = [];
+  const raw: [string, string][] = [], night = workSpan(db, addDays(from, -1)), first = instant(from, '00:00');
+  if (night && night[1] > first) raw.push([first, night[1]]);
   for (let i = 0; i < days; i++) {
-    const day = addDays(from, i);
+    const day = addDays(from, i), work = workSpan(db, day);
+    if (work) raw.push(work);
     for (const e of eventsOn(db, day, true)) {
       if (!e.time) { if (e.block) raw.push([instant(day, '00:00'), instant(addDays(day, 1), '00:00')]); continue; }
       const start = instant(day, e.time), end = e.endTime && e.endTime > e.time ? instant(day, e.endTime) : new Date(Date.parse(start) + 3_600_000).toISOString();

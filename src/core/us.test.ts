@@ -43,6 +43,13 @@ describe('us', () => {
     const free = U.freeSlots(spans, '2027-01-05', 1, 120, '');
     expect(free.map((x) => U.local(x).time)).toEqual(['12:00', '18:00']);
   });
+  it('trabalho em horário fixo conta como ocupado, só nos dias de trabalho', () => {
+    const with_ = (start: string, end: string) => put(new Map(), [{ ...c.base('settings'), kind: 'settings', work: { days: [1, 2, 3, 4, 5], start, end } } as unknown as Rec]);
+    const day = with_('07:00', '14:00'), at = (d: string, h: string) => U.instant(`2027-01-${d}`, h);
+    expect(U.busySpans(day, '2027-01-08', 4)).toEqual([[at('08', '07:00'), at('08', '14:00')], [at('11', '07:00'), at('11', '14:00')]]);
+    expect(U.freeSpans(U.busySpans(day, '2027-01-08', 1), '2027-01-08', [9, 24], 60, '')).toEqual([[at('08', '14:00'), at('09', '00:00')]]);
+    expect(U.busySpans(with_('22:00', '06:00'), '2027-01-09', 1)).toEqual([[at('09', '00:00'), at('09', '06:00')]]);
+  });
   it('plano aceito entra uma vez só, e quem apagou não vê voltar', () => {
     const start = U.instant('2027-01-08', '20:00'), items = [row('p', 'plan', { data: { title: 'Filme', start } }), row('answer:p:x', 'answer', { parent: 'p', mine: false, data: { yes: true, start } })];
     expect(U.planEvents(new Map(), c, [items[0]])).toHaveLength(0);
