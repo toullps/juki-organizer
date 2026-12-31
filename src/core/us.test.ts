@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import * as A from './actions';
+import type { Db, Rec } from './model';
+import * as U from './us';
+
+const c = A.makeCtx(new Date('2027-01-04T15:00:00'));
+const put = (db: Db, recs: Rec[]): Db => { const m = new Map(db); for (const r of recs) m.set(r.id, r); return m; };
+const row = (id: string, kind: U.UsKind, x: Partial<U.UsRow> = {}): U.UsRow => ({ id, kind, mine: true, data: {}, at: '2027-01-04T10:00:00.000Z', updatedAt: '2027-01-04T10:00:00.000Z', ...x });
+
+describe('us', () => {
+  it('a fila aparece por cima do servidor, sem mudar o autor nem a soma', () => {
+    const old = row('l', 'item', { mine: false, total: 5, data: { title: 'A' } });
+    expect(U.merge([old], [row('l', 'item', { data: { title: 'B' }, updatedAt: '2027-01-04T11:00:00.000Z' })])[0]).toMatchObject({ mine: false, total: 5, data: { title: 'B' } });
+    expect(U.merge([old], [row('l', 'item', { deleted: true, updatedAt: '2027-01-04T11:00:00.000Z' })])).toHaveLength(0);
+  });
+  it('pega o emoji inteiro e ignora letras', () => {
+    expect(U.firstEmoji('oi 👩🏽‍💻 e')).toBe('👩🏽‍💻');
+    expect(U.firstEmoji('🇧🇷')).toBe('🇧🇷');
+    expect(U.firstEmoji('abc 12')).toBeUndefined();
+  });
+  it('conta dias seguidos: hoje em aberto e descanso não quebram', () => {
+    const done = new Set(['2027-01-01', '2027-01-03']);
+    expect(U.streak(() => true, (d) => done.has(d), (d) => d === '2027-01-02', '2027-01-04')).toBe(2);
+    expect(U.streak(() => true, (d) => done.has(d), () => false, '2027-01-04')).toBe(1);
+  });
+  it('anotação pessoal só vai se a pessoa pedir', () => {
+    const m = { kind: 'media', id: 'm', shelf: 'book', title: 'X', status: 'done', finishes: [], note: 'segredo', rating: 2, createdAt: '', updatedAt: '' } as never;
+    expect(JSON.stringify(U.mediaCard(m, 'Livro', false))).not.toMatch(/segredo|rating/);
+    expect(JSON.stringify(U.mediaCard(m, 'Livro', true))).toContain('segredo');
+  });
+  it('guardar faz uma cópia com o horário de quem guarda', () => {
+    const card = U.eventCard({ title: 'Live', date: '2027-01-10', time: '20:00' }, '', false);
+    expect(U.keep(c, 'p1', card)).toMatchObject({ id: 'us:p1', kind: 'event', title: 'Live', date: '2027-01-10', time: '20:00' });
+    expect(U.keep(c, 'p2', { type: 'win', title: 'x' })).toBeUndefined();
+  });
+  it('horário ocupado não leva o motivo e junta o que encosta', () => {
+    const e = (id: string, time: string, endTime?: string) => ({ ...c.base(id), kind: 'event', title: 'Consulta', date: '2027-01-05', time, endTime }) as Rec;
+    const spans = U.busySpans(put(new Map(), [e('a', '10:00', '11:00'), e('b', '11:00', '12:00'), e('c', '15:00')]), '2027-01-05', 1);
+    expect(spans).toEqual([[U.instant('2027-01-05', '10:00'), U.instant('2027-01-05', '12:00')], [U.instant('2027-01-05', '15:00'), U.instant('2027-01-05', '16:00')]]);
+    expect(JSON.stringify(spans)).not.toContain('Consulta');
+    const free = U.freeSlots(spans, '2027-01-05', 1, 120, '');
+    expect(free.map((x) => U.local(x).time)).toEqual(['12:00', '18:00']);
+  });
+  it('plano aceito entra uma vez só, e quem apagou não vê voltar', () => {
+    const start = U.instant('2027-01-08', '20:00'), items = [row('p', 'plan', { data: { title: 'Filme', start } }), row('answer:p:x', 'answer', { parent: 'p', mine: false, data: { yes: true, start } })];
+    expect(U.planEvents(new Map(), c, [items[0]])).toHaveLength(0);
+    const db = put(new Map(), U.planEvents(new Map(), c, items));
+    expect(db.get('us:p')).toMatchObject({ title: 'Filme', date: '2027-01-08', time: '20:00' });
+    expect(U.planEvents(db, c, items)).toHaveLength(0);
+    const gone = put(db, [{ ...db.get('us:p')!, deletedAt: 'x' } as Rec]);
+    expect(U.planEvents(gone, c, items)).toHaveLength(0);
+    const other = U.instant('2027-01-09', '20:00');
+    expect(U.planEvents(db, c, [{ ...items[0], data: { title: 'Filme', start: other } }, items[1]])).toHaveLength(0);
+  });
+});

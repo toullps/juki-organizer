@@ -50,6 +50,12 @@ export class Local {
     await finished(tx);
   }
   async meta<T>(key: string): Promise<T | undefined> { return req(this.idb.transaction('meta').objectStore('meta').get(key)); }
+  /** Apaga os guardados que começam com `prefix`. */
+  async dropMeta(prefix: string): Promise<void> {
+    const tx = this.idb.transaction('meta', 'readwrite');
+    tx.objectStore('meta').delete(IDBKeyRange.bound(prefix, `${prefix}\uffff`));
+    await finished(tx);
+  }
   async setMeta(key: string, value: unknown): Promise<void> {
     const tx = this.idb.transaction('meta', 'readwrite');
     tx.objectStore('meta').put(value, key);

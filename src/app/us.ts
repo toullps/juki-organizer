@@ -1,0 +1,182 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { makeCtx, saveSettings } from '../core/actions';
+import { settingsOf } from '../core/model';
+import { photoOk } from '../core/photo';
+import { EMPTY, merge, planEvents, type Data, type Person, type UsKind, type UsRow, type UsSnap } from '../core/us';
+import { cloud } from '../data/cloud';
+import { useStore, type Store } from './store';
+
+interface Pic { id: string; data: string }
+export interface UsView extends UsSnap { offline: boolean }
+type Extra = Partial<Pick<UsRow, 'openAt' | 'parent' | 'ep'>>;
+const rpc = async (name: string, args?: object) => { const { data, error } = await cloud!.rpc(name, args); if (error) throw error; return data as unknown; };
+/** Recusa do banco, e não falta de internet. */
+const refused = (e: unknown) => /^(22|23|P0|54)/.test((e as { code?: string }).code ?? '');
+
+/** O us tem fila e cópia próprias: nada dele entra nos registros pessoais. */
+export class Us {
+  private remote: UsSnap = EMPTY;
+  private queue: UsRow[] = [];
+  private pics: Pic[] = [];
+  private view: UsView = { ...EMPTY, offline: false };
+  private listeners = new Set<() => void>();
+  private running?: Promise<void>;
+  private again = false;
+  private saving: Promise<unknown> = Promise.resolve();
+  private photos = new Map<string, Promise<string | undefined>>();
+  private wanted = new Map<string, (d?: string) => void>();
+  constructor(private store: Store) {}
+
+  snapshot = () => this.view;
+  subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
+  private show(offline = this.view.offline) { this.view = { ...this.remote, items: merge(this.remote.items, this.queue), offline }; this.listeners.forEach((f) => f()); }
+  /** Uma gravação de cada vez, sempre a partir do que está guardado: outra aba pode ter escrito também. */
+  private change<T>(key: 'us:queue' | 'us:pics', make: (list: T[]) => T[]) {
+    const step = this.saving.then(async () => { await this.store.local.setMeta(key, make((await this.store.local.meta<T[]>(key)) ?? [])); });
+    this.saving = step.catch(() => undefined);
+    return step;
+  }
+  async load() {
+    if (!this.store.online) return;
+    this.remote = (await this.store.local.meta<UsSnap>('us:snap')) ?? EMPTY;
+    this.queue = (await this.store.local.meta<UsRow[]>('us:queue')) ?? [];
+    this.pics = (await this.store.local.meta<Pic[]>('us:pics')) ?? [];
+    this.show();
+  }
+  private write(rows: UsRow[]) {
+    const ids = new Set(rows.map((r) => r.id)), put = (list: UsRow[]) => [...list.filter((q) => !ids.has(q.id)), ...rows];
+    this.queue = put(this.queue);
+    this.show();
+    this.change<UsRow>('us:queue', put).catch(() => this.store.say('Não consegui salvar neste aparelho. Verifique o espaço livre e tente de novo.'));
+    window.setTimeout(() => void this.sync(), 300);
+  }
+  private stamp(old?: UsRow) { const now = new Date().toISOString(); return old && old.updatedAt >= now ? new Date(Date.parse(old.updatedAt) + 1).toISOString() : now; }
+  put(kind: UsKind, data: Data, extra: Extra = {}, id: string = crypto.randomUUID()): UsRow {
+    const old = this.view.items.find((i) => i.id === id), at = this.stamp(old);
+    const row: UsRow = { mine: true, at, total: 0, ...old, ...extra, id, kind, data, updatedAt: at, deleted: false };
+    this.write([row]);
+    return row;
+  }
+  edit(row: UsRow, data: Partial<Data>, extra: Extra = {}) { return this.put(row.kind, { ...row.data, ...data }, { openAt: row.openAt, parent: row.parent, ep: row.ep, ...extra }, row.id); }
+  remove(row: UsRow, message?: string) {
+    this.write([{ ...row, updatedAt: this.stamp(row), deleted: true }]);
+    if (message) this.store.say(message, () => { this.write([{ ...row, updatedAt: new Date(Date.now() + 1).toISOString(), deleted: false }]); this.store.dismiss(); });
+  }
+  addPhoto(data: string): string {
+    const pic = { id: crypto.randomUUID(), data };
+    this.pics = [...this.pics, pic];
+    this.photos.set(pic.id, Promise.resolve(data));
+    void this.store.local.setMeta(`us:pic:${pic.id}`, data).catch(() => undefined);
+    this.change<Pic>('us:pics', (l) => [...l, pic]).catch(() => undefined);
+    return pic.id;
+  }
+  photo(id: string): Promise<string | undefined> {
+    let p = this.photos.get(id);
+    if (!p) {
+      p = (async () => (await this.store.local.meta<string>(`us:pic:${id}`)) ?? await new Promise<string | undefined>((ok) => { if (!this.wanted.size) window.setTimeout(() => void this.fetchPhotos(), 20); this.wanted.set(id, ok); }))();
+      this.photos.set(id, p);
+      void p.then((d) => { if (!d) this.photos.delete(id); });
+    }
+    return p;
+  }
+  private async fetchPhotos() {
+    const all = [...this.wanted];
+    this.wanted.clear();
+    for (let i = 0; i < all.length; i += 12) {
+      const part = all.slice(i, i + 12);
+      let got: Pic[] = [];
+      try { got = (await rpc('us_photo_get', { ids: part.map(([id]) => id) })) as Pic[]; } catch { /* sem conexão: tenta de novo quando a tela abrir */ }
+      for (const [id, ok] of part) {
+        const data = got.find((g) => g.id === id)?.data;
+        if (data && /^data:image\/(jpeg|png|webp);base64,/.test(data)) { void this.store.local.setMeta(`us:pic:${id}`, data).catch(() => undefined); ok(data); } else ok(undefined);
+      }
+    }
+  }
+  async link(action: 'invite' | 'accept' | 'leave'): Promise<boolean> {
+    try { await this.tellMe(); await rpc('us_link', { action }); } catch (e) { this.store.say(/vencido/.test(String((e as Error).message)) ? 'Este convite venceu. Peça outro.' : 'Não deu certo agora. Tente de novo com internet.'); return false; }
+    if (action === 'leave') await this.forget();
+    await this.sync();
+    return true;
+  }
+  async setQuiet(quiet: boolean) {
+    try { await rpc('us_me', { person: { quiet } }); } catch { return this.store.say('Não consegui mudar agora. Tente de novo com internet.'); }
+    this.store.run((d, c) => saveSettings(d, c, { us: { ...settingsOf(d).us, quietAt: quiet ? new Date().toISOString() : undefined } }));
+    await this.sync();
+  }
+  add = async (goal: string, amount: number): Promise<boolean> => { try { await rpc('us_add', { goal, amount }); } catch { this.store.say('Somar precisa de internet. Tente de novo daqui a pouco.'); return false; } await this.sync(); return true; };
+  /** Nome, símbolo, listas de K-pop e horário de silêncio desta conta. Só vai quando muda. */
+  private async tellMe() {
+    const s = settingsOf(this.store.db);
+    const person = { name: s.name.slice(0, 60), symbol: s.charm, ...(this.store.guest ? { groups: s.kpop?.groups ?? '', utts: s.kpop?.utts ?? '' } : {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hush: s.remind.quiet, from: s.remind.from, to: s.remind.to };
+    const key = JSON.stringify(person);
+    if (key === (await this.store.local.meta<string>('us:me'))) return;
+    await rpc('us_me', { person });
+    await this.store.local.setMeta('us:me', key);
+  }
+  private async forget() {
+    this.queue = []; this.pics = []; this.photos.clear();
+    await this.change('us:queue', () => []); await this.change('us:pics', () => []);
+    await this.store.local.dropMeta('us:pic:');
+  }
+  private async push(rows: UsRow[]) {
+    const wire = (r: UsRow) => ({ id: r.id, kind: r.kind, data: r.data, openAt: r.openAt ?? null, parent: r.parent ?? null, ep: r.ep ?? null, updatedAt: r.updatedAt, deleted: !!r.deleted });
+    for (let i = 0; i < rows.length; i += 100) {
+      const part = rows.slice(i, i + 100);
+      try { await rpc('us_push', { items: part.map(wire) }); } catch (e) {
+        if (!refused(e) || /ligação/.test(String((e as Error).message))) throw e;
+        // Um item recusado não pode prender os outros.
+        for (const r of part) try { await rpc('us_push', { items: [wire(r)] }); } catch (x) { if (!refused(x)) throw x; }
+      }
+    }
+  }
+  sync = (): Promise<void> => {
+    if (!this.store.online) return Promise.resolve();
+    if (this.running) { this.again = true; return this.running; }
+    this.running = (async () => {
+      try {
+        if (this.store.snapshot().ready && this.remote.state !== 'none') await this.tellMe();
+        const rows = this.queue, pics = this.pics;
+        if (this.remote.state === 'on') {
+          try {
+            for (const p of pics) try { await rpc('us_photo_put', { photo: p.id, content: p.data }); } catch (e) { if (!refused(e) || /ligação/.test(String((e as Error).message))) throw e; }
+            if (rows.length) await this.push(rows);
+          } catch (e) { if (!refused(e)) throw e; }
+        }
+        const got = (await rpc('us_pull')) as Partial<UsSnap>;
+        this.remote = { ...EMPTY, ...got } as UsSnap;
+        await this.store.local.setMeta('us:snap', this.remote);
+        if (this.remote.state !== 'on') { if (this.queue.length || this.pics.length || this.photos.size) await this.forget(); }
+        else {
+          const sent = new Map(rows.map((r) => [r.id, r.updatedAt])), done = new Set(pics.map((p) => p.id));
+          const left = (l: UsRow[]) => l.filter((q) => sent.get(q.id) !== q.updatedAt);
+          this.queue = left(this.queue);
+          this.pics = this.pics.filter((p) => !done.has(p.id));
+          if (sent.size) await this.change<UsRow>('us:queue', left);
+          if (done.size) await this.change<Pic>('us:pics', (l) => l.filter((p) => !done.has(p.id)));
+        }
+        this.show(false);
+        this.after();
+      } catch { this.show(true); }
+      this.running = undefined;
+      if (this.again) { this.again = false; window.setTimeout(() => void this.sync(), 200); }
+    })();
+    return this.running;
+  };
+  private after() {
+    if (!this.store.snapshot().ready) return;
+    if (this.view.state !== 'none' && !settingsOf(this.store.db).us?.on) this.store.run((d, c) => saveSettings(d, c, { us: { ...settingsOf(d).us, on: true } }));
+    if (this.view.state === 'on' && planEvents(this.store.db, makeCtx(), this.view.items).length) this.store.run((d, c) => planEvents(d, c, this.view.items));
+  }
+}
+export function useUs(): UsView & { us: Us; name: string; other?: Person | null } {
+  const { us } = useStore();
+  const view = useSyncExternalStore(us.subscribe, us.snapshot);
+  return { ...view, us, name: view.other?.name || 'a outra conta' };
+}
+export function useUsPhoto(id?: string): string | undefined {
+  const { us } = useStore();
+  const [data, set] = useState<string>();
+  useEffect(() => { let on = true; set(undefined); if (id) void us.photo(id).then((d) => on && set(d)); return () => { on = false; }; }, [us, id]);
+  return data;
+}
+export const fits = photoOk;

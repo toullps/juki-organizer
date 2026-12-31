@@ -11,6 +11,7 @@ export const SHELVES: Shelf[] = [
   { id: 'fic', name: 'Fanfics', one: 'Fanfic', unit: 'capítulos', units: ['capítulos'], verb: 'read', status: words('Quero ler', 'Lendo', 'Lida', 'Relendo') },
   { id: 'book', name: 'Livros', one: 'Livro', unit: 'páginas', units: ['páginas', 'capítulos'], verb: 'read', status: words('Quero ler', 'Lendo', 'Lido', 'Relendo'), wish: 'Livros' },
   { id: 'kpop', name: 'K-pop e álbuns', one: 'Álbum ou item', unit: 'músicas', units: ['músicas'], verb: 'other', status: words('Quero conhecer', 'Ouvindo', 'Ouvido', 'Ouvindo de novo'), wish: 'K-pop' },
+  { id: 'music', name: 'Músicas e álbuns', one: 'Música ou álbum', unit: 'músicas', units: ['músicas'], verb: 'other', status: words('Quero ouvir', 'Ouvindo', 'Ouvido', 'Ouvindo de novo') },
   { id: 'make', name: 'Criativo', one: 'Projeto criativo', unit: 'partes', units: ['partes'], verb: 'make', status: words('Quero fazer', 'Fazendo', 'Feito', 'Fazendo de novo') },
 ];
 export const shelfOf = (id: string): Shelf => SHELVES.find((s) => s.id === id) ?? { id, name: id, one: 'Item', unit: 'capítulos', units: ['capítulos', 'episódios', 'partes'], verb: 'other', status: words('Quero conhecer', 'Em andamento', 'Terminado', 'De novo') };

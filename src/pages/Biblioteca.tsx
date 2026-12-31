@@ -10,10 +10,13 @@ import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { AutoText, Button, Card, DateInput, Empty, Field, Icon, Pick, Sheet, Toggle, type IconName } from '../ui/kit';
 import { shrink } from '../ui/photos';
+import { mediaCard } from '../core/us';
+import { cloud } from '../data/cloud';
+import { keepCard, Mandar, MusicPicker, songCard } from './Mandar';
 import { Bar } from './moneyparts';
 import { NumberInput, PageTitle } from './parts';
 
-const ICON: Record<string, IconName> = { game: 'jogo', show: 'tela', fic: 'pena', book: 'livro', kpop: 'musica', make: 'criar' };
+const ICON: Record<string, IconName> = { game: 'jogo', show: 'tela', fic: 'pena', book: 'livro', kpop: 'musica', music: 'musica', make: 'criar' };
 export const iconOf = (shelf: string): IconName => ICON[shelf] ?? 'biblioteca';
 export const Cover = ({ m }: { m: Media }) => (photoOk(m.image) ? <img className="cover" src={m.image} alt="" /> : <span className="cover" aria-hidden="true"><Icon name={iconOf(m.shelf)} scale={2.6} /></span>);
 const shelfList = (extra: string[]) => [...L.SHELVES.map((s) => [s.id, s.name] as [string, string]), ...extra.map((x) => [x, x] as [string, string])];
@@ -28,6 +31,7 @@ export function Biblioteca() {
   const [text, set] = useState('');
   const [choose, setChoose] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [music, setMusic] = useState(false);
   const [q, setQ] = useState('');
   const [pub, setPub] = useState<'all' | 'on' | 'end'>('all');
   const everything = all(db, 'media');
@@ -56,6 +60,8 @@ export function Biblioteca() {
       </div>
       {adding && <NewShelf onDone={(name) => { setAdding(false); if (name) setShelf(name); }} />}
       <form className="quick solo" onSubmit={add}><span aria-hidden="true">+</span><input aria-label="Novo item da biblioteca" placeholder={`Nome (vai para ${L.shelfOf(into).name})`} enterKeyHint="done" value={text} onChange={(e) => set(e.target.value)} />{text.trim() && <Button kind="main" type="submit">Pôr</Button>}</form>
+      {shelf === 'music' && cloud && store.online && <div className="actions"><Button onClick={() => setMusic(true)}>Procurar no Spotify</Button></div>}
+      {music && <MusicPicker onClose={() => setMusic(false)} onPick={(x) => { setMusic(false); keepCard(store, crypto.randomUUID(), songCard(x)); }} />}
       {everything.length > 12 && <input type="search" aria-label="Buscar na biblioteca" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}
       {shelf === 'fic' && everything.some((m) => m.shelf === 'fic' && m.ongoing) && <Pick label="Publicação" value={pub} options={[['all', 'Todas'], ['on', 'Em publicação'], ['end', 'Completas']]} onPick={(v) => setPub(v ?? 'all')} />}
       {!list.length && <Empty icon={shelf ? iconOf(shelf) : 'biblioteca'}>{find ? 'Nada com essas palavras.' : 'Guarde aqui o que você gosta ou quer conhecer. Só o nome já basta.'}</Empty>}
@@ -124,6 +130,7 @@ const FIELDS: Record<string, [TextKey, string][]> = {
   fic: [['creator', 'Autor'], ['fandom', 'Fandom'], ['ship', 'Ship'], ['platform', 'Plataforma'], ['tags', 'Tags'], ['link', 'Link']],
   book: [['creator', 'Autor'], ['genre', 'Gênero'], ['format', 'Formato'], ['link', 'Link']],
   kpop: [['creator', 'Grupo ou artista'], ['format', 'Versão'], ['link', 'Link']],
+  music: [['creator', 'Artista'], ['link', 'Link']],
   make: [['genre', 'Tipo'], ['link', 'Referência']],
 };
 export function MediaSheet({ id, onClose }: { id: string; onClose: () => void }) {
@@ -181,6 +188,7 @@ export function MediaSheet({ id, onClose }: { id: string; onClose: () => void })
         </details>
         <div className="actions quiet">
           {wish ? <Button kind="text" onClick={() => ui.wish(wish.id)}>ver na wishlist</Button> : !m.owned && <Button kind="text" onClick={() => store.run((_, c) => [L.toWish(c, m)], 'Também está na wishlist')}>pôr na wishlist</Button>}
+          <Mandar card={(note) => mediaCard(m, m.format && m.shelf === 'music' ? m.format : shelf.one, note)} image={m.image} note={m.note ? 'minha anotação' : undefined} />
           <Button kind="text" onClick={() => { store.run((_, c) => A.remove(c, m), 'Apagado da biblioteca'); onClose(); }}>Apagar</Button>
         </div>
       </div>
