@@ -162,6 +162,18 @@ export class Us {
     })();
     return this.running;
   };
+  /** A foto do desejo aberto acompanha a da Wishlist, mesmo posta ou trocada depois de abrir. */
+  private async wishPhotos() {
+    const { db } = this.store, me = this.view.items.filter((i) => i.kind === 'wish' && i.mine);
+    for (const { id } of me) {
+      const w = db.get(id.slice(5)), had = this.view.items.find((i) => i.id === id)?.data.photo;
+      if (w?.kind !== 'wish' || w.deletedAt || !photoOk(w.image)) continue;
+      const old = had && await this.photo(had);
+      if (had && (!old || old === w.image)) continue; // sem a foto antiga para comparar, não mexe
+      const row = this.view.items.find((i) => i.id === id);
+      if (row && row.data.photo === had) this.edit(row, { photo: this.addPhoto(w.image) });
+    }
+  }
   private after() {
     if (!this.store.snapshot().ready) return;
     if (this.view.state !== 'none' && !settingsOf(this.store.db).us?.on) this.store.run((d, c) => saveSettings(d, c, { us: { ...settingsOf(d).us, on: true } }));
@@ -169,6 +181,7 @@ export class Us {
     const { put, drop } = upkeep(this.store.db, this.view.items, this.store.local.scope, settingsOf(this.store.db).us ?? {}, makeCtx().today, (w) => (w.cents ? brl(w.cents) : w.abroad));
     for (const p of put) this.put(p.kind, p.data, { parent: p.parent, ep: p.ep }, p.id);
     for (const d of drop) this.remove(d);
+    void this.wishPhotos();
     if (planEvents(this.store.db, makeCtx(), this.view.items).length) this.store.run((d, c) => planEvents(d, c, this.view.items));
   }
 }

@@ -11,6 +11,7 @@ import { useUi } from '../app/ui';
 import { AutoText, Button, Card, DateInput, Empty, Field, Icon, Pick, Sheet, Toggle, type IconName } from '../ui/kit';
 import { shrink } from '../ui/photos';
 import { mediaCard } from '../core/us';
+import { plain } from '../core/search';
 import { cloud } from '../data/cloud';
 import { keepCard, Mandar, MusicPicker, songCard } from './Mandar';
 import { Bar } from './moneyparts';
@@ -36,8 +37,8 @@ export function Biblioteca() {
   const [pub, setPub] = useState<'all' | 'on' | 'end'>('all');
   const everything = all(db, 'media');
   const into = shelf || L.lastShelf(db);
-  const find = q.trim().toLocaleLowerCase('pt-BR');
-  const list = everything.filter((m) => (!shelf || m.shelf === shelf) && (!find || [m.title, m.creator, m.fandom, m.ship, m.tags].some((x) => x?.toLocaleLowerCase('pt-BR').includes(find))) && (shelf !== 'fic' || pub === 'all' || !!m.ongoing === (pub === 'on')))
+  const find = plain(q.trim());
+  const list = everything.filter((m) => (!shelf || m.shelf === shelf) && (!find || [m.title, m.creator, m.fandom, m.ship, m.tags].some((x) => x && plain(x).includes(find))) && (shelf !== 'fic' || pub === 'all' || !!m.ongoing === (pub === 'on')))
     .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || b.updatedAt.localeCompare(a.updatedAt));
   const by = (...st: MediaStatus[]) => list.filter((m) => st.includes(m.status));
   const now = by('doing', 'again');

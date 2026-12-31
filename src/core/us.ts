@@ -125,6 +125,9 @@ export function freeSpans(busy: [string, string][], day: Day, hours: [number, nu
 /** Aceito quando a outra pessoa disse sim para este mesmo horário. */
 export const agreed = (items: UsRow[], p: UsRow) => of(items, 'answer', p.id).some((a) => !!a.data.yes && a.data.start === p.data.start && a.id !== `answer:${p.id}:${p.data.by}`);
 
+/** Propostas da outra conta que ainda esperam a minha resposta. */
+export const waiting = (items: UsRow[], me: string, now: string) => of(items, 'plan').filter((p) => !p.data.off && !!p.data.start && p.data.start > now && p.data.by !== me && !of(items, 'answer', p.id).some((a) => a.id === `answer:${p.id}:${me}` && a.data.start === p.data.start));
+
 /** Os perfis de música dos dois, um item para cada serviço. Quem criou escreve em `title`; a outra conta, em `note`. */
 export const LASTFM = 'lastfm', LISTENBRAINZ = 'listenbrainz';
 type Service = typeof LASTFM | typeof LISTENBRAINZ;

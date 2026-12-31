@@ -72,6 +72,16 @@ describe('us', () => {
     expect(U.planEvents(out, c, [off, yes('y')])).toHaveLength(0);
     expect(put(out, U.planEvents(out, c, [plan, yes('y')])).get('us:p')?.deletedAt).toBeUndefined();
   });
+  it('avisa só de proposta da outra conta, futura e sem resposta para aquele horário', () => {
+    const now = '2027-01-04T12:00:00.000Z', start = U.instant('2027-01-08', '20:00'), plan = row('p', 'plan', { data: { title: 'Filme', start, by: 'x' } });
+    const said = (at: string) => row('answer:p:y', 'answer', { parent: 'p', data: { yes: false, start: at } });
+    expect(U.waiting([plan], 'y', now)).toHaveLength(1);
+    expect(U.waiting([plan], 'x', now)).toHaveLength(0);
+    expect(U.waiting([plan, said(start)], 'y', now)).toHaveLength(0);
+    expect(U.waiting([plan, said(U.instant('2027-01-07', '20:00'))], 'y', now)).toHaveLength(1);
+    expect(U.waiting([{ ...plan, data: { ...plan.data, off: true } }], 'y', now)).toHaveLength(0);
+    expect(U.waiting([plan], 'y', '2027-01-09T12:00:00.000Z')).toHaveLength(0);
+  });
   it('mantém progresso, desejos e horários em dia, sem repetir nem apagar em aparelho novo', () => {
     const w = A.newWish(c, 'Bolsa', { cents: 1000, why: 'motivo particular' }), items = [row('w', 'watch'), row(`wish:${w.id}`, 'wish')];
     const m = { ...c.base('m'), kind: 'media', shelf: 'show', title: 'S', status: 'doing', finishes: [], at: 3, season: 2, together: 'w' } as Rec;

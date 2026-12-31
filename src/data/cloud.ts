@@ -24,6 +24,7 @@ const MESSAGES: [RegExp, string][] = [
   [/invalid login/i, 'E-mail ou senha não conferem.'],
   [/already registered/i, 'Este e-mail já tem conta. Tente entrar.'],
   [/not confirmed/i, 'Falta confirmar o e-mail. Procure a mensagem na sua caixa de entrada.'],
+  [/different from the old/i, 'Essa já é a sua senha. Escolha uma diferente.'],
   [/password should/i, 'A senha precisa ter pelo menos 8 caracteres.'],
   [/rate limit|too many/i, 'Muitas tentativas seguidas. Espere alguns minutos.'],
   [/fetch|network/i, 'Sem conexão agora. Tente de novo daqui a pouco.'],

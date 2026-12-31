@@ -64,6 +64,7 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
         {smart && (parsed.date || parsed.time) && (
           <p className="note">Vou marcar para <b>{relativeDay(date!, today)}{parsed.endDate ? ` até ${relativeDay(parsed.endDate, today)}` : ''}{parsed.time ? ` às ${niceTime(parsed.time)}` : ''}</b>. <Button kind="text" onClick={() => setPlain(true)}>Não, deixar no texto</Button></p>
         )}
+        {to === 'event' && text.trim() && !parsed.date && !parsed.time && <p className="note">Vou marcar para <b>{relativeDay(date ?? today, today)}</b>. Para outro dia, escreva junto, como "sexta às 15h".</p>}
         {cash && text.trim() && <p className="note">{cash.cents ? <>{cash.title || 'Gasto'}, <b>{brl(cash.cents)}</b>{cash.date ? `, ${relativeDay(cash.date, today)}` : ''}</> : 'Escreva também o valor, como "mercado 45,90".'}</p>}
         <Button kind="main" type="submit" disabled={!text.trim() || (cash && !cash.cents)}>Guardar</Button>
       </form>
