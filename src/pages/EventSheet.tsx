@@ -1,13 +1,15 @@
 import * as A from '../core/actions';
 import { guessArea, usedAreas } from '../core/category';
-import { addDays, daysBetween } from '../core/dates';
+import { addDays, daysBetween, niceTime, relativeDay } from '../core/dates';
+import { eventCard } from '../core/us';
 import { lastDay } from '../core/items';
 import { get, isApart, type CalEvent } from '../core/model';
 import { describeRule } from '../core/recurrence';
-import { useDb, useSettings, useStore } from '../app/store';
+import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch } from '../app/ui';
 import { AutoText, Button, DateInput, Field, Pick, Sheet, Toggle } from '../ui/kit';
 import { RemindField, RuleEditor } from './parts';
+import { Mandar } from './Mandar';
 
 export function EventSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const store = useStore();
@@ -15,6 +17,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
   const db = useDb();
   const e = get(db, 'event', id);
   const { remind } = useSettings();
+  const { today } = useNow();
   if (!e) return null;
   const save = (f: Partial<CalEvent>) => patch('event', id, f);
   return (
@@ -39,7 +42,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
             <Field label="Anotação">{(x) => <AutoText id={x} multiline value={e.note ?? ''} onSave={(note) => save({ note: note || undefined })} />}</Field>
           </div>
         </details>
-        <div className="actions quiet"><Button kind="text" onClick={() => { store.run((_, c) => A.remove(c, e), 'Compromisso apagado'); onClose(); }}>Apagar</Button></div>
+        <div className="actions quiet">{!e.block && <Mandar card={(note) => eventCard(e, [relativeDay(e.date, today), e.time && niceTime(e.time)].filter(Boolean).join(', '), note, undefined, isApart(e.area))} note={e.note ? 'a anotação' : undefined} />}<Button kind="text" onClick={() => { store.run((_, c) => A.remove(c, e), 'Compromisso apagado'); onClose(); }}>Apagar</Button></div>
       </div>
     </Sheet>
   );

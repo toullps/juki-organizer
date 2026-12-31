@@ -7,6 +7,8 @@ import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch } from '../app/ui';
 import { AutoText, Button, Field, Pick, Sheet } from '../ui/kit';
 import { RuleEditor } from './parts';
+import { streak } from '../core/us';
+import { Mandar } from './Mandar';
 
 export function HabitSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const db = useDb();
@@ -20,6 +22,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   const from = addDays(weekStart(today), -21);
   const days = range(from, addDays(weekStart(today), 6));
   const done = days.filter((d) => habitCounts(logOf(db, id, d))).length;
+  const row = streak((d) => habitDue(h, d), (d) => habitCounts(logOf(db, id, d)), (d) => logOf(db, id, d)?.level === 'rest', today);
   const resting = logOf(db, id, today)?.level === 'rest';
   return (
     <Sheet title="Hábito" onClose={onClose}>
@@ -41,6 +44,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
         <div className="actions">
           <Button onClick={() => store.run((x, c) => A.setHabit(x, c, h, today, resting ? 'none' : 'rest'), resting ? 'Hábito de volta para hoje' : 'Hoje é descanso')}>{resting ? 'Tirar o descanso' : 'Hoje é descanso'}</Button>
           <Button onClick={() => save({ paused: !h.paused }, h.paused ? 'Hábito retomado' : 'Hábito em pausa. O histórico fica.')}>{h.paused ? 'Retomar' : 'Pausar'}</Button>
+          {row > 1 && <Mandar label="Mandar conquista" card={() => ({ type: 'win', title: h.name, sub: `${row} dias seguidos` })} />}
         </div>
         <details>
           <summary>Mais opções</summary>

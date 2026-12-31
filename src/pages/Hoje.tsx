@@ -12,6 +12,7 @@ import { Button, Card, Icon, LineBow, Pick } from '../ui/kit';
 import { usePhoto } from '../ui/photos';
 import { Board } from './Quadro';
 import { Waiting } from './Lembretes';
+import { UsPins } from './Us';
 
 const hello = (time: string) => (time < '05:00' ? 'Boa madrugada' : time < '12:00' ? 'Bom dia' : time < '18:00' ? 'Boa tarde' : 'Boa noite');
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
@@ -58,6 +59,7 @@ export function Hoje() {
       </header>
       {(asking || !!state?.energy || !!minutes || mode !== 'complete') && <Now energy={energy} mode={mode} minutes={minutes} setMinutes={setMinutes} />}
       <Waiting />
+      <UsPins />
       <Board now={{ energy, minutes, mode }} phone={phone} editing={editing} done={() => edit(false)} />
       {s.showProgress && total > 0 && mode !== 'light' && <p className="fine center">{did} de {total} feitas hoje, {longDay(today)}</p>}
       {s.showOverdue && taskView(db, 'review', today).length > 0 && <p className="fine center"><Link to="/retorno">{taskView(db, 'review', today).length} para rever</Link></p>}

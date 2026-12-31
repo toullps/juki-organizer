@@ -11,6 +11,7 @@ import { useUi } from '../app/ui';
 import { AutoText, Button, Card, DateInput, Empty, Field, Pick } from '../ui/kit';
 import { Bar, MoneyInput } from './moneyparts';
 import { NumberInput, PageTitle, StepsEditor, TaskList } from './parts';
+import { Mandar } from './Mandar';
 
 const num = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',');
 export function progressText(p: G.Progress | undefined): string {
@@ -112,6 +113,7 @@ export function Meta() {
       {logs.length > 0 && <details className="card"><summary>Histórico ({logs.length})</summary><ul className="rows">{logs.map((l) => <li key={l.id} className="row"><div className="row-main"><b>{l.type === 'amount' ? `${l.value! > 0 ? '+' : ''}${num(l.value!)} ${g.unit ?? ''}` : l.type === 'feel' ? FEEL[(l.value ?? 3) - 1][1] : l.text}</b><small>{relativeDay(l.date, today)}{l.type !== 'change' && l.text ? ` · ${l.text}` : ''}</small></div></li>)}</ul></details>}
       <div className="actions">
         {g.status === 'open' ? <><Button kind="main" onClick={() => setStatus('done', 'Meta alcançada!')}>Alcancei</Button><Button onClick={() => setStatus('paused', 'Em pausa. Nada se perde')}>Pausar</Button><Button kind="text" onClick={() => setStatus('dropped', 'Tudo bem soltar. O histórico fica')}>Deixar ir</Button></> : <Button kind="main" onClick={() => setStatus('open', 'Meta de volta')}>Retomar</Button>}
+        {g.type !== 'money' && (g.status === 'done' || !!p?.now) && <Mandar label="Mandar conquista" card={() => ({ type: 'win', title: g.name, sub: g.status === 'done' ? 'Meta alcançada' : progressText(p!) })} />}
         <Button kind="text" onClick={() => { store.run((_, c) => A.remove(c, g), 'Meta apagada. As tarefas continuam.'); go('/metas'); }}>Apagar</Button>
       </div>
     </>

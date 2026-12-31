@@ -3,6 +3,8 @@ import { saveSettings } from '../core/actions';
 import { addDays, addMonths, daysBetween, longDay, MONTHS, monthStart, niceTime, range, relativeDay, shortDay, weekday, weekStart, WEEKDAYS, type Day } from '../core/dates';
 import * as K from '../core/kpop';
 import { settingsOf } from '../core/model';
+import { eventCard } from '../core/us';
+import { Mandar } from './Mandar';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { AutoText, Button, DateInput, Empty, Field, Sheet, Toggle } from '../ui/kit';
@@ -39,7 +41,7 @@ function Details({ item: i, onClose }: { item: K.Item; onClose: () => void }) {
         {i.who.length > 0 && <p className="kp-who">{i.who.map((w) => <span key={w}><Face name={w} />{K.nameOf(w)}</span>)}</p>}
         {!i.own && !i.month && !past && <Toggle label="Me lembrar" hint="Entra no resumo da manhã e nos avisos com horário, se eles estiverem ligados" on={!!i.event} onChange={() => store.run((d, c) => K.toggleFollow(d, c, i), i.event ? 'Lembrete tirado' : 'Vou lembrar você')} />}
         {!i.own && i.type !== 'bday' && <Toggle label="Ver depois" hint="Guarda na biblioteca, sem prazo" on={later} onChange={() => store.run((d, c) => K.toggleLater(d, c, i), later ? 'Tirado da biblioteca' : 'Guardado na biblioteca')} />}
-        <div className="actions">{i.src && <a className="btn plain" href={i.src} target="_blank" rel="noopener noreferrer">{i.own ? 'Abrir o link' : 'Ver a fonte'}</a>}{i.own && <Button onClick={() => { onClose(); ui.event(i.event!.id); }}>Mudar ou apagar</Button>}</div>
+        <div className="actions">{i.src && <a className="btn plain" href={i.src} target="_blank" rel="noopener noreferrer">{i.own ? 'Abrir o link' : 'Ver a fonte'}</a>}{!i.own && <Mandar card={() => eventCard({ title: i.title, date: i.day, endDate: i.end, time: i.time }, [whenOf(i, today), i.place].filter(Boolean).join(' · '), false, i.src, true)} />}{i.own && <Button onClick={() => { onClose(); ui.event(i.event!.id); }}>Mudar ou apagar</Button>}</div>
       </div>
     </Sheet>
   );

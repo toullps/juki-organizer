@@ -17,6 +17,8 @@ import { JarBox } from './Dinheiro';
 import { Bar, MoneyInput } from './moneyparts';
 import { PageTitle } from './parts';
 import { pullInfo, saveLink } from './wishlink';
+import { wishCard } from '../core/us';
+import { Mandar } from './Mandar';
 
 const STATUS: Record<WishStatus, string> = { want: 'Desejado', research: 'Pesquisando', plan: 'Planejado', unlocked: 'Desbloqueado', redeemed: 'Resgatado na loja', got: 'Já tenho', removed: 'Não quero mais' };
 const isOpen = (w: Wish) => w.status !== 'got' && w.status !== 'removed';
@@ -192,7 +194,7 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
             <div className="photo-row"><WishPic wish={w} /><div className="actions"><Button onClick={() => file.current?.click()}>{w.image ? 'Trocar imagem' : 'Pôr imagem'}</Button>{w.image && <Button kind="text" onClick={() => save({ image: undefined }, 'Imagem retirada')}>tirar</Button>}</div><input ref={file} type="file" accept="image/*" hidden data-slot="wish" onChange={(e) => { void image(e.target.files?.[0]); e.target.value = ''; }} /></div>
           </div>
         </details>
-        <div className="actions quiet"><Button kind="text" onClick={() => { store.run((d, c) => [...A.remove(c, w), ...(jar ? M.removeJar(d, c, jar) : [])], 'Desejo apagado'); onClose(); }}>Apagar</Button>{media ? <Button kind="text" onClick={() => ui.media(media.id)}>ver na biblioteca</Button> : shelf && <Button kind="text" onClick={() => store.run((_, c) => toMedia(c, w, shelf.id), `Também está em ${shelf.name}`)}>pôr na biblioteca</Button>}{jar && <Link className="btn text" to="/dinheiro" onClick={onClose}>ver em Dinheiro</Link>}</div>
+        <div className="actions quiet"><Mandar card={(note) => wishCard(w, w.cents ? M.brl(w.cents) : w.abroad, note)} image={w.image} note={w.why ? 'o motivo que escrevi' : undefined} /><Button kind="text" onClick={() => { store.run((d, c) => [...A.remove(c, w), ...(jar ? M.removeJar(d, c, jar) : [])], 'Desejo apagado'); onClose(); }}>Apagar</Button>{media ? <Button kind="text" onClick={() => ui.media(media.id)}>ver na biblioteca</Button> : shelf && <Button kind="text" onClick={() => store.run((_, c) => toMedia(c, w, shelf.id), `Também está em ${shelf.name}`)}>pôr na biblioteca</Button>}{jar && <Link className="btn text" to="/dinheiro" onClick={onClose}>ver em Dinheiro</Link>}</div>
       </div>
     </Sheet>
   );

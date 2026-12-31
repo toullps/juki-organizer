@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import * as A from '../core/actions';
+import { niceTime, relativeDay } from '../core/dates';
+import { findLink } from '../core/link';
+import { settingsOf } from '../core/model';
+import { calm, firstEmoji, local, of, seenByOther, type UsCard, type UsRow } from '../core/us';
+import { useNow, useSettings, useStore } from '../app/store';
+import { useUs, useUsPhoto } from '../app/us';
+import { Button, Card, Empty, Sheet, Toggle } from '../ui/kit';
+import { ImageButton } from '../ui/photos';
+import { CardView, Extras, Keep, MusicPicker, songCard } from './Mandar';
+import { PageTitle } from './parts';
+
+const EMOJIS = ['❤️', '🥹', '😂', '🔥', '👏', '😭', '🖤', '👀'];
+export const useMe = () => useStore().local.scope;
+export const useWhen = () => { const { today } = useNow(); return (iso: string) => { const l = local(iso); return `${relativeDay(l.day, today)}, ${niceTime(l.time)}`; }; };
+export const usePatchUs = () => { const store = useStore(); return (f: NonNullable<ReturnType<typeof settingsOf>['us']>) => store.run((d, c) => A.saveSettings(d, c, { us: { ...settingsOf(d).us, ...f } })); };
+
+export function UsPage() {
+  const u = useUs();
+  const [sheet, setSheet] = useState(false);
+  if (u.state !== 'on') return <><PageTitle icon="us" title="us" /><Door /></>;
+  return <>
+    <PageTitle icon="us" title="us"><Button kind="text" onClick={() => setSheet(true)}>O que {u.name} vê</Button></PageTitle>
+    {u.offline && <p className="fine">Sem conexão. O que você escrever sobe depois.</p>}
+    <Mural />
+    {sheet && <Limits onClose={() => setSheet(false)} />}
+  </>;
+}
+
+/** Convite, aceite e espera. */
+function Door() {
+  const { state, mine, name, us } = useUs();
+  const [busy, set] = useState(false);
+  const act = async (a: 'invite' | 'accept' | 'leave') => { set(true); await us.link(a); set(false); };
+  if (state === 'none') return <Empty icon="us">Este espaço é para duas contas ligadas. A sua ainda não está ligada a nenhuma.</Empty>;
+  if (state === 'off') return <Card title="Um espaço só de vocês"><div className="stack"><p>Recados, fotos, músicas e coisas para fazer a dois. Só aparece o que alguém mandar. O resto do app continua só seu.</p><p className="fine">O convite vale 7 dias e pode ser cancelado.</p><div className="actions"><Button kind="main" disabled={busy} onClick={() => act('invite')}>Convidar</Button></div></div></Card>;
+  if (mine) return <Card title="Convite enviado"><div className="stack"><p>Quando {name} aceitar, este espaço abre para as duas contas.</p><div className="actions"><Button disabled={busy} onClick={() => act('leave')}>Cancelar o convite</Button></div></div></Card>;
+  return <Card title={`${name === 'a outra conta' ? 'Você recebeu um convite' : `${name} convidou você`}`}><div className="stack"><p>É um espaço só das duas contas, para recados, fotos, músicas e coisas a dois. Só aparece o que alguém mandar.</p><p className="fine">Quem administra o banco do app consegue abrir os dados pelo painel. Vale para qualquer coisa guardada aqui.</p><div className="actions"><Button kind="main" disabled={busy} onClick={() => act('accept')}>Aceitar</Button><Button kind="text" disabled={busy} onClick={() => act('leave')}>Agora não</Button></div></div></Card>;
+}
+
+function Mural() {
+  const { items, name, quiet, other } = useUs();
+  const { us: mine } = useSettings();
+  const patch = usePatchUs();
+  const [before] = useState(mine?.seen ?? '');
+  const [many, setMany] = useState(0);
+  const posts = calm(of(items, 'post'), mine?.quietAt).reverse();
+  const newest = posts.find((p) => !p.mine)?.at ?? '';
+  useEffect(() => { if (newest && newest > (mine?.seen ?? '')) { const t = window.setTimeout(() => patch({ seen: newest }), 1500); return () => window.clearTimeout(t); } }, [newest, mine?.seen]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fresh = posts.filter((p) => !p.mine && p.at > before).length;
+  const shown = posts.slice(0, Math.max(12, fresh) + many);
+  return <>
+    <Compose />
+    {quiet && <p className="note">Modo quietinho ligado. Novidades e avisos esperam até você desligar.</p>}
+    {shown.length > 0 && <ul className="us-wall">{shown.map((p) => <Post key={p.id} p={p} />)}</ul>}
+    <p className="fine center">{posts.length > shown.length ? <Button kind="text" onClick={() => setMany(many + 20)}>ver os anteriores</Button> : posts.length ? 'É tudo por aqui' : `O que você ou ${name} deixar aparece aqui.`}</p>
+    {!!(other?.groups || other?.utts) && <TheirKpop />}
+  </>;
+}
+/** O que a outra pessoa escreveu na chegada, para as datas serem pesquisadas. */
+function TheirKpop() {
+  const { other, name } = useUs();
+  const store = useStore();
+  const text = [other!.groups && `Grupos: ${other!.groups}`, other!.utts && `Utts: ${other!.utts}`].filter(Boolean).join('\n');
+  return <details className="card"><summary>K-pop de {name}</summary><p className="us-text">{text}</p><div className="actions quiet"><Button kind="text" onClick={() => navigator.clipboard.writeText(text).then(() => store.say('Copiado'), () => undefined)}>copiar</Button></div></details>;
+}
+
+function Compose() {
+  const { us } = useUs();
+  const store = useStore();
+  const [text, set] = useState('');
+  const [photo, setPhoto] = useState<string>();
+  const [card, setCard] = useState<UsCard>();
+  const [music, setMusic] = useState(false);
+  const [more, setMore] = useState(false);
+  const [pin, setPin] = useState(false);
+  const [important, setImportant] = useState(false);
+  const ready = !!(text.trim() || photo || card);
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    if (!ready) return;
+    us.put('post', { text: text.trim() || undefined, link: findLink(text), photo: photo ? us.addPhoto(photo) : undefined, card, pin: pin || undefined, important: important || undefined });
+    store.say('Foi para o us');
+    set(''); setPhoto(undefined); setCard(undefined); setPin(false); setImportant(false); setMore(false);
+  };
+  return <form className="card us-compose" onSubmit={send}>
+    <textarea aria-label="Deixar algo aqui" placeholder="Deixar algo aqui" rows={ready ? 3 : 1} maxLength={4000} value={text} onChange={(e) => set(e.target.value)} />
+    {photo && <p className="us-shot"><img src={photo} alt="Foto escolhida" /><Button kind="text" onClick={() => setPhoto(undefined)}>tirar</Button></p>}
+    {card && <CardView card={card}><button type="button" className="linkish" onClick={() => setCard(undefined)}>Tirar</button></CardView>}
+    {more && <Extras pin={pin} setPin={setPin} important={important} setImportant={setImportant} />}
+    <div className="actions"><ImageButton label="Foto" onPick={setPhoto} /><Button onClick={() => setMusic(true)}>Música</Button>{ready && <Button kind="text" aria-expanded={more} onClick={() => setMore(!more)}>mais opções</Button>}<Button kind="main" type="submit" disabled={!ready}>Deixar</Button></div>
+    {music && <MusicPicker onClose={() => setMusic(false)} onPick={(s) => { setCard(songCard(s)); setMusic(false); }} />}
+  </form>;
+}
+/** Texto com os links tocáveis. Nada vira HTML. */
+export function Linked({ text }: { text: string }) {
+  return <p className="us-text">{text.split(/(https?:\/\/[^\s<>"']+)/g).map((t, i) => (i % 2 ? <a key={i} href={t} target="_blank" rel="noreferrer noopener">{t.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)}</a> : t))}</p>;
+}
+export function Photo({ id }: { id: string }) {
+  const src = useUsPhoto(id);
+  const [big, set] = useState(false);
+  return src ? <><button type="button" className="us-photo" aria-label="Ver a foto maior" onClick={() => set(true)}><img src={src} alt="Foto" /></button>{big && <Sheet title="Foto" onClose={() => set(false)}><img className="us-full" src={src} alt="Foto" /></Sheet>}</> : <span className="us-photo wait" />;
+}
+export const Who = ({ mine }: { mine: boolean }) => { const { name } = useUs(); const s = useSettings(); const n = mine ? s.name || 'Você' : name; return <><i className={`face ${mine ? 't0' : 't5'}`} aria-hidden="true">{n === 'a outra conta' ? '·' : n.slice(0, 1).toUpperCase()}</i><b>{mine ? 'Você' : n}</b></>; };
+
+export function Post({ p, still }: { p: UsRow; still?: boolean }) {
+  const { items, us } = useUs();
+  const me = useMe();
+  const when = useWhen();
+  const [answer, setAnswer] = useState(false);
+  const [faces, setFaces] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  const replies = of(items, 'reply', p.id), reacts = of(items, 'react', p.id), my = reacts.find((r) => r.mine);
+  const react = (emoji: string) => { if (my?.data.emoji === emoji) us.remove(my); else us.put('react', { emoji }, { parent: p.id }, `react:${p.id}:${me}`); setFaces(false); };
+  const say = (e: FormEvent) => { e.preventDefault(); const t = field.current!.value.trim(); if (!t) return; us.put('reply', { text: t }, { parent: p.id }); setAnswer(false); };
+  const { data } = p;
+  return <li className="us-post">
+    <header><Who mine={p.mine} /><small>{when(p.at)}</small></header>
+    {data.text && <Linked text={data.text} />}
+    {data.photo && !data.card && <Photo id={data.photo} />}
+    {data.card && <CardView card={data.card} photo={data.photo}>{!p.mine && <Keep id={p.id} card={data.card} photo={data.photo} />}</CardView>}
+    {replies.length > 0 && <ul className="us-replies">{replies.map((r) => <li key={r.id}><b>{r.mine ? 'Você' : <Name />}</b> <span>{r.data.text}</span>{r.mine && !still && <button type="button" className="linkish" onClick={() => us.remove(r, 'Resposta apagada')}>apagar</button>}</li>)}</ul>}
+    {!still && <div className="us-tools">
+      {reacts.map((r) => <button type="button" key={r.id} className="us-emoji" aria-pressed={r.mine} aria-label={`${r.data.emoji}, ${r.mine ? 'sua reação, tocar para tirar' : 'reagir igual'}`} onClick={() => react(r.data.emoji!)}>{r.data.emoji}</button>)}
+      <button type="button" className="linkish" aria-expanded={faces} onClick={() => setFaces(!faces)}>Reagir</button>
+      <button type="button" className="linkish" aria-expanded={answer} onClick={() => setAnswer(!answer)}>Responder</button>
+      {p.mine && <button type="button" className="linkish" onClick={() => us.remove(p, 'Apagado para as duas contas')}>Apagar</button>}
+    </div>}
+    {faces && <div className="us-faces" role="group" aria-label="Reagir">{EMOJIS.map((e) => <button type="button" key={e} className="us-emoji" aria-pressed={my?.data.emoji === e} onClick={() => react(e)}>{e}</button>)}<input aria-label="Outro emoji" placeholder="outro" onChange={(e) => { const x = firstEmoji(e.target.value); if (x) react(x); }} /></div>}
+    {answer && <form className="inline" onSubmit={say}><input ref={field} autoFocus aria-label="Resposta" placeholder="Responder" maxLength={500} /><Button type="submit">Enviar</Button></form>}
+  </li>;
+}
+const Name = () => <>{useUs().name}</>;
+
+/** O que está aberto para a outra pessoa, e como sair. */
+function Limits({ onClose }: { onClose: () => void }) {
+  const u = useUs();
+  const { us, name, quiet, items } = u;
+  const store = useStore();
+  const go = useNavigate();
+  const [look, setLook] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const seen = seenByOther(items, new Date().toISOString()).filter((i) => i.kind === 'post').reverse();
+  const file = async () => {
+    const photos: Record<string, string> = {};
+    for (const i of items) if (i.data.photo) { const d = await us.photo(i.data.photo); if (d) photos[i.data.photo] = d; }
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([JSON.stringify({ app: 'us', items, photos }, null, 1)], { type: 'application/json' }));
+    a.href = url; a.download = 'us.json'; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return <Sheet title={`O que ${name} vê`} onClose={onClose}><div className="stack">
+    <p>Só o que você manda pelo us. Dinheiro, hábitos, anotações, tarefas e nível não têm como abrir.</p>
+    <Toggle label="Modo quietinho" hint={`Segura avisos e novidades. ${name} não fica sabendo`} on={!!quiet} onChange={(v) => void us.setQuiet(v)} />
+    <Button onClick={() => setLook(!look)}>{look ? 'Fechar a prévia' : `Ver como ${name} vê`}</Button>
+    {look && (seen.length ? <ul className="us-wall">{seen.map((p) => <Post key={p.id} p={{ ...p }} still />)}</ul> : <p className="fine">Nada seu está aberto agora.</p>)}
+    <p className="fine">Quem administra o banco do app consegue abrir os dados pelo painel.</p>
+    {leaving ? <div className="note stack tight"><p>Isso apaga o us para as duas contas, sem volta. O que cada pessoa guardou continua com ela.</p><div className="actions"><Button onClick={() => void file()}>Baixar uma cópia antes</Button><Button onClick={async () => { if (await us.link('leave')) { onClose(); store.say('Ligação desfeita'); go('/us'); } }}>Desfazer e apagar</Button><Button kind="text" onClick={() => setLeaving(false)}>Voltar</Button></div></div>
+      : <div className="actions quiet"><Button kind="text" onClick={() => setLeaving(true)}>Desfazer a ligação</Button></div>}
+  </div></Sheet>;
+}
+
+/** Recados fixados na tela Hoje. */
+export function UsPins(): ReactNode {
+  const { state, items, name } = useUs();
+  const { us } = useSettings();
+  const patch = usePatchUs();
+  if (state !== 'on') return null;
+  const pins = calm(of(items, 'post'), us?.quietAt).filter((p) => !p.mine && p.data.pin && !us?.unpinned?.includes(p.id)).slice(-2);
+  return pins.map((p) => <section key={p.id} className="tile us-pin"><header><small>{name} deixou aqui</small><Button kind="text" className="mini" aria-label="Tirar da tela Hoje" onClick={() => patch({ unpinned: [...(us?.unpinned ?? []), p.id].slice(-50) })}>tirar</Button></header>{p.data.text && <Linked text={p.data.text} />}{p.data.photo && !p.data.card && <Photo id={p.data.photo} />}{p.data.card && <CardView card={p.data.card} photo={p.data.photo}><Keep id={p.id} card={p.data.card} photo={p.data.photo} /></CardView>}</section>);
+}
+/** Um ponto no menu, sem número, quando há algo novo. */
+export function UsDot() {
+  const { state, mine, items, quiet } = useUs();
+  const { us } = useSettings();
+  const { pathname } = useLocation();
+  const on = pathname !== '/us' && !quiet && ((state === 'invited' && !mine) || (state === 'on' && of(items, 'post').some((p) => !p.mine && p.at > (us?.seen ?? ''))));
+  return on ? <i className="us-dot"><span className="sr">, novidade</span></i> : null;
+}

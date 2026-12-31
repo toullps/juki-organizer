@@ -10,6 +10,7 @@ import { cloud, remoteOf } from '../data/cloud';
 import { Local } from '../data/local';
 import { refresh, Scheduler } from '../data/push';
 import { sync } from '../data/sync';
+import { Us } from './us';
 
 export type SyncState = 'local' | 'synced' | 'syncing' | 'offline';
 export interface Toast { id: number; text: string; undo?: () => void }
@@ -23,6 +24,7 @@ export class Store {
   private running?: Promise<void>;
   private toasts = 0;
   private reminders = new Scheduler();
+  readonly us = new Us(this);
 
   private constructor(readonly local: Local, recs: Rec[], readonly guest: boolean) {
     const db = new Map(recs.map((r) => [r.id, r]));
@@ -36,8 +38,9 @@ export class Store {
   static async open(scope: string, guest = false): Promise<Store> {
     const local = await Local.open(scope);
     const store = new Store(local, await local.load(), guest);
+    await store.us.load();
     if (store.online) {
-      void store.syncNow();
+      void store.syncNow().then(() => store.us.sync());
       refresh().catch(() => undefined);
       window.addEventListener('focus', store.later);
       window.addEventListener('online', store.later);
@@ -63,7 +66,7 @@ export class Store {
     for (const r of recs) db.set(r.id, r);
     this.set({ db });
   }
-  later = () => { void this.syncNow(); };
+  later = () => { void this.syncNow(); void this.us.sync(); };
 
   /** Única porta de escrita: calcula a mudança, mostra na hora, salva e oferece desfazer. */
   run(make: (db: Db, c: Ctx) => Change, message?: string): Change {
@@ -147,6 +150,13 @@ export function useAccount() {
       });
     };
     const { data } = cloud.auth.onAuthStateChange((event, session) => from(event, session));
+    // A marca da conta fica guardada no login. Se ela mudou no servidor, renova sem pedir a senha de novo.
+    const sb = cloud;
+    void (async () => {
+      const kept = (await sb.auth.getSession()).data.session?.user;
+      const fresh = kept && (await sb.auth.getUser()).data.user;
+      if (fresh && fresh.id === kept.id && fresh.app_metadata?.look !== kept.app_metadata?.look) await sb.auth.refreshSession();
+    })().catch(() => undefined);
     return () => data.subscription.unsubscribe();
   }, []);
   return {

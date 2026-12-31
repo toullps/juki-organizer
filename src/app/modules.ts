@@ -7,6 +7,7 @@ export const MODULES: Module[] = [
   { id: 'notas', path: '/notas', name: 'Anotações', icon: 'nota' },
   { id: 'agenda', path: '/agenda', name: 'Agenda', icon: 'agenda' },
   { id: 'tarefas', path: '/tarefas', name: 'Tarefas', icon: 'tarefas' },
+  { id: 'us', path: '/us', name: 'us', icon: 'us' },
   { id: 'casa', path: '/casa', name: 'Casa', icon: 'casa' },
   { id: 'habitos', path: '/habitos', name: 'Hábitos', icon: 'habitos' },
   { id: 'projetos', path: '/projetos', name: 'Projetos', icon: 'projetos' },
@@ -22,9 +23,9 @@ export const MODULES: Module[] = [
   { id: 'pontos', path: '/evolucao', name: 'Evolução', icon: 'pontos' },
 ];
 /** Os grupos do menu. A ordem escolhida pela pessoa vale dentro de cada um. */
-export const GROUPS: [string, string[]][] = [['', ['hoje', 'notas', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['kpop', 'biblioteca', 'wishlist', 'loja', 'pontos']]];
-/** A loja só existe com XP e pontos ligados. */
-export const canUse = (m: Module, s: Settings) => m.id !== 'loja' || s.game;
+export const GROUPS: [string, string[]][] = [['', ['hoje', 'notas', 'agenda', 'tarefas', 'us']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['kpop', 'biblioteca', 'wishlist', 'loja', 'pontos']]];
+/** A loja só existe com XP e pontos ligados; o us, só para contas ligadas a outra. */
+export const canUse = (m: Module, s: Settings) => (m.id !== 'loja' || s.game) && (m.id !== 'us' || !!s.us?.on);
 export const isOn = (m: Module, s: Settings) => !!m.fixed || (m.optional ? s.extra.includes(m.id) : !s.hidden.includes(m.id));
 /** Liga ou desliga uma página do menu. Nada dentro dela é apagado. */
 export function toggleModule(m: Module, s: Settings): Partial<Settings> {

@@ -278,3 +278,18 @@ summary { cursor: pointer; font-weight: 500; min-height: var(--row); display: fl
   .pick { gap: 0 5px; } .btn { padding-block: 0; } .pick button { padding-block: 0; } .row > .btn:not(.text) { margin-block: 0; }
 }
 .note-more { padding: 8px 0 4px; }
+
+/* us: o que duas contas mandam uma para a outra. Linhas simples, sem bloco colorido */
+.linkish { border: 0; background: none; padding: 0 2px; min-height: var(--tap); color: var(--soft); font-size: .94rem; } .linkish:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.us-compose { display: flex; flex-direction: column; gap: 8px; max-width: 40rem; width: 100%; justify-self: center; } .us-compose textarea { border: 0; background: none; padding: 4px 0; resize: none; outline-offset: 4px; } .us-compose .actions .main { margin-left: auto; }
+.us-shot { display: flex; align-items: end; gap: 8px; } .us-shot img { max-height: 120px; border-radius: 6px; }
+.us-wall { list-style: none; margin: 0; padding: 0; max-width: 40rem; width: 100%; justify-self: center; } .us-post { padding: 14px 2px 8px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; } .us-post > header { display: flex; align-items: center; gap: 8px; } .us-post > header small { margin-left: auto; } .us-post .face { width: 1.9rem; height: 1.9rem; }
+.us-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.us-photo { display: block; padding: 0; border: 0; background: none; border-radius: 8px; overflow: hidden; justify-self: start; max-width: 100%; } .us-photo img { display: block; max-width: 100%; max-height: 300px; border-radius: 8px; } .us-photo.wait { width: 140px; height: 100px; background: var(--box); } .us-full { display: block; max-width: 100%; margin: 0 auto; }
+.us-card { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 10px; background: var(--sheet); min-width: 0; } .us-card > img { width: 58px; height: auto; max-height: 84px; object-fit: contain; border-radius: 3px; flex: none; } .us-pic { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 6px; background: var(--box); color: var(--soft); }
+.us-card > div { min-width: 0; display: grid; gap: 1px; } .us-card b { overflow-wrap: anywhere; } .us-card span { color: var(--soft); font-size: .94rem; } .us-links { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; min-height: 24px; } .us-links a { font-size: .94rem; }
+.us-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .us-emoji { border: 1px solid transparent; background: none; border-radius: 6px; min-width: var(--tap); min-height: var(--tap); padding: 0 4px; font-size: 1.15rem; line-height: 1; } .us-emoji[aria-pressed='true'] { background: var(--press); } .us-faces { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; } .us-faces input { width: 5rem; }
+.us-replies { list-style: none; margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--line); display: grid; gap: 4px; } .us-replies li { overflow-wrap: anywhere; } .us-replies .linkish { margin-left: 8px; }
+.us-songs img { width: 40px; height: 40px; object-fit: contain; border-radius: 3px; } .us-songs .row-main { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; } .us-songs .row-main > span { display: grid; }
+.us-pin { display: grid; gap: 8px; padding: 10px 14px; background: var(--sheet); border-radius: 12px; } .us-pin > header { display: flex; justify-content: space-between; align-items: center; }
+.us-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--px-d); margin-left: 6px; flex: none; }

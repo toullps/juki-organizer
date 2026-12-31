@@ -19,6 +19,7 @@ import { Hoje } from '../pages/Hoje';
 import { Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
 import { Projeto, Projetos } from '../pages/Projetos';
 import { Retorno } from '../pages/Retorno';
+import { UsDot, UsPage } from '../pages/Us';
 import { saveSettings } from '../core/actions';
 import { settingsOf } from '../core/model';
 import { Pixel } from '../ui/pixel';
@@ -95,7 +96,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
         <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}>{s.palette === 'gotico' ? <Pixel name={s.charm} /> : <Icon name="tulipa" />}</span><b>{s.title || 'Meu 2027'}</b></Link>
           <button type="button" className="icon-btn" aria-label="+ Anotar" title="Anotar" onClick={() => ui.capture()}><Icon name="nota" /></button></div>
         <nav aria-label="Principal">
-          {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}>{name ? <small>{name}</small> : <NavLink to="/busca"><Icon name="busca" />Buscar</NavLink>}{list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}{name === 'Para mim' && s.topics?.map((t) => <NavLink key={t} to={topicPath(t)}><Icon name="favorito" />{t}</NavLink>)}</div>; })}
+          {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}>{name ? <small>{name}</small> : <NavLink to="/busca"><Icon name="busca" />Buscar</NavLink>}{list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}{m.id === 'us' && <UsDot />}</NavLink>)}{name === 'Para mim' && s.topics?.map((t) => <NavLink key={t} to={topicPath(t)}><Icon name="favorito" />{t}</NavLink>)}</div>; })}
           <div><small>Sistema</small><NavLink to="/ajustes"><Icon name="ajustes" />Ajustes</NavLink></div>
         </nav>
         {sync === 'offline' && <p className="fine aside-foot">Sem conexão. Está tudo salvo aqui.</p>}
@@ -115,6 +116,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/dinheiro" element={<Dinheiro />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/kpop" element={<Kpop />} />
+            <Route path="/us" element={<UsPage />} />
             <Route path="/interesse/:name" element={<Interesse />} />
             <Route path="/loja" element={<Loja />} />
             <Route path="/biblioteca" element={<Biblioteca />} />
@@ -160,7 +162,7 @@ function Mais() {
   return (
     <>
       <PageTitle icon="mais" title="Mais" />
-      <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), ...(s.topics ?? []).map((t) => ({ id: topicPath(t), path: topicPath(t), name: t, icon: 'favorito' as const })), { id: 'busca', path: '/busca', name: 'Buscar', icon: 'busca' as const }, { id: 'lembretes', path: '/lembretes', name: 'Lembretes', icon: 'aviso' as const }, { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path}><Icon name={m.icon} />{m.name}</Link>)}</div>
+      <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), ...(s.topics ?? []).map((t) => ({ id: topicPath(t), path: topicPath(t), name: t, icon: 'favorito' as const })), { id: 'busca', path: '/busca', name: 'Buscar', icon: 'busca' as const }, { id: 'lembretes', path: '/lembretes', name: 'Lembretes', icon: 'aviso' as const }, { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path}><Icon name={m.icon} />{m.name}{m.id === 'us' && <UsDot />}</Link>)}</div>
       {off.length > 0 && <Card title="Páginas desligadas"><p className="fine">Ligue só o que for usar. Dá para desligar depois em Ajustes.</p><ul className="rows">{off.map((m) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button aria-label={`Ligar ${m.name}`} onClick={() => store.run((d, c) => saveSettings(d, c, toggleModule(m, settingsOf(d))), `${m.name} está no menu`)}>Ligar</Button></li>)}</ul></Card>}
     </>
   );
