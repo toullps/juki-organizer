@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { longDay } from '../core/dates';
 import { Agenda } from '../pages/Agenda';
 import { Ajustes, Pontos } from '../pages/Ajustes';
 import { BoasVindas, Login } from '../pages/Entrada';
@@ -9,7 +8,7 @@ import { Hoje } from '../pages/Hoje';
 import { Caixa, Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
 import { Projeto, Projetos } from '../pages/Projetos';
 import { Retorno } from '../pages/Retorno';
-import { Bow, Button, Card, Icon, Spark } from '../ui/kit';
+import { Bow, Button, Card, Icon } from '../ui/kit';
 import { PageTitle } from '../pages/parts';
 import { modulesOf } from './modules';
 import { StoreProvider, useAccount, useNow, useSettings, useSnap, useStore } from './store';
@@ -29,7 +28,7 @@ function Look() {
   const dark = s.theme === 'dark' || (s.theme === 'auto' && (time >= '18:00' || time < '06:00'));
   useEffect(() => {
     Object.assign(document.documentElement.dataset, { theme: dark ? 'dark' : 'light', text: s.text, contrast: s.contrast, motion: s.motion ? 'on' : 'off', ornaments: s.ornaments ? 'on' : 'off' });
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#262023' : '#f7f3f4');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#221f20' : '#ffffff');
   }, [dark, s.text, s.contrast, s.motion, s.ornaments]);
   return null;
 }
@@ -39,27 +38,25 @@ function Toasts() {
   useEffect(() => { if (!toast) return; const t = window.setTimeout(store.dismiss, 9000); return () => window.clearTimeout(t); }, [toast, store]);
   return <div className="toasts" role="status" popover="manual" ref={(el) => { if (!el) return; if (toast) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } else if (el.matches(':popover-open')) el.hidePopover(); }}>{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <Button kind="text" onClick={toast.undo}>Desfazer</Button>}<Button kind="text" aria-label="Fechar aviso" onClick={store.dismiss}>×</Button></div>}</div>;
 }
-const hello = (time: string) => (time < '05:00' ? 'Boa madrugada' : time < '12:00' ? 'Bom dia' : time < '18:00' ? 'Boa tarde' : 'Boa noite');
 
 function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const s = useSettings();
   const ui = useUi();
-  const { today, time } = useNow();
   const { sync } = useSnap();
   const { pathname } = useLocation();
-  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname, s.welcomed]);
   if (!s.welcomed) return <BoasVindas />;
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
-  const home = pathname === '/';
   return (
-    <div className="page">
-      <header className="top">
-        <nav aria-label="Principal">{modules.slice(0, 7).map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}>{m.name === 'Caixa de entrada' ? 'Caixa' : m.name}</NavLink>)}<NavLink to="/mais">Mais</NavLink></nav>
-        <Button kind="main" className="top-add" onClick={() => ui.capture()}>+ anotar</Button>
-      </header>
-      {home && <div className="hello"><h1>{hello(time)}{s.name ? `, ${s.name}` : ''}</h1><p><Spark />{longDay(today)}<Spark /></p></div>}
-      <div className={`body ${home ? 'home' : ''}`}>
+    <div className="shell">
+      <aside>
+        <Link to="/" className="brand"><Bow width={46} /><span>Organizador</span></Link>
+        <Button kind="main" className="wide-btn" onClick={() => ui.capture()}>+ Anotar</Button>
+        <nav aria-label="Principal">{modules.slice(0, 7).map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}<NavLink to="/mais"><Icon name="mais" />Mais</NavLink></nav>
+        {sync === 'offline' && <p className="fine">Sem conexão. Está tudo salvo aqui.</p>}
+      </aside>
+      <div className="body">
         <main id="conteudo">
           <Routes>
             <Route path="/" element={<Hoje />} />
@@ -78,9 +75,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="*" element={<Card><p>Essa página não existe. <Link to="/">Voltar para hoje</Link></p></Card>} />
           </Routes>
         </main>
-        {sync === 'offline' && <p className="fine center">Sem conexão. Está tudo salvo aqui.</p>}
       </div>
-      <div className="lace" aria-hidden="true" />
       <nav className="tabs" aria-label="Atalhos">
         <Tab to="/" icon="sol">Hoje</Tab><Tab to="/caixa" icon="caixa">Caixa</Tab>
         <button type="button" onClick={() => ui.capture()}><span className="plus" aria-hidden="true">+</span>Anotar</button>

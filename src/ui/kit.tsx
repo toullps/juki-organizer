@@ -1,23 +1,13 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Archive, BookOpen, CalendarDays, Clock, Coffee, Coins, Feather, Flower2, Gamepad2, Gem, HandHeart, House, LayoutGrid, ListChecks, Mail, NotebookPen, Search, Settings2, type LucideIcon } from 'lucide-react';
 import bow from './arte/bow.webp';
-import frame from './arte/frame.webp';
-import pearls from './arte/pearls.webp';
-import rose from './arte/rose.webp';
 
 const ICONS = { sol: Flower2, caixa: Mail, agenda: CalendarDays, casa: House, moeda: Coins, projetos: Feather, livro: BookOpen, jogo: Gamepad2, morango: Archive, xicara: Coffee, mais: LayoutGrid, nota: NotebookPen, habitos: HandHeart, tarefas: ListChecks, ajustes: Settings2, pontos: Gem, busca: Search, relogio: Clock } satisfies Record<string, LucideIcon>;
 export type IconName = keyof typeof ICONS;
 export const Icon = ({ name, scale = 2 }: { name: IconName; scale?: number }) => { const I = ICONS[name]; return <I aria-hidden="true" size={scale * 11} strokeWidth={scale > 4 ? .8 : scale > 2 ? 1.1 : 1.4} />; };
 
-/** Enfeites renderizados em 3D; os arquivos de origem ficam em arte3d/. */
-export const Art = ({ src, className = '' }: { src: string; className?: string }) => <img src={src} alt="" className={`art ${className}`} draggable={false} />;
-export const Bow = ({ width = 100 }: { width?: number }) => <img src={bow} alt="" className="art bow" width={width} height={Math.round(width * 1.207)} draggable={false} />;
-/** Moldura oval de porcelana e pérolas; cresce se o texto precisar. */
-export const Oval = ({ children }: { children: ReactNode }) => (
-  <section className="oval" aria-live="polite"><Art src={pearls} className="oval-pearls" /><Art src={frame} className="oval-frame" /><Bow width={190} /><Art src={rose} className="oval-rose" /><div className="oval-in">{children}</div></section>
-);
-
-export const Spark = () => <svg aria-hidden="true" className="spark" width="15" height="15" viewBox="0 0 20 20"><path d="M10 0c.8 6.500 3 9 10 10-7 1-9.200 3.500-10 10C9.200 13.500 7 11 0 10c7-1 9.200-3.500 10-10z" /></svg>;
+/** Único enfeite do app: um laço pequeno. */
+export const Bow = ({ width = 100 }: { width?: number }) => <img src={bow} alt="" className="bow" width={width} height={Math.round(width * 1.207)} draggable={false} />;
 
 export const Button = ({ kind = 'plain', className = '', ...p }: { kind?: 'main' | 'plain' | 'text' } & ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" {...p} className={`btn ${kind} ${className}`} />;
 export const Check = ({ on, label, onClick, half }: { on: boolean; half?: boolean; label: string; onClick: () => void }) => (

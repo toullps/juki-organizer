@@ -14,8 +14,8 @@
     "node": ">=20.19.0"
   },
   "dependencies": {
-    "@fontsource-variable/bodoni-moda": "^6.0.1",
     "@fontsource-variable/mulish": "^6.0.2",
+    "@fontsource/italiana": "^6.0.0",
     "@fontsource/pinyon-script": "^6.0.2",
     "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.97.0",
