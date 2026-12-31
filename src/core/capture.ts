@@ -1,4 +1,4 @@
-import { addDays, isDay, weekday, type Day } from './dates';
+import { addDays, addMonths, isDay, weekday, type Day } from './dates';
 
 const DAYS: Record<string, number> = { domingo: 0, segunda: 1, terça: 2, terca: 2, quarta: 3, quinta: 4, sexta: 5, sábado: 6, sabado: 6 };
 const END = '(?=$|[\\s,.;!?])';
@@ -29,6 +29,13 @@ export function parseCapture(text: string, today: Day): { title: string; date?: 
     if (!isDay(d)) return false;
     date = d;
     return true;
+  });
+  if (!date) take(new RegExp(`\\sdia\\s+(\\d{1,2})${END}`, 'i'), (m) => {
+    for (let n = 0; n < 12; n++) {
+      const d = `${addMonths(`${today.slice(0, 7)}-01`, n).slice(0, 7)}-${m[1].padStart(2, '0')}`;
+      if (isDay(d) && d >= today) { date = d; return true; }
+    }
+    return false;
   });
   const nextDay = (name: string) => { date = addDays(today, (DAYS[name.toLowerCase()] - weekday(today) + 7) % 7 || 7); return true; };
   if (!date) take(new RegExp(`\\s(?:na|no|nesta|neste|próxima|próximo)\\s+(${Object.keys(DAYS).join('|')})(?:-feira)?${END}`, 'i'), (m) => nextDay(m[1]));

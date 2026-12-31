@@ -30,7 +30,7 @@ export function Evolucao() {
   return (
     <>
       <PageTitle icon="pontos" title="Evolução"><Link className="btn main" to="/revisoes">Revisões</Link></PageTitle>
-      {game && <section className="card level"><span className={`medal m${l.n}`} aria-hidden="true">{l.level.icon === 'laco' ? <LineBow className="medal-bow" /> : <Icon name={l.level.icon} scale={3.4} />}</span><div className="grow"><p className="fine">Nível {l.n} de 10</p><h2>{l.level.name}</h2><p>{l.level.text}</p><Bar value={l.part} total={1} label={`${xp} XP`} /><p className="fine">{xp} XP{l.next ? `, faltam ${l.left} para ${l.next.name}` : ''}</p></div></section>}
+      {game && <section className="card level"><span className={`medal m${l.n}`} aria-hidden="true">{l.level.icon === 'laco' ? <LineBow only="laco" className="medal-bow" /> : <Icon name={l.level.icon} scale={3.4} />}</span><div className="grow"><p className="fine">Nível {l.n} de 10</p><h2>{l.level.name}</h2><p>{l.level.text}</p><Bar value={l.part} total={1} label={`${xp} XP`} /><p className="fine">{xp} XP{l.next ? `, faltam ${l.left} para ${l.next.name}` : ''}</p></div></section>}
       <div className="columns">
         <Card title={`Seu ${y}`} icon="agenda">{some.length ? <dl className="facts">{some.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v}</dd></div>)}</dl> : <p className="fine blank">O que você fizer aparece aqui, sem precisar preencher nada.</p>}</Card>
         {goals.length > 0 && <Card title="Metas" icon="meta" action={<Link className="btn text" to="/metas">ver tudo →</Link>}><ul className="rows">{goals.slice(0, 5).map((g) => <GoalRow key={g.id} g={g} />)}</ul></Card>}

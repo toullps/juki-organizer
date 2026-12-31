@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import * as A from '../core/actions';
 import { makeBackup, mergeNewer, readBackup } from '../core/backup';
-import { shortDay, toDay, WEEKDAYS } from '../core/dates';
+import { niceTime, shortDay, toDay, WEEKDAYS } from '../core/dates';
 import { balance } from '../core/ledger';
 import { all, settingsOf, type Rec, type Reward, type Settings } from '../core/model';
 import { cloud } from '../data/cloud';
@@ -12,6 +12,8 @@ import { useDb, useSettings, useSnap, useStore } from '../app/store';
 import { AutoText, Button, Card, Field, Icon, Pick, Toggle } from '../ui/kit';
 import { PhotoPicker } from '../ui/photos';
 import { PageTitle } from './parts';
+import { Themes } from './Temas';
+import { turnOff } from '../data/push';
 
 export function Pontos() {
   const db = useDb();
@@ -64,6 +66,8 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
   const signOut = async () => {
     await store.syncNow();
     if ((await store.local.pending()).length) return store.say('Ainda há coisas para enviar. Conecte à internet antes de sair.');
+    // Quem sai da conta não deve continuar recebendo os avisos dela neste aparelho.
+    await turnOff().catch(() => undefined);
     const scope = store.local.scope;
     store.close();
     await Local.destroy(scope);
@@ -76,10 +80,12 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         <Field label="Tema">{() => <Pick label="Tema" value={s.theme} options={[['auto', 'Claro de dia, escuro à noite'], ['light', 'Claro'], ['dark', 'Escuro']]} onPick={(theme) => save({ theme })} />}</Field>
         <Field label="Tamanho do texto">{() => <Pick label="Tamanho do texto" value={s.text} options={[['normal', 'Normal'], ['large', 'Grande'], ['larger', 'Maior']]} onPick={(text) => save({ text })} />}</Field>
         <Field label="Contraste">{() => <Pick label="Contraste" value={s.contrast} options={[['soft', 'Suave'], ['strong', 'Forte']]} onPick={(contrast) => save({ contrast })} />}</Field>
-        <Toggle label="Enfeites" hint="Laços e fitas dos cantos" on={s.ornaments} onChange={(ornaments) => save({ ornaments })} />
+        <Toggle label="Enfeites" hint="Laços e desenhos do fundo" on={s.ornaments} onChange={(ornaments) => save({ ornaments })} />
         <Toggle label="Animações" on={s.motion} onChange={(motion) => save({ motion })} />
         <p className="fine">O app não tem sons.</p>
       </div></Card>
+      <Themes />
+      <Card title="Lembretes" action={<Link className="btn text" to="/lembretes">abrir</Link>}><p>{s.remind.on ? `Ligados.${s.remind.summary ? ` Resumo às ${niceTime(s.remind.summaryAt)}.` : ''}` : 'Desligados. Ligue no aparelho onde quer receber.'}</p></Card>
       <Card title="Fotos"><div className="stack">
         <PhotoPicker slot="topo" label="Topo da tela Hoje" />
         <PhotoPicker slot="menu" label="Menu do computador" />
@@ -113,7 +119,6 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
           : <Button kind="text" onClick={() => setLeaving(true)}>Sair da conta</Button>)}
       </div></Card>
       {trash.length > 0 && <details className="card"><summary>Apagados ({trash.length})</summary><ul className="rows">{trash.slice(0, 100).map((r) => <li key={r.id} className="row"><span className="row-main"><b>{(NAMES[r.kind] as (x: Rec) => string)(r)}</b></span><Button kind="text" className="mini" onClick={() => store.run(() => [{ ...r, deletedAt: undefined }], 'Recuperado')}>recuperar</Button></li>)}</ul></details>}
-      <p className="fine center">Ainda não há lembretes no celular. Eles chegam em outra entrega. <Link to="/mais">O que vem depois</Link></p>
     </>
   );
 }

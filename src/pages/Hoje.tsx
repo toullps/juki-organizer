@@ -12,6 +12,7 @@ import { useUi } from '../app/ui';
 import { Button, Card, Icon, LineBow, Pick } from '../ui/kit';
 import { usePhoto } from '../ui/photos';
 import { Chooser } from './Biblioteca';
+import { Waiting } from './Lembretes';
 import { TaskList } from './parts';
 
 const hello = (time: string) => (time < '05:00' ? 'boa madrugada' : time < '12:00' ? 'bom dia' : time < '18:00' ? 'boa tarde' : 'boa noite');
@@ -55,13 +56,14 @@ export function Hoje() {
       <header className="hero" {...topPhoto}>
         <LineBow className="hero-bow" />
         <div className="hero-tools">
-          <Link to="/tarefas" aria-label="Buscar tarefas"><Icon name="busca" /></Link>
+          <Link to="/busca" aria-label="Buscar"><Icon name="busca" /></Link>
           <button type="button" aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} onClick={() => store.run((d, c) => A.saveSettings(d, c, { theme: dark ? 'light' : 'dark' }))}><Icon name={dark ? 'dia' : 'lua'} /></button>
           <button type="button" aria-label="Anotar" onClick={() => ui.capture()}><Icon name="soma" /></button>
         </div>
         <div className="hero-hello"><h1>{hello(time)}{s.name ? `, ${s.name}` : ''} <Heart /></h1><p>um passo de cada vez.</p></div>
         <div className="hero-day"><span>{longDay(today)}</span><b>{time}</b></div>
       </header>
+      <Waiting />
       <div className="desk">
         <Card className="c-list" title="Hoje" icon="tarefas" action={list.length > 3 && mode !== 'light' ? <Button kind="text" onClick={() => setAll(!allTasks)}>{allTasks ? 'ver só 3' : `ver as ${list.length}`}</Button> : <Link className="btn text" to="/tarefas">ver tudo →</Link>}>
           {shown.length ? <TaskList items={shown} star={allTasks} /> : <p className="fine blank">{list.length ? 'Nada leve marcado para hoje. Tudo bem parar por aqui.' : 'Nada marcado para hoje.'}</p>}

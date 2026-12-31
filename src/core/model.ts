@@ -7,6 +7,7 @@ export interface Base {
   updatedAt: string;
   deletedAt?: string;
 }
+export type Remind = 'off' | 0 | 10 | 30 | 60 | 1440;
 export type Energy = 1 | 2 | 3;
 export type Freq = 'day' | 'week' | 'month' | 'year';
 export interface Rule {
@@ -43,6 +44,8 @@ export interface Task extends Base {
   dependsOn?: string[];
   rule?: Rule;
   doneOn?: Day;
+  /** Minutos antes do horário; sem valor, vale o padrão. */
+  remind?: Remind;
 }
 /** Ocorrência de uma tarefa que se repete. `date` é o dia original e faz parte do id. */
 export interface Occurrence extends Base {
@@ -98,6 +101,7 @@ export interface CalEvent extends Base {
   topicId?: string;
   /** Período reservado: as sugestões não aparecem nele. */
   block?: boolean;
+  remind?: Remind;
 }
 export interface Inbox extends Base {
   kind: 'inbox';
@@ -113,7 +117,12 @@ export interface Note extends Base {
   topicId?: string;
   goalId?: string;
   mediaId?: string;
+  folder?: string;
+  tags?: string;
+  image?: string;
 }
+/** O que a pessoa respondeu a um aviso. `ref` identifica o item, o dia e o horário. */
+export interface Nudge extends Base { kind: 'nudge'; ref: string; seen?: boolean; until?: string }
 export interface Focus extends Base {
   kind: 'focus';
   taskId?: string;
@@ -273,6 +282,24 @@ export type Period = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export interface Review extends Base { kind: 'review'; period: Period; start: Day; text?: string; feel?: number; done?: boolean }
 export type Reward = 'habit' | 'task' | 'stage' | 'focus' | 'project' | 'goal' | 'review' | 'hobby';
 export interface WorkHours { days: number[]; start: string; end: string }
+export interface Reminders {
+  /** Há algum aparelho recebendo avisos. */
+  on: boolean;
+  summary: boolean; summaryAt: string;
+  tasks: boolean; events: boolean; habits: boolean; dues: boolean; releases: boolean;
+  /** Minutos antes de um compromisso. */
+  before: Exclude<Remind, 'off'>;
+  /** Hora dos avisos de contas, prazos e estreias. */
+  noticeAt: string;
+  insist: boolean; every: number; times: number;
+  quiet: boolean; from: string; to: string;
+  /** Contas e repetições também durante o trabalho. */
+  atWork: boolean;
+  discreet: boolean; silent: boolean;
+}
+export type Palette = 'rosa' | 'baunilha' | 'lavanda' | 'ceu' | 'jardim' | 'perola';
+export type Backdrop = 'fitas' | 'liso' | 'poa' | 'xadrez';
+export type Charm = 'laco' | 'coracao' | 'lua' | 'flor';
 export interface Settings extends Base {
   kind: 'settings';
   name: string;
@@ -296,9 +323,13 @@ export interface Settings extends Base {
   /** Páginas opcionais que a pessoa ligou. */
   extra: string[];
   shelves: string[];
+  remind: Reminders;
+  palette: Palette;
+  backdrop: Backdrop;
+  charm: Charm;
 }
 export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings | Photo
-  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review;
+  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review | Nudge;
 export type Kind = Rec['kind'];
 export type Of<K extends Kind> = Extract<Rec, { kind: K }>;
 export type Db = ReadonlyMap<string, Rec>;
@@ -334,5 +365,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rewards: { habit: 5, task: 10, stage: 15, focus: 15, project: 100, goal: 200, review: 15, hobby: 0 },
   spend: ['Mercado', 'Casa', 'Transporte', 'Comida fora', 'Saúde', 'Lazer', 'Compras', 'Assinaturas'],
   budgets: {}, extra: [], shelves: [],
+  remind: { on: false, summary: true, summaryAt: '06:00', tasks: true, events: true, habits: true, dues: true, releases: true, before: 30, noticeAt: '09:00', insist: true, every: 15, times: 6, quiet: true, from: '22:00', to: '06:00', atWork: true, discreet: false, silent: true },
+  palette: 'rosa', backdrop: 'fitas', charm: 'laco',
 };
-export const settingsOf = (db: Db): Settings => { const s = get(db, 'settings', SETTINGS_ID); return { ...DEFAULT_SETTINGS, ...s, rewards: { ...DEFAULT_SETTINGS.rewards, ...s?.rewards } }; };
+export const settingsOf = (db: Db): Settings => { const s = get(db, 'settings', SETTINGS_ID); return { ...DEFAULT_SETTINGS, ...s, rewards: { ...DEFAULT_SETTINGS.rewards, ...s?.rewards }, remind: { ...DEFAULT_SETTINGS.remind, ...s?.remind } }; };

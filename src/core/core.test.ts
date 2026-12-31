@@ -195,6 +195,9 @@ describe('sugestões', () => {
 
 describe('captura e backup', () => {
   const p = (s: string) => parseCapture(s, '2027-01-04');
+  expect(p('imprimir dia 20').date).toBe('2027-01-20');
+  expect(p('aluguel dia 2').date).toBe('2027-02-02');
+  expect(p('foto dia 31')).toEqual({ title: 'foto', date: '2027-01-31', time: undefined });
   expect(p('aula sexta 19h')).toEqual({ title: 'aula', date: '2027-01-08', time: '19:00' });
   expect(p('ler a segunda').date).toBeUndefined();
   expect(p('segunda parte do livro').date).toBeUndefined();

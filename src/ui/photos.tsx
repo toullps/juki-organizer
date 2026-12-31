@@ -57,3 +57,17 @@ export function PhotoPicker({ slot, label }: { slot: PhotoSlot; label: string })
     </div>
   );
 }
+/** Escolhe uma imagem e devolve já reduzida. Outros tipos de arquivo não cabem no banco. */
+export function ImageButton({ label, onPick }: { label: string; onPick: (data: string) => void }) {
+  const store = useStore();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const choose = async (f?: File) => {
+    if (!f) return;
+    setBusy(true);
+    try { onPick(await shrink(f, 1200)); } catch { store.say('Não consegui abrir essa imagem. Tente uma em JPG ou PNG.'); }
+    setBusy(false);
+    if (input.current) input.current.value = '';
+  };
+  return <><Button disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Abrindo' : label}</Button><input ref={input} type="file" accept="image/*" hidden onChange={(e) => choose(e.target.files?.[0])} /></>;
+}

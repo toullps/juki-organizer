@@ -7,7 +7,7 @@ import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch } from '../app/ui';
 import { AutoText, Button, DateInput, Field, Pick, Sheet } from '../ui/kit';
-import { RuleEditor, StepsEditor, useTaskActions } from './parts';
+import { RemindField, RuleEditor, StepsEditor, useTaskActions } from './parts';
 
 const SUGGESTED = ['Separar o que vou precisar', 'Fazer só os primeiros 5 minutos', 'Continuar até onde der', 'Guardar tudo'];
 
@@ -61,6 +61,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
               <Field label="Horário">{(id) => <input id={id} type="time" value={t.time ?? ''} onChange={(e) => save({ time: e.target.value || undefined, ...(e.target.value && !t.date ? { date: today } : {}) })} />}</Field>
               <Field label="Prazo final" hint="Até quando precisa ficar pronto">{(id) => <DateInput id={id} value={t.deadline ?? ''} onPick={(d) => save({ deadline: d || undefined })} />}</Field>
             </div>
+            {t.time && <RemindField value={t.remind} standard={0} onPick={(remind) => save({ remind })} />}
             <Field label={t.rule ? `Repete ${describeRule(t.rule)}` : 'Repetir'}>{() => <RuleEditor rule={t.rule} start={t.date ?? today} onChange={(rule) => { save({ rule, ...(rule && !t.date ? { date: today } : {}) }); if (!!rule !== !!t.rule) onClose(); }} />}</Field>
             <Field label="Quanto tempo leva">{() => <Pick label="Duração" clearable value={t.minutes} options={[[5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']]} onPick={(minutes) => save({ minutes })} />}</Field>
             <Field label="Energia que pede">{() => <Pick label="Energia" clearable value={t.energy} options={[[1, 'Baixa'], [2, 'Média'], [3, 'Alta']]} onPick={(energy) => save({ energy })} />}</Field>

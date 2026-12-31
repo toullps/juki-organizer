@@ -38,3 +38,25 @@ self.addEventListener('fetch', (e) => {
     })));
   }
 });
+// Avisos: o servidor manda na hora marcada, mesmo com o app fechado.
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* aviso sem conteúdo */ }
+  e.waitUntil(self.registration.showNotification(m.title || 'Organizador', {
+    body: m.body || '', tag: m.tag || 'aviso', renotify: !m.silent, silent: !!m.silent, lang: 'pt-BR',
+    icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', data: { url: m.url || '/' },
+    actions: m.ask ? [{ action: 'feito', title: 'Feito' }, { action: 'adiar', title: 'Daqui a 1 h' }] : [],
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  // Só abre páginas do próprio app.
+  const url = new URL(e.notification.data?.url || '/', location.origin);
+  if (url.origin !== location.origin) return;
+  if (e.action) url.searchParams.set('a', e.action);
+  e.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (open[0]) { await open[0].focus(); open[0].postMessage({ go: url.pathname + url.search }); return; }
+    await self.clients.openWindow(url.href);
+  })());
+});

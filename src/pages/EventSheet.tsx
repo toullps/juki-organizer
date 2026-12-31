@@ -1,15 +1,16 @@
 import * as A from '../core/actions';
 import { get, type CalEvent } from '../core/model';
 import { describeRule } from '../core/recurrence';
-import { useDb, useStore } from '../app/store';
+import { useDb, useSettings, useStore } from '../app/store';
 import { usePatch } from '../app/ui';
 import { AutoText, Button, DateInput, Field, Sheet, Toggle } from '../ui/kit';
-import { RuleEditor } from './parts';
+import { RemindField, RuleEditor } from './parts';
 
 export function EventSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const store = useStore();
   const patch = usePatch();
   const e = get(useDb(), 'event', id);
+  const { remind } = useSettings();
   if (!e) return null;
   const save = (f: Partial<CalEvent>) => patch('event', id, f);
   return (
@@ -21,6 +22,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
           <Field label="Começa">{(x) => <input id={x} type="time" value={e.time ?? ''} onChange={(v) => save({ time: v.target.value || undefined })} />}</Field>
           <Field label="Termina">{(x) => <input id={x} type="time" min={e.time} value={e.endTime ?? ''} onChange={(v) => save({ endTime: v.target.value || undefined })} />}</Field>
         </div>
+        {e.time && !e.block && <RemindField value={e.remind} standard={remind.before} onPick={(r) => save({ remind: r })} />}
         <details>
           <summary>Mais opções</summary>
           <div className="stack">

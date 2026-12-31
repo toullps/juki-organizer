@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Agenda } from '../pages/Agenda';
 import { Ajustes, Pontos } from '../pages/Ajustes';
 import { BoasVindas, Login } from '../pages/Entrada';
@@ -11,6 +11,8 @@ import { Meta, Metas } from '../pages/Metas';
 import { Dinheiro } from '../pages/Dinheiro';
 import { Loja } from '../pages/Loja';
 import { Wishlist } from '../pages/Wishlist';
+import { Busca } from '../pages/Busca';
+import { Aviso, Lembretes } from '../pages/Lembretes';
 import { Foco } from '../pages/Foco';
 import { Hoje } from '../pages/Hoje';
 import { Caixa, Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
@@ -38,9 +40,9 @@ function Look() {
   const { time } = useNow();
   const dark = s.theme === 'dark' || (s.theme === 'auto' && (time >= '18:00' || time < '06:00'));
   useEffect(() => {
-    Object.assign(document.documentElement.dataset, { theme: dark ? 'dark' : 'light', text: s.text, contrast: s.contrast, motion: s.motion ? 'on' : 'off', ornaments: s.ornaments ? 'on' : 'off' });
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#2b2126' : '#f7dfe5');
-  }, [dark, s.text, s.contrast, s.motion, s.ornaments]);
+    Object.assign(document.documentElement.dataset, { theme: dark ? 'dark' : 'light', text: s.text, contrast: s.contrast, motion: s.motion ? 'on' : 'off', ornaments: s.ornaments ? 'on' : 'off', palette: s.palette, backdrop: s.backdrop, charm: s.charm });
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
+  }, [dark, s.text, s.contrast, s.motion, s.ornaments, s.palette, s.backdrop, s.charm]);
   return null;
 }
 function Toasts() {
@@ -51,12 +53,22 @@ function Toasts() {
 }
 
 const GROUPS: [string, string[]][] = [['Dia a dia', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['biblioteca', 'wishlist', 'loja', 'pontos', 'notas']]];
+/** Tocar em um aviso com o app já aberto leva à página certa. */
+function useNoticeLinks() {
+  const go = useNavigate();
+  useEffect(() => {
+    const on = (e: MessageEvent) => { const to = (e.data as { go?: unknown } | null)?.go; if (typeof to === 'string' && /^\/(?!\/)/.test(to)) go(to); };
+    navigator.serviceWorker?.addEventListener('message', on);
+    return () => navigator.serviceWorker?.removeEventListener('message', on);
+  }, [go]);
+}
 function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const s = useSettings();
   const ui = useUi();
   const { sync } = useSnap();
   const menuPhoto = usePhoto('menu');
   const { pathname } = useLocation();
+  useNoticeLinks();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname, s.welcomed]);
   if (!s.welcomed) return <BoasVindas />;
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
@@ -100,6 +112,9 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/pontos" element={<Pontos />} />
             <Route path="/retorno" element={<Retorno />} />
             <Route path="/ajustes" element={<Ajustes email={email} goLogin={goLogin} />} />
+            <Route path="/lembretes" element={<Lembretes />} />
+            <Route path="/aviso/:ref" element={<Aviso key={pathname} />} />
+            <Route path="/busca" element={<Busca />} />
             <Route path="/mais" element={<Mais />} />
             <Route path="*" element={<Card><p>Essa página não existe. <Link to="/">Voltar para hoje</Link></p></Card>} />
           </Routes>
@@ -122,9 +137,8 @@ function Mais() {
   return (
     <>
       <PageTitle icon="mais" title="Mais" />
-      <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path} className="card"><Icon name={m.icon} scale={3} />{m.name}</Link>)}</div>
+      <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), { id: 'busca', path: '/busca', name: 'Buscar', icon: 'busca' as const }, { id: 'lembretes', path: '/lembretes', name: 'Lembretes', icon: 'aviso' as const }, { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path} className="card"><Icon name={m.icon} scale={3} />{m.name}</Link>)}</div>
       {off.length > 0 && <Card title="Páginas desligadas"><p className="fine">Ligue só o que for usar. Dá para desligar depois em Ajustes.</p><ul className="rows">{off.map((m) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button aria-label={`Ligar ${m.name}`} onClick={() => store.run((d, c) => saveSettings(d, c, toggleModule(m, settingsOf(d))), `${m.name} está no menu`)}>Ligar</Button></li>)}</ul></Card>}
-      <Card title="Chega na próxima entrega"><ul className="plain"><li><b>Lembretes:</b> avisos no celular e no iPad e o resumo do dia.</li><li><b>Temas:</b> aparências que você desbloqueia.</li></ul></Card>
     </>
   );
 }

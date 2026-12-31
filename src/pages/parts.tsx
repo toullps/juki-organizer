@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import * as A from '../core/actions';
 import { niceTime, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { blockers, habitCounts, logOf, nextStep, type TaskItem } from '../core/items';
-import type { Freq, Habit, Rule, Step } from '../core/model';
+import type { Freq, Habit, Remind, Rule, Step } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { AutoText, Button, Check, DateInput, Field, Icon, Pick } from '../ui/kit';
@@ -105,5 +105,9 @@ export function NumberInput({ id, value, onSave, max }: { id: string; value?: nu
   const save = () => { const v = text.trim() === '' ? undefined : Math.max(0, Math.min(max, Math.round(Number(text) || 0))); set(v === undefined ? '' : String(v)); if (v !== value) onSave(v); };
   return <input id={id} type="number" inputMode="numeric" min={0} max={max} value={text} onChange={(e) => set(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />;
 }
+export const BEFORE: [Exclude<Remind, 'off'>, string][] = [[0, 'Na hora'], [10, '10 min antes'], [30, '30 min antes'], [60, '1 h antes'], [1440, '1 dia antes']];
+export const RemindField = ({ value, standard, onPick }: { value?: Remind; standard: Remind; onPick: (r: Remind | undefined) => void }) => (
+  <Field label="Avisar">{(id) => <select id={id} value={String(value ?? standard)} onChange={(e) => { const r = (e.target.value === 'off' ? 'off' : Number(e.target.value)) as Remind; onPick(r === standard ? undefined : r); }}>{BEFORE.map(([v, n]) => <option key={v} value={v}>{n}</option>)}<option value="off">Não avisar</option></select>}</Field>
+);
 export const StepLine = ({ item }: { item: TaskItem }) => { const s = nextStep(item.task); return s ? <p className="step">primeiro, {s}</p> : null; };
 export const PageTitle = ({ icon, title, children }: { icon: Parameters<typeof Icon>[0]['name']; title: string; children?: React.ReactNode }) => <div className="page-title"><Icon name={icon} scale={3} /><h1>{title}</h1><div className="page-actions">{children}</div></div>;

@@ -7,6 +7,7 @@ import { settingsOf, type Db, type Rec } from '../core/model';
 import { undoChange } from '../core/undo';
 import { cloud, remoteOf } from '../data/cloud';
 import { Local } from '../data/local';
+import { refresh, Scheduler } from '../data/push';
 import { sync } from '../data/sync';
 
 export type SyncState = 'local' | 'synced' | 'syncing' | 'offline';
@@ -20,6 +21,7 @@ export class Store {
   private timer?: number;
   private running?: Promise<void>;
   private toasts = 0;
+  private reminders = new Scheduler();
 
   private constructor(readonly local: Local, recs: Rec[]) {
     const db = new Map(recs.map((r) => [r.id, r]));
@@ -35,6 +37,7 @@ export class Store {
     const store = new Store(local, await local.load());
     if (store.online) {
       void store.syncNow();
+      refresh().catch(() => undefined);
       window.addEventListener('focus', store.later);
       window.addEventListener('online', store.later);
       store.timer = window.setInterval(store.later, 60_000);
@@ -95,6 +98,8 @@ export class Store {
       try {
         this.apply(await sync(this.local, remoteOf(cloud!), (id) => this.snap.db.get(id)));
         this.set({ sync: 'synced' });
+        // Só depois de sincronizar: assim a lista nunca sai de dados antigos. Sem ela, o app segue normal.
+        await this.reminders.upload(this.snap.db).catch(() => undefined);
       } catch { this.set({ sync: 'offline' }); }
       this.running = undefined;
     })();

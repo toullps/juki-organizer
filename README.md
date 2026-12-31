@@ -4,11 +4,13 @@ App pessoal em português do Brasil para computador, celular e iPad. A complexid
 
 ## O que já funciona
 
-Hoje, Caixa de entrada, Agenda, Tarefas (com repetição, etapas e dependências), Casa, Hábitos com versão mínima, Dinheiro (gastos, contas, cartões com parcelas, dívidas e reservas), Wishlist, Loja de recompensas, Biblioteca (jogos, séries, fanfics, livros, K-pop, criativo e coleções próprias, com sorteio), Metas de seis tipos, Áreas da vida, Estudos, Trabalho, Evolução (níveis, conquistas), Revisões do dia ao ano, Projetos (lista e quadro), Anotações, Foco, Rever com calma, XP e pontos com extrato, preferências de conforto, backup e recuperação de apagados.
+Hoje, Caixa de entrada, Agenda, Tarefas (com repetição, etapas e dependências), Casa, Hábitos com versão mínima, Dinheiro (gastos, contas, cartões com parcelas, dívidas e reservas), Wishlist, Loja de recompensas, Biblioteca (jogos, séries, fanfics, livros, K-pop, criativo e coleções próprias, com sorteio), Metas de seis tipos, Áreas da vida, Estudos, Trabalho, Evolução (níveis, conquistas), Revisões do dia ao ano, Projetos (lista, quadro, calendário e cronograma), Anotações com pastas, etiquetas e imagem, busca em tudo, Lembretes, temas que abrem por nível, Foco, Rever com calma, XP e pontos com extrato, preferências de conforto, backup e recuperação de apagados.
 
-## O que ainda não existe
+## Limites conhecidos
 
-Anexos, busca global, temas desbloqueáveis e lembretes no celular. Projetos ainda não têm calendário nem cronograma próprios.
+- Anexos são só imagens, uma por anotação, reduzidas no aparelho. Outros arquivos não são guardados.
+- Avisos exigem conta. São preparados para 30 dias a cada sincronização. No iPhone e no iPad, só com o app na Tela de Início (iOS 16.4 ou mais novo).
+- Avisos podem atrasar um ou dois minutos e dependem do sistema do aparelho. Não servem para o que não pode falhar.
 
 ## Como rodar
 
@@ -32,6 +34,8 @@ Dinheiro: o saldo, a fatura e o que falta de uma dívida são sempre calculados 
 
 Biblioteca: cada avanço guarda só a diferença do dia, e metas de leitura somam essas linhas. Um item da biblioteca e o mesmo item na wishlist são ligados, e nome e capa mudam juntos. Metas, níveis, conquistas e revisões são sempre calculados dos registros.
 
+Lembretes: `src/core/reminders.ts` calcula os avisos a partir dos registros. Depois de cada sincronização, a lista pronta vai para `push_queue`; a cada minuto o banco chama a função `avisos`, que envia por Web Push. Concluir, adiar ou mudar um item refaz a lista.
+
 O extrato de XP e pontos só recebe acréscimos. Desfazer uma ação cria uma linha contrária, e o id de cada linha impede contar a mesma conclusão duas vezes. A contagem começa em 01/01/2027.
 
 ## Nuvem
@@ -44,6 +48,8 @@ VITE_SUPABASE_KEY=sb_publishable_xxx
 ```
 
 Em Authentication, configure a Site URL e as Redirect URLs com o endereço do app. A chave publishable pode ficar no navegador: quem protege os dados são as políticas de acesso por conta.
+
+Para os avisos, publique `supabase/functions/avisos` sem verificação de JWT (ela confere a chave do agendador ou o login por conta própria) e grave o endereço dela: `update private.push_config set url = 'https://SEU-PROJETO.supabase.co/functions/v1/avisos';`. As chaves de envio são criadas na primeira chamada e nunca saem do banco.
 
 ## Imagens e ícones
 

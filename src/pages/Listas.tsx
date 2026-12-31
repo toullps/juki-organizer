@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import * as A from '../core/actions';
 import { relativeDay, toDay } from '../core/dates';
 import { habitDue, habits, isLive, itemsOn, nextItem, taskView, type TaskView } from '../core/items';
@@ -7,7 +7,10 @@ import { all, get, type Inbox, type Rule } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useStore } from '../app/store';
 import { useUi, usePatch } from '../app/ui';
-import { AutoText, Button, Card, Empty, Pick } from '../ui/kit';
+import { photoOk } from '../core/photo';
+import { plain } from '../core/search';
+import { AutoText, Button, Card, Empty, Field, Pick } from '../ui/kit';
+import { ImageButton } from '../ui/photos';
 import { HabitRow, PageTitle, TaskList } from './parts';
 
 const CONVERT: [A.ConvertTo, string][] = [['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['note', 'Anotação'], ['wish', 'Desejo'], ['media', 'Biblioteca'], ['goal', 'Meta']];
@@ -137,18 +140,31 @@ export function Notas() {
   const store = useStore();
   const patch = usePatch();
   const ui = useUi();
-  const [q, setQ] = useState('');
-  const find = q.trim().toLocaleLowerCase('pt-BR');
-  const list = all(db, 'note').filter((n) => n.text.toLocaleLowerCase('pt-BR').includes(find)).sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || b.createdAt.localeCompare(a.createdAt));
+  const [params] = useSearchParams();
+  const [q, setQ] = useState(params.get('q') ?? '');
+  const [folder, setFolder] = useState<string>();
+  const words = plain(q).split(/\s+/).filter(Boolean);
+  const notes = all(db, 'note');
+  const folders = [...new Set(notes.map((n) => n.folder).filter((f): f is string => !!f))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const list = notes.filter((n) => (!folder || n.folder === folder) && words.every((w) => plain(`${n.text} ${n.tags ?? ''} ${n.folder ?? ''}`).includes(w))).sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || b.createdAt.localeCompare(a.createdAt));
   return (
     <>
       <PageTitle icon="nota" title="Anotações"><Button kind="main" onClick={() => ui.capture({ to: 'note' })}>+ Anotação</Button></PageTitle>
-      {(list.length > 0 || find) && <input type="search" aria-label="Buscar anotação" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}
-      {!list.length && <Empty icon="nota">{find ? 'Nada com essas palavras.' : 'Ideias, listas e links ficam aqui.'}</Empty>}
+      {notes.length > 0 && <input type="search" aria-label="Buscar anotação" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}
+      {folders.length > 0 && <Pick label="Pastas" clearable value={folder} options={folders.map((f) => [f, f] as const)} onPick={setFolder} />}
+      {!list.length && <Empty icon="nota">{words.length || folder ? 'Nada com essas palavras.' : 'Ideias, listas e links ficam aqui.'}</Empty>}
       <div className="columns">{list.map((n) => (
         <Card key={n.id}><AutoText multiline aria-label="Anotação" value={n.text} onSave={(text) => patch('note', n.id, { text })} />
+          {photoOk(n.image) && <img className="note-pic" src={n.image} alt="" />}
+          {(n.folder || n.tags) && <p className="fine">{[n.folder, n.tags].filter(Boolean).join(' · ')}</p>}
           {n.projectId && get(db, 'project', n.projectId) && <Link to={`/projetos/${n.projectId}`}>{get(db, 'project', n.projectId)!.name}</Link>}
+          <details className="plain-details"><summary>Pasta, etiquetas e imagem</summary><div className="stack">
+            <Field label="Pasta">{(x) => <AutoText id={x} list="pastas" value={n.folder ?? ''} onSave={(v) => patch('note', n.id, { folder: v.trim() || undefined })} />}</Field>
+            <Field label="Etiquetas" hint="Separe por vírgula">{(x) => <AutoText id={x} value={n.tags ?? ''} onSave={(v) => patch('note', n.id, { tags: v.trim() || undefined })} />}</Field>
+            <div className="actions"><ImageButton label={n.image ? 'Trocar imagem' : 'Pôr imagem'} onPick={(image) => patch('note', n.id, { image }, 'Imagem guardada')} />{n.image && <Button kind="text" onClick={() => patch('note', n.id, { image: undefined }, 'Imagem retirada')}>Tirar imagem</Button>}</div>
+          </div></details>
           <div className="actions quiet"><Button kind="text" aria-pressed={!!n.favorite} onClick={() => patch('note', n.id, { favorite: !n.favorite })}>{n.favorite ? 'Tirar dos favoritos' : 'Favoritar'}</Button><Button kind="text" onClick={() => store.run((_, c) => A.remove(c, n), 'Anotação apagada')}>Apagar</Button></div></Card>))}</div>
+      <datalist id="pastas">{folders.map((f) => <option key={f} value={f} />)}</datalist>
     </>
   );
 }

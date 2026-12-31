@@ -7,6 +7,7 @@ import { all, get, type Project, type Task } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch, useUi } from '../app/ui';
 import { AutoText, Button, Card, DateInput, Empty, Field, Pick } from '../ui/kit';
+import { ProjectCalendar, ProjectTimeline } from './ProjetoTempo';
 import { PageTitle, StepsEditor, TaskList } from './parts';
 
 const Bar = ({ done, total }: { done: number; total: number }) => (total ? <div className="bar" role="img" aria-label={`${done} de ${total} partes feitas`}><i style={{ width: `${(done / total) * 100}%` }} /></div> : null);
@@ -39,7 +40,7 @@ export function Projeto() {
   const go = useNavigate();
   const { areas } = useSettings();
   const { today } = useNow();
-  const [view, setView] = useState<'list' | 'board'>('list');
+  const [view, setView] = useState<'list' | 'board' | 'month' | 'time'>('list');
   const p = get(db, 'project', id);
   if (!p) return <Empty icon="projetos">Este projeto não existe mais. <Link to="/projetos">Ver projetos</Link></Empty>;
   const save = (f: Partial<Project>) => patch('project', id, f);
@@ -59,8 +60,8 @@ export function Projeto() {
       {n.total > 0 && <div className="progress"><Bar {...n} /><small>{n.done} de {n.total} partes feitas</small></div>}
       <div className="columns">
         <Card title="Etapas"><StepsEditor label="Etapa" steps={p.stages} onToggle={(s) => store.run((d, c) => A.toggleStage(d, c, get(d, 'project', id)!, s), 'Etapa atualizada')} onChange={(stages) => save({ stages })} /></Card>
-        <Card title="Tarefas" action={tasks.length > 0 && <Pick label="Ver como" value={view} options={[['list', 'Lista'], ['board', 'Quadro']]} onPick={(v) => setView(v ?? 'list')} />} className={view === 'board' ? 'wide' : ''}>
-          {view === 'list' ? <TaskList items={items} showDay /> : <div className="board">{col('A fazer', 'open', undefined, 'doing')}{col('Fazendo', 'doing', 'open', 'done')}{col('Feito', 'done', 'doing')}</div>}
+        <Card title="Tarefas" action={tasks.length > 0 && <Pick label="Ver como" value={view} options={[['list', 'Lista'], ['board', 'Quadro'], ['month', 'Calendário'], ['time', 'Cronograma']]} onPick={(v) => setView(v ?? 'list')} />} className={view !== 'list' ? 'wide' : ''}>
+          {view === 'list' ? <TaskList items={items} showDay /> : view === 'month' ? <ProjectCalendar items={items} deadline={p.deadline} /> : view === 'time' ? <ProjectTimeline items={items} deadline={p.deadline} /> : <div className="board">{col('A fazer', 'open', undefined, 'doing')}{col('Fazendo', 'doing', 'open', 'done')}{col('Feito', 'done', 'doing')}</div>}
           <Button onClick={() => ui.capture({ to: 'task', projectId: id, area: p.area })}>+ Tarefa</Button>
         </Card>
         <Card title="Anotações">{notes.map((x) => <AutoText key={x.id} multiline aria-label="Anotação do projeto" value={x.text} onSave={(text) => patch('note', x.id, { text })} />)}<Button onClick={() => store.run((_, c) => [{ ...A.newNote(c, ''), projectId: id }])}>+ Anotação</Button></Card>
