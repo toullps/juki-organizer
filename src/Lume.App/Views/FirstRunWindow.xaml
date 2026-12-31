@@ -1,0 +1,42 @@
+<Window x:Class="Lume.Desktop.Views.FirstRunWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="600" SizeToContent="Height" WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        Background="{DynamicResource SurfaceBrush}" FontFamily="{DynamicResource UiFont}" TextElement.Foreground="{DynamicResource TextBrush}">
+  <StackPanel Margin="24">
+    <TextBlock Text="Sua área de trabalho, do seu jeito" FontSize="22" FontWeight="SemiBold"/>
+    <TextBlock Text="Prévia com exemplo. Seu papel de parede não muda." Foreground="{DynamicResource Text2Brush}" Margin="0,4,0,14"/>
+    <Border Height="260" CornerRadius="14">
+      <Border.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+          <GradientStop Color="#40566B" Offset="0"/><GradientStop Color="#93A9BA" Offset="0.62"/>
+          <GradientStop Color="#E7B6A2" Offset="0.68"/><GradientStop Color="#2A3A49" Offset="1"/>
+        </LinearGradientBrush>
+      </Border.Background>
+      <Grid Margin="16">
+        <StackPanel x:Name="Preview" HorizontalAlignment="Left" VerticalAlignment="Top" Width="180">
+          <Border Style="{DynamicResource Card}" Padding="12,6" CornerRadius="12">
+            <TextBlock Text="18:40" FontSize="34" FontWeight="Light"/>
+          </Border>
+          <Border Style="{DynamicResource Card}" Padding="12,8" CornerRadius="12" Margin="0,8,0,0">
+            <StackPanel>
+              <TextBlock Text="Hoje · exemplo" FontWeight="SemiBold"/>
+              <TextBlock Text="○ Regar as plantas" Margin="0,4,0,0"/>
+              <TextBlock Text="○ Ligar para o dentista"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        <Border Style="{DynamicResource Card}" Padding="14,6" CornerRadius="14" HorizontalAlignment="Center" VerticalAlignment="Bottom">
+          <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="18" Text="&#xE71D;   &#xE8B7;   &#xE774;   &#xE8D6;"/>
+        </Border>
+      </Grid>
+    </Border>
+    <TextBlock Text="Onde ficam o relógio e Hoje?" Margin="0,16,0,4"/>
+    <StackPanel Orientation="Horizontal">
+      <RadioButton x:Name="LeftSide" Content="À esquerda" IsChecked="True" Checked="SideChanged"/>
+      <RadioButton x:Name="RightSide" Content="À direita" Checked="SideChanged"/>
+    </StackPanel>
+    <CheckBox Content="Usar meu papel de parede" IsChecked="True" IsEnabled="False"/>
+    <Button Content="Mostrar no desktop" Style="{DynamicResource Primary}" IsDefault="True" HorizontalAlignment="Right" Click="Confirm"/>
+  </StackPanel>
+</Window>

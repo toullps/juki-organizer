@@ -1,0 +1,11 @@
+<UserControl x:Class="Lume.Desktop.Widgets.ClockCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Border Style="{DynamicResource Card}" MinWidth="340" MinHeight="136">
+    <StackPanel VerticalAlignment="Center" TextElement.Foreground="{DynamicResource TextBrush}">
+      <TextBlock Text="{Binding Time}" FontSize="88" FontWeight="Light" FontFamily="{DynamicResource DisplayFont}"
+                 Typography.NumeralAlignment="Tabular" LineHeight="94" LineStackingStrategy="BlockLineHeight"/>
+      <TextBlock Text="{Binding Date}" FontSize="17" Foreground="{DynamicResource Text2Brush}" Margin="4,0,0,0"/>
+    </StackPanel>
+  </Border>
+</UserControl>

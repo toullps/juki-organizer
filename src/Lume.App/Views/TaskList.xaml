@@ -1,0 +1,77 @@
+<UserControl x:Class="Lume.Desktop.Views.TaskList"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <UserControl.Resources>
+    <DataTemplate x:Key="Row">
+      <Grid Margin="0,3" Background="Transparent" x:Name="row">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Grid.ContextMenu>
+          <ContextMenu>
+            <MenuItem Header="Detalhes…" Command="{Binding Details}"/>
+            <MenuItem Header="Adiar para amanhã" Command="{Binding Tomorrow}"/>
+            <MenuItem Header="Trazer para hoje" Command="{Binding ForToday}"/>
+            <MenuItem Header="Tirar a data" Command="{Binding NoDate}"/>
+            <Separator/>
+            <MenuItem Header="{Binding PinLabel}" Command="{Binding Pin}"/>
+            <MenuItem Header="Subir" Command="{Binding Up}"/>
+            <MenuItem Header="Descer" Command="{Binding Down}"/>
+            <Separator/>
+            <MenuItem Header="Arquivar" Command="{Binding Archive}"/>
+          </ContextMenu>
+        </Grid.ContextMenu>
+        <Button Command="{Binding Toggle}" AutomationProperties.Name="{Binding CheckName}" ToolTip="{Binding CheckName}"
+                Width="30" Height="30" Padding="0" VerticalAlignment="Top">
+          <Border Width="19" Height="19" CornerRadius="10" BorderThickness="1.5" BorderBrush="{DynamicResource Text2Brush}">
+            <TextBlock Text="{Binding CheckGlyph}" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentBrush}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </Button>
+        <Button Grid.Column="1" Command="{Binding Details}" HorizontalContentAlignment="Left" Padding="6,3">
+          <StackPanel HorizontalAlignment="Left">
+            <TextBlock Text="{Binding Title}" TextDecorations="{Binding Decoration}" TextTrimming="CharacterEllipsis" FontSize="15"/>
+            <TextBlock Text="{Binding Meta}" Visibility="{Binding MetaVisibility}" FontSize="12" Foreground="{DynamicResource Text2Brush}"/>
+          </StackPanel>
+        </Button>
+        <Button Grid.Column="2" x:Name="later" Style="{DynamicResource IconButton}" Content="&#xE72A;" Command="{Binding Tomorrow}"
+                ToolTip="Adiar para amanhã" AutomationProperties.Name="{Binding TomorrowName}" Opacity="0"/>
+        <Button Grid.Column="3" x:Name="more" Style="{DynamicResource IconButton}" Content="&#xE712;" ToolTip="Mais ações"
+                AutomationProperties.Name="Mais ações" Click="OpenMenu" Opacity="0"/>
+      </Grid>
+      <DataTemplate.Triggers>
+        <Trigger SourceName="row" Property="IsMouseOver" Value="True">
+          <Setter TargetName="later" Property="Opacity" Value="1"/><Setter TargetName="more" Property="Opacity" Value="1"/>
+        </Trigger>
+        <Trigger SourceName="row" Property="IsKeyboardFocusWithin" Value="True">
+          <Setter TargetName="later" Property="Opacity" Value="1"/><Setter TargetName="more" Property="Opacity" Value="1"/>
+        </Trigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </UserControl.Resources>
+  <StackPanel TextElement.Foreground="{DynamicResource TextBrush}">
+    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource Row}" Focusable="False"/>
+    <TextBlock Text="Nada por aqui." Visibility="{Binding EmptyVisibility}" Foreground="{DynamicResource Text2Brush}" Margin="4,10"/>
+    <Button Content="{Binding MoreText}" Command="{Binding SeeAll}" Visibility="{Binding MoreVisibility}" HorizontalAlignment="Left"
+            Foreground="{DynamicResource AccentBrush}"/>
+    <Expander Header="{Binding OverdueHeader}" Visibility="{Binding OverdueVisibility}" Foreground="{DynamicResource Text2Brush}" Margin="0,4">
+      <ItemsControl ItemsSource="{Binding OverdueRows}" ItemTemplate="{StaticResource Row}" Focusable="False"/>
+    </Expander>
+    <Grid Margin="0,8,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <TextBox x:Name="NewTask" Text="{Binding NewTitle, UpdateSourceTrigger=PropertyChanged}" FontSize="15" AutomationProperties.Name="Adicionar tarefa">
+        <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding Add}"/></TextBox.InputBindings>
+      </TextBox>
+      <TextBlock Text="Adicionar tarefa" IsHitTestVisible="False" Margin="12,0" VerticalAlignment="Center" FontSize="15"
+                 Foreground="{DynamicResource Text2Brush}" Visibility="{Binding PlaceholderVisibility}"/>
+      <Button Grid.Column="1" Style="{DynamicResource IconButton}" Content="&#xE787;" Command="{Binding AddDetailed}" Margin="4,0,0,0"
+              ToolTip="Data, hora, prioridade e notas" AutomationProperties.Name="Detalhes da nova tarefa"/>
+    </Grid>
+    <DockPanel Visibility="{Binding UndoVisibility}" Margin="4,6,0,0">
+      <Button DockPanel.Dock="Right" Content="Desfazer" Command="{Binding Undo}" Visibility="{Binding UndoButtonVisibility}" Foreground="{DynamicResource AccentBrush}"/>
+      <TextBlock Text="{Binding UndoText}" VerticalAlignment="Center" FontSize="13" AutomationProperties.LiveSetting="Polite"/>
+    </DockPanel>
+    <TextBlock Text="{Binding SyncText}" Visibility="{Binding SyncVisibility}" TextWrapping="Wrap" FontSize="12" Margin="4,6,0,0"
+               Foreground="{DynamicResource Text2Brush}"/>
+  </StackPanel>
+</UserControl>

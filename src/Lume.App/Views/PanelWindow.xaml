@@ -1,0 +1,95 @@
+<Window x:Class="Lume.Desktop.Views.PanelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Lume.Desktop.Views"
+        Width="980" Height="680" MinWidth="560" MinHeight="420" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource SurfaceBrush}" FontFamily="{DynamicResource UiFont}" FontSize="15"
+        TextElement.Foreground="{DynamicResource TextBrush}">
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition x:Name="NavColumn" Width="196"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel x:Name="Nav" Margin="10,18"/>
+    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+      <Grid Margin="28,24" MaxWidth="640" HorizontalAlignment="Left">
+
+        <StackPanel x:Name="aparencia" MinWidth="300">
+          <TextBlock Text="Aparência" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,14"/>
+          <TextBlock Text="Tema Lago. As mudanças aparecem direto na área de trabalho." Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap"/>
+          <TextBlock Text="Lado do relógio e Hoje" Margin="0,16,0,2"/>
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="Left1" Content="À esquerda" GroupName="side" Click="SideClick"/>
+            <RadioButton x:Name="Right1" Content="À direita" GroupName="side" Click="SideClick"/>
+          </StackPanel>
+          <TextBlock Text="Tamanho do texto" Margin="0,16,0,2"/>
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Content="Menor" Tag="0.9" GroupName="scale" Click="ScaleClick" x:Name="S09"/>
+            <RadioButton Content="Normal" Tag="1" GroupName="scale" Click="ScaleClick" x:Name="S10"/>
+            <RadioButton Content="Grande" Tag="1.15" GroupName="scale" Click="ScaleClick" x:Name="S115"/>
+            <RadioButton Content="Maior" Tag="1.3" GroupName="scale" Click="ScaleClick" x:Name="S13"/>
+          </StackPanel>
+          <CheckBox x:Name="SolidBox" Content="Painéis sólidos (sem transparência)" Click="OptionClick" Margin="0,16,0,6"/>
+          <CheckBox x:Name="Hours24" Content="Relógio de 24 horas" Click="OptionClick"/>
+          <CheckBox x:Name="Seconds" Content="Mostrar segundos" Click="OptionClick"/>
+          <CheckBox x:Name="Magnify" Content="Ampliar ícones do dock ao passar o mouse" Click="OptionClick"/>
+        </StackPanel>
+
+        <StackPanel x:Name="widgets" MinWidth="420">
+          <TextBlock Text="Widgets" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,14"/>
+          <StackPanel x:Name="WidgetList"/>
+          <Button Content="Editar posição no desktop" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="EditClick"/>
+        </StackPanel>
+
+        <StackPanel x:Name="tarefas" Width="520">
+          <TextBlock Text="Tarefas" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,10"/>
+          <WrapPanel x:Name="Filters" Margin="0,0,0,8">
+            <Button Content="Hoje" Tag="Hoje" Click="FilterClick"/>
+            <Button Content="Próximas" Tag="Proximas" Click="FilterClick"/>
+            <Button Content="Sem data" Tag="SemData" Click="FilterClick"/>
+            <Button Content="Concluídas" Tag="Concluidas" Click="FilterClick"/>
+          </WrapPanel>
+          <views:TaskList x:Name="FullList"/>
+        </StackPanel>
+
+        <StackPanel x:Name="dock" MinWidth="420">
+          <TextBlock Text="Dock" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <TextBlock Text="Você também pode arrastar arquivos e atalhos para cima do dock. Desafixar nunca apaga o arquivo."
+                     TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"/>
+          <WrapPanel Margin="0,12">
+            <Button Content="Adicionar aplicativo" Style="{DynamicResource Primary}" Click="AddApp" Margin="0,0,8,0"/>
+            <Button Content="Adicionar pasta" Click="AddFolder"/>
+            <Button Content="Adicionar link" Click="AddLink"/>
+          </WrapPanel>
+          <StackPanel x:Name="DockList"/>
+        </StackPanel>
+
+        <StackPanel x:Name="juki" MinWidth="360">
+          <TextBlock Text="Juki Organizer" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,6"/>
+          <TextBlock x:Name="JukiStatusText" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"/>
+          <StackPanel x:Name="LoginForm" Width="340" HorizontalAlignment="Left" Margin="0,14,0,0">
+            <TextBlock Text="E-mail do Juki" Margin="0,0,0,4"/>
+            <TextBox x:Name="Email" AutomationProperties.Name="E-mail"/>
+            <TextBlock Text="Senha" Margin="0,10,0,4"/>
+            <PasswordBox x:Name="Password" AutomationProperties.Name="Senha"/>
+            <TextBlock Text="A senha não é guardada. Só a sessão, protegida pelo Windows." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Text2Brush}" Margin="0,6"/>
+            <Button x:Name="LoginButton" Content="Entrar" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Click="Login"/>
+          </StackPanel>
+          <WrapPanel x:Name="Connected" Margin="0,14,0,0">
+            <Button Content="Sincronizar agora" Style="{DynamicResource Primary}" Click="SyncNow" Margin="0,0,8,0"/>
+            <Button Content="Abrir o Juki no navegador" Click="OpenSite"/>
+            <Button Content="Desconectar" Click="Logout"/>
+          </WrapPanel>
+        </StackPanel>
+
+        <StackPanel x:Name="ajustes" MinWidth="360">
+          <TextBlock Text="Ajustes" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,14"/>
+          <CheckBox x:Name="Autostart" Content="Iniciar com o Windows" Click="AutostartClick"/>
+          <WrapPanel Margin="0,10">
+            <Button Content="Recuperar janelas" Click="RecoverClick"/>
+            <Button Content="Abrir pasta de dados" Click="OpenData"/>
+          </WrapPanel>
+          <TextBlock TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"
+                     Text="Backup: saia pelo ícone da bandeja e copie a pasta de dados. Os lembretes e avisos de foco só funcionam com o app aberto."/>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </Grid>
+</Window>
