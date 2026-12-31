@@ -7,7 +7,9 @@ import { niceTime, relativeDay } from '../core/dates';
 import { newGoal } from '../core/goals';
 import { lastShelf, newMedia, SHELVES } from '../core/library';
 import { useNow, useSettings, useStore } from '../app/store';
-import type { CaptureOptions, Target } from '../app/ui';
+import { useUi, type CaptureOptions, type Target } from '../app/ui';
+import { findLink, restUntil } from '../core/link';
+import { saveLink } from './wishlink';
 import { Button, Field, Pick, Sheet } from '../ui/kit';
 
 const TARGETS: [Target, string][] = [['inbox', 'Só guardar'], ['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['note', 'Anotação'], ['money', 'Gasto'], ['wish', 'Desejo'], ['media', 'Biblioteca'], ['goal', 'Meta']];
@@ -21,7 +23,8 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
   const [to, setTo] = useState<Target>(options.to ?? 'inbox');
   const [more, setMore] = useState(!FIRST.includes(options.to ?? 'inbox'));
   const [shelf, setShelf] = useState(() => lastShelf(store.db));
-  const { shelves } = useSettings();
+  const { shelves, rest } = useSettings();
+  const ui = useUi();
   const [text, setText] = useState('');
   const [plain, setPlain] = useState(false);
   const smart = to === 'task' || to === 'event';
@@ -32,6 +35,7 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
   const save = (e?: FormEvent) => {
     e?.preventDefault();
     if (!text.trim() || (cash && !cash.cents)) return;
+    if (to === 'wish' && findLink(text)) { const id = saveLink(store, text); onClose(); if (id) ui.wish(id); return; }
     const made = store.run((db, c) => {
       switch (to) {
         case 'inbox': return [A.newInbox(c, text)];
@@ -40,7 +44,7 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
         case 'habit': return [A.newHabit(db, c, text)];
         case 'project': return [A.newProject(c, text)];
         case 'money': { const title = cash!.title || 'Gasto'; return [newMoney(c, { title, cents: cash!.cents!, flow: 'out', date: cash!.date, category: guessCategory(db, title) })]; }
-        case 'wish': return [A.newWish(c, text)];
+        case 'wish': return [A.newWish(c, text, { restUntil: restUntil(today, rest) })];
         case 'media': return [newMedia(c, shelf, text)];
         case 'goal': return [newGoal(c, text)];
         case 'note': return [A.newNote(c, text)];

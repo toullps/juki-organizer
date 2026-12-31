@@ -2,6 +2,7 @@ import { addDays, clock, daysBetween, toDay, type Day } from './dates';
 import { habitCounts, itemsOn, lastDay, logId, logOf, occId, occurrenceOf, type TaskItem } from './items';
 import { newGoal } from './goals';
 import { grant, revoke } from './ledger';
+import { findLink, restUntil } from './link';
 import { lastShelf, newMedia } from './library';
 import {
   all, DEFAULT_SETTINGS, get, SETTINGS_ID, settingsOf,
@@ -106,7 +107,7 @@ export function convertInbox(db: Db, c: Ctx, item: Inbox, to: ConvertTo, date?: 
     : to === 'event' ? newEvent(c, title, date ?? c.today, { note: rest })
       : to === 'project' ? { ...newProject(c, title), description: rest }
         : to === 'habit' ? newHabit(db, c, title)
-          : to === 'wish' ? newWish(c, title, { why: rest })
+          : to === 'wish' ? newWish(c, title, { why: rest, link: findLink(item.text), restUntil: restUntil(c.today, settingsOf(db).rest) })
           : to === 'goal' ? { ...newGoal(c, title), why: rest }
           : to === 'media' ? { ...newMedia(c, lastShelf(db), title), note: rest }
           : newNote(c, item.text);
