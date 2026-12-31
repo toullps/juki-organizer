@@ -179,6 +179,12 @@ export interface Money extends Base {
   cardId?: string;
   /** Parcelas no cartão. */
   times?: number;
+  /** Mês da primeira fatura, quando veio de uma fatura importada. */
+  bill?: string;
+  /** Parcelas anteriores à primeira fatura trazida: não aparecem. */
+  skip?: number;
+  /** De qual linha da fatura veio, para trazer de novo sem repetir. */
+  src?: { key: string; cents: number };
   rule?: Rule;
   debtId?: string;
   wishId?: string;
@@ -333,6 +339,8 @@ export interface Settings extends Base {
   welcomed?: boolean;
   /** Páginas opcionais que a pessoa ligou. */
   extra: string[];
+  /** K-pop: artistas que a pessoa não quer ver e se aparece na agenda. */
+  kpop?: { off?: string[]; agenda?: boolean };
   shelves: string[];
   remind: Reminders;
   palette: Palette;
@@ -345,7 +353,7 @@ export interface Settings extends Base {
   /** Cartões da tela Hoje, na ordem. Sem isto, valem os do começo. */
   home?: Widget[];
 }
-export type WidgetType = 'start' | 'today' | 'care' | 'calendar' | 'next' | 'projects' | 'memo' | 'timer' | 'photo' | 'quote' | 'clock' | 'count' | 'sticker' | 'media' | 'goals' | 'wish' | 'money' | 'links';
+export type WidgetType = 'start' | 'today' | 'care' | 'calendar' | 'next' | 'projects' | 'memo' | 'timer' | 'photo' | 'quote' | 'clock' | 'count' | 'sticker' | 'media' | 'goals' | 'wish' | 'money' | 'links' | 'kpop';
 export interface Widget {
   id: string; type: WidgetType;
   /** Tamanho em colunas (1 a 4) e linhas (1 a 4). */

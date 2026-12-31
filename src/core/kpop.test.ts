@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import * as A from './actions';
+import { isDay } from './dates';
+import * as K from './kpop';
+import { all, get, type Db, type Rec } from './model';
+
+let n = 0;
+const c = A.makeCtx(new Date('2027-01-04T15:00:00'), () => `id${++n}`);
+const put = (db: Db, recs: Rec[]): Db => { const m = new Map(db); for (const r of recs) m.set(r.id, r); return m; };
+const T = '2027-01-04';
+/** O dia e a hora deste computador para um horário de Seul. */
+const here = (iso: string) => { const x = A.makeCtx(new Date(iso)); return { date: x.today, time: x.time }; };
+
+describe('agenda de K-pop', () => {
+  it('tem datas válidas, artistas conhecidos e fonte em tudo', () => {
+    const list = K.kpopItems(new Map());
+    expect(list.length).toBeGreaterThan(100);
+    for (const i of list) { expect(isDay(i.day), i.id).toBe(true); expect(i.src, i.id).toMatch(/^https:/); if (i.end) expect(i.end > i.day, i.id).toBe(true); }
+  });
+  it('acompanhar põe na agenda uma vez só, e dá para voltar atrás', () => {
+    let db: Db = new Map();
+    const find = () => K.kpopItems(db).find((i) => i.id === 'txt-01-07')!;
+    db = put(db, K.toggleFollow(db, c, find()));
+    expect(all(db, 'event')).toMatchObject([{ id: 'kp:txt-01-07', area: 'K-pop', date: '2027-01-07', endDate: '2027-01-08' }]);
+    expect(K.kpopItems(db).filter((i) => i.title === find().title)).toHaveLength(1);
+    db = put(db, K.toggleFollow(db, c, find()));
+    expect(all(db, 'event')).toHaveLength(0);
+    db = put(db, K.toggleFollow(db, c, find()));
+    expect(get(db, 'event', 'kp:txt-01-07')).toBeTruthy();
+  });
+  it('esconde só quando nenhum artista da data interessa', () => {
+    const ids = (off: string[]) => K.kpopItems(put(new Map(), A.saveSettings(new Map(), c, { kpop: { off } }))).map((i) => i.id);
+    expect(ids(['Hyunjin'])).toContain('mag-hyunjin-esquire');
+    expect(ids(['Hyunjin', 'Stray Kids'])).not.toContain('mag-hyunjin-esquire');
+  });
+  it('lê avisos colados e converte o horário da Coreia', () => {
+    expect(K.readNotice('Key on Amazing Saturday January 9, 7:30 PM KST https://x.com/a/1', T)).toEqual({ title: 'Key on Amazing Saturday', link: 'https://x.com/a/1', there: '19:30', ...here('2027-01-09T19:30:00+09:00') });
+    expect(K.readNotice('[270112] ATEEZ no Music Bank 17h KST', T)).toMatchObject({ title: 'ATEEZ no Music Bank', ...here('2027-01-12T17:00:00+09:00') });
+    expect(K.readNotice('백현 1월 20일 오후 6시 컴백 한국시간', T)).toMatchObject(here('2027-01-20T18:00:00+09:00'));
+    expect(K.readNotice('live do Vernon dia 12 às 9h', T)).toEqual({ title: 'live do Vernon', link: undefined, date: '2027-01-12', endDate: undefined, time: '09:00' });
+    expect(K.readNotice('revista do Mingyu 5 de fevereiro', T)).toMatchObject({ date: '2027-02-05' });
+    expect(K.readNotice('Mingyu vai aparecer na TV', T).date).toBeUndefined();
+    expect(K.readNotice('Xiumin no programa às 20h', T).date).toBeUndefined();
+  });
+  it('reconhece artista e tipo', () => {
+    expect(K.whoIn('Stray Kids e Key na TV')).toEqual(['Key', 'Stray Kids']);
+    expect(K.whoIn('monkey vai jaywalking')).toEqual([]);
+    expect(K.guessType('Mingyu na capa da Vogue')).toBe('mag');
+    expect(K.guessType('ATEEZ no Music Bank')).toBe('tv');
+  });
+});
+it('só traz aniversário de quem está na lista de artistas', () => {
+  for (const i of K.kpopItems(new Map()).filter((x) => x.type === 'bday')) expect(K.ARTISTS).toContain(i.title.replace('Aniversário do ', ''));
+});

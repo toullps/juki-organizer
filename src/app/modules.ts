@@ -16,6 +16,7 @@ export const MODULES: Module[] = [
   { id: 'estudos', path: '/estudos', name: 'Estudos', icon: 'estudos', optional: true },
   { id: 'trabalho', path: '/trabalho', name: 'Trabalho', icon: 'trabalho', optional: true },
   { id: 'biblioteca', path: '/biblioteca', name: 'Biblioteca', icon: 'biblioteca' },
+  { id: 'kpop', path: '/kpop', name: 'K-pop', icon: 'musica' },
   { id: 'wishlist', path: '/wishlist', name: 'Wishlist', icon: 'desejo' },
   { id: 'loja', path: '/loja', name: 'Loja', icon: 'loja' },
   { id: 'notas', path: '/notas', name: 'Anotações', icon: 'nota' },

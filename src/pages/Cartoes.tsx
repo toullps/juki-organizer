@@ -6,6 +6,7 @@ import { parseCapture } from '../core/capture';
 import { addDays, addMonths, daysBetween, longDay, MONTHS, monthStart, niceTime, range, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { goalProgress } from '../core/goals';
 import { deadlinesOn, eventsOn, habitCounts, habitsOn, itemsOn, logOf, nextEvent, projectDeadlinesOn, projectProgress } from '../core/items';
+import { kpopItems, upcoming } from '../core/kpop';
 import { active, where } from '../core/library';
 import { brl, nextDue, overview } from '../core/money';
 import { all, type Energy, type Habit, type Mode, type Widget, type WidgetType } from '../core/model';
@@ -17,6 +18,7 @@ import { AutoText, Button, Check, Icon, Pick, Ring } from '../ui/kit';
 import { usePhoto } from '../ui/photos';
 import { Pixel } from '../ui/pixel';
 import { Chooser, Cover } from './Biblioteca';
+import { KpopRow } from './Kpop';
 import { TaskList } from './parts';
 import { WishPic } from './Wishlist';
 
@@ -119,6 +121,12 @@ function Wishes() {
   const list = all(db, 'wish').filter((w) => w.status === 'want').sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
   return <><Head title="Wishlist"><More to="/wishlist" /></Head>{list.length ? <ul className="wants">{list.map((w) => <li key={w.id}><button type="button" onClick={() => ui.wish(w.id)}><WishPic wish={w} /><span>{w.title}</span></button></li>)}</ul> : <p className="fine">Nenhum desejo guardado.</p>}</>;
 }
+function KpopNext() {
+  const db = useDb();
+  const { today } = useNow();
+  const list = upcoming(kpopItems(db), today).slice(0, 3);
+  return <><Head title="K-pop"><More to="/kpop" /></Head>{list.length ? <ul className="rows">{list.map((i) => <KpopRow key={i.id} item={i} bare />)}</ul> : <p className="fine">Nenhuma data por enquanto.</p>}</>;
+}
 function MoneyLeft() {
   const db = useDb();
   const { today } = useNow();
@@ -170,7 +178,7 @@ function Timer() {
 }
 
 const VIEWS: Record<WidgetType, (p: Props) => ReactNode> = {
-  start: ({ now }) => <Spot key={now.minutes ?? 0} {...now} />, today: Today, care: Care, calendar: Calendar, next: Next, projects: Projects, goals: Goals, media: Library, wish: Wishes, money: MoneyLeft,
+  start: ({ now }) => <Spot key={now.minutes ?? 0} {...now} />, today: Today, care: Care, calendar: Calendar, next: Next, projects: Projects, goals: Goals, media: Library, wish: Wishes, money: MoneyLeft, kpop: KpopNext,
   memo: Memo, photo: Photo, quote: Quote, clock: Clock, count: Count, links: Links, timer: Timer, sticker: ({ w }) => <Pixel name={w.sticker} />,
 };
 export function Body(p: Props) { const View = VIEWS[p.w.type]; return <View {...p} />; }

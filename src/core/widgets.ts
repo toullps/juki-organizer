@@ -27,6 +27,7 @@ export const GROUPS: [string, WidgetInfo[]][] = [
     { type: 'projects', name: 'Projetos', hint: 'Os três mais recentes', w: 2, h: 1, needs: 'projetos' },
     { type: 'goals', name: 'Metas', hint: 'Como estão indo', w: 2, h: 1, needs: 'metas' },
     { type: 'media', name: 'Lendo, vendo e jogando', hint: 'O que está em andamento na biblioteca', w: 2, h: 1, needs: 'biblioteca' },
+    { type: 'kpop', name: 'K-pop', hint: 'O que vem aí dos seus artistas', w: 2, h: 1, needs: 'kpop' },
     { type: 'wish', name: 'Wishlist', hint: 'Seus desejos favoritos', w: 2, h: 1, needs: 'wishlist' },
     { type: 'money', name: 'Dinheiro', hint: 'Quanto deve sobrar no mês', w: 1, h: 1, needs: 'dinheiro' },
     { type: 'count', name: 'Falta quanto', hint: 'Dias até um show, uma viagem, uma estreia', w: 1, h: 1, many: true },
