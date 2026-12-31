@@ -5,5 +5,10 @@ import './styles.css';
 import './themes.css';
 import { App } from './app/App';
 
+// No iPhone e iPad, tocar num campo com letra pequena aproxima a tela sozinho. Isso evita, e o zoom com dois dedos continua.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) {
+  document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
+}
+
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js'); });
