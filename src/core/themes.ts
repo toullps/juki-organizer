@@ -1,5 +1,6 @@
+import { addDays, type Day } from './dates';
 import { balance } from './ledger';
-import { settingsOf, type Backdrop, type Charm, type Db, type Palette } from './model';
+import { settingsOf, type Backdrop, type Charm, type Db, type Palette, type Settings } from './model';
 import { levelOf } from './progress';
 
 export interface Look<T> { id: T; name: string; level: number }
@@ -9,3 +10,17 @@ export const BACKDROPS: Look<Backdrop>[] = [{ id: 'fitas', name: 'Degradê', lev
 export const CHARMS: Look<Charm>[] = [{ id: 'tulipa', name: 'Tulipa', level: 1 }, { id: 'laco', name: 'Laço', level: 1 }, { id: 'coracao', name: 'Coração', level: 3 }, { id: 'flor', name: 'Flor', level: 5 }, { id: 'lua', name: 'Lua', level: 6 }];
 /** Quem desliga XP e pontos fica com tudo aberto. */
 export const isOpen = (db: Db, l: Look<unknown>): boolean => !settingsOf(db).game || levelOf(balance(db).xp).n >= l.level;
+
+/** Nome do período em que estamos: um dia claro ou a noite que começou naquele dia. */
+const turnOf = (day: Day, time: string) => (time < '06:00' ? `noite ${addDays(day, -1)}` : time < '18:00' ? `dia ${day}` : `noite ${day}`);
+const night = (time: string) => time >= '18:00' || time < '06:00';
+export function isDark(s: Settings, day: Day, time: string): boolean {
+  if (s.theme !== 'auto') return s.theme === 'dark';
+  return s.flip?.turn === turnOf(day, time) ? s.flip.dark : night(time);
+}
+/** Botão da lua. No automático, a troca acaba sozinha na próxima virada; no fixo, troca o fixo. */
+export function flipTheme(s: Settings, day: Day, time: string): Partial<Settings> {
+  const dark = !isDark(s, day, time);
+  if (s.theme !== 'auto') return { theme: dark ? 'dark' : 'light' };
+  return { flip: dark === night(time) ? undefined : { dark, turn: turnOf(day, time) } };
+}

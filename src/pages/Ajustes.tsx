@@ -7,7 +7,7 @@ import { balance } from '../core/ledger';
 import { all, settingsOf, type Rec, type Reward, type Settings } from '../core/model';
 import { cloud } from '../data/cloud';
 import { Local } from '../data/local';
-import { isOn, MODULES, toggleModule } from '../app/modules';
+import { canUse, isOn, menuOf, raise, toggleModule } from '../app/modules';
 import { useDb, useSettings, useSnap, useStore } from '../app/store';
 import { AutoText, Button, Card, Field, Icon, Pick, Toggle } from '../ui/kit';
 import { PhotoPicker } from '../ui/photos';
@@ -53,8 +53,6 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
   const [leaving, setLeaving] = useState(false);
   const save = (f: Partial<Settings>, m?: string) => store.run((d, c) => A.saveSettings(d, c, f), m);
   const trash = [...db.values()].filter((r) => r.deletedAt && NAMES[r.kind]).sort((a, b) => b.deletedAt!.localeCompare(a.deletedAt!));
-  const order = [...MODULES].filter((m) => !m.fixed).sort((a, b) => { const i = (id: string) => { const n = s.order.indexOf(id); return n < 0 ? 100 + MODULES.findIndex((x) => x.id === id) : n; }; return i(a.id) - i(b.id); });
-  const swap = (n: number) => { const ids = order.map((m) => m.id); [ids[n - 1], ids[n]] = [ids[n], ids[n - 1]]; save({ order: ids }); };
   const download = () => {
     const blob = new Blob([JSON.stringify(makeBackup(store.db, new Date().toISOString()))], { type: 'application/json' });
     const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `organizador-${toDay(new Date())}.json` });
@@ -80,7 +78,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
     <>
       <PageTitle icon="ajustes" title="Ajustes" />
       <Card title="Conforto"><div className="stack">
-        <Field label="Tema">{() => <Pick label="Tema" value={s.theme} options={[['auto', 'Claro de dia, escuro à noite'], ['light', 'Claro'], ['dark', 'Escuro']]} onPick={(theme) => save({ theme })} />}</Field>
+        <Field label="Tema">{() => <Pick label="Tema" value={s.theme} options={[['auto', 'Claro de dia, escuro à noite'], ['light', 'Claro'], ['dark', 'Escuro']]} onPick={(theme) => save({ theme, flip: undefined })} />}</Field>
         <Field label="Tamanho do texto">{() => <Pick label="Tamanho do texto" value={s.text} options={[['normal', 'Normal'], ['large', 'Grande'], ['larger', 'Maior']]} onPick={(text) => save({ text })} />}</Field>
         {fine && <Field label="Tamanho do app neste computador" hint="Muda letras, cartões e agenda de uma vez">{() => <Pick label="Tamanho do app neste computador" value={size} options={SIZES} onPick={(v) => { if (v) { saveSize(v); setSize(v); } }} />}</Field>}
         <Field label="Contraste">{() => <Pick label="Contraste" value={s.contrast} options={[['soft', 'Suave'], ['strong', 'Forte']]} onPick={(contrast) => save({ contrast })} />}</Field>
@@ -108,7 +106,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         <Field label="Coleções da biblioteca" hint="As suas, separadas por vírgula">{(x) => <AutoText id={x} value={s.shelves.join(', ')} onSave={(v) => save({ shelves: [...new Set(v.split(',').map((a) => a.trim()).filter(Boolean))] })} />}</Field>
         <Field label="Áreas da vida" hint="Separe por vírgula">{(x) => <AutoText id={x} value={s.areas.join(', ')} onSave={(v) => save({ areas: [...new Set(['Casa', ...v.split(',').map((a) => a.trim()).filter(Boolean)])] })} />}</Field>
       </div></Card>
-      <Card title="Menu"><ul className="rows">{order.map((m, n) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button kind="text" className="mini" disabled={n === 0} aria-label={`Subir ${m.name}`} onClick={() => swap(n)}>↑</Button><Button kind="text" className="mini" aria-label={`${isOn(m, s) ? 'Esconder' : 'Mostrar'} ${m.name}`} onClick={() => save(toggleModule(m, s))}>{isOn(m, s) ? 'esconder' : 'mostrar'}</Button></li>)}</ul></Card>
+      <Card title="Menu"><div className="stack">{menuOf(s).map(({ name, on, off }) => <div key={name}>{name && <h3>{name}</h3>}<ul className="rows">{[...on, ...off].map((m) => { const at = on.indexOf(m); return <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b>{canUse(m, s) ? <>{at > 0 && <Button kind="text" className="mini" aria-label={`Subir ${m.name}`} onClick={() => save(raise(m, s))}>↑</Button>}<Button kind="text" className="mini" aria-label={`${isOn(m, s) ? 'Esconder' : 'Mostrar'} ${m.name}`} onClick={() => save(toggleModule(m, s))}>{isOn(m, s) ? 'esconder' : 'mostrar'}</Button></> : <small>precisa de XP e pontos</small>}</li>; })}</ul></div>)}</div></Card>
       <Card title="XP e pontos"><div className="stack">
         <Toggle label="Usar XP e pontos" hint="Desligar não apaga o que já ganhou" on={s.game} onChange={(game) => save({ game })} />
         {s.game && <div className="rewards">{REWARDS.map(([k, n]) => <Field key={k} label={n}>{(x) => <input id={x} type="number" min={0} max={1000} value={s.rewards[k]} onChange={(e) => save({ rewards: { ...settingsOf(store.db).rewards, [k]: Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0))) } })} />}</Field>)}</div>}

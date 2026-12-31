@@ -21,13 +21,33 @@ export const MODULES: Module[] = [
   { id: 'loja', path: '/loja', name: 'Loja', icon: 'loja' },
   { id: 'pontos', path: '/evolucao', name: 'Evolução', icon: 'pontos' },
 ];
+/** Os grupos do menu. A ordem escolhida pela pessoa vale dentro de cada um. */
+export const GROUPS: [string, string[]][] = [['', ['hoje', 'notas', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['kpop', 'biblioteca', 'wishlist', 'loja', 'pontos']]];
+/** A loja só existe com XP e pontos ligados. */
+export const canUse = (m: Module, s: Settings) => m.id !== 'loja' || s.game;
 export const isOn = (m: Module, s: Settings) => !!m.fixed || (m.optional ? s.extra.includes(m.id) : !s.hidden.includes(m.id));
 /** Liga ou desliga uma página do menu. Nada dentro dela é apagado. */
 export function toggleModule(m: Module, s: Settings): Partial<Settings> {
   const flip = (list: string[]) => (list.includes(m.id) ? list.filter((x) => x !== m.id) : [...list, m.id]);
   return m.optional ? { extra: flip(s.extra) } : { hidden: flip(s.hidden) };
 }
-export function modulesOf(s: Settings): Module[] {
+const groupOf = (m: Module) => GROUPS.findIndex(([, ids]) => ids.includes(m.id));
+/** Todas as páginas, também as desligadas, na ordem do menu. */
+function ordered(s: Settings): Module[] {
   const rank = (m: Module) => { const n = s.order.indexOf(m.id); return n < 0 ? 100 + MODULES.indexOf(m) : n; };
-  return [...MODULES].sort((a, b) => Number(!!b.fixed) - Number(!!a.fixed) || rank(a) - rank(b)).filter((m) => isOn(m, s) && (m.id !== 'loja' || s.game));
+  return [...MODULES].sort((a, b) => Number(!!b.fixed) - Number(!!a.fixed) || groupOf(a) - groupOf(b) || rank(a) - rank(b));
+}
+export const modulesOf = (s: Settings): Module[] => ordered(s).filter((m) => isOn(m, s) && canUse(m, s));
+/** Para Ajustes: cada grupo com as páginas do menu primeiro e as desligadas no fim. */
+export const menuOf = (s: Settings): { name: string; on: Module[]; off: Module[] }[] => GROUPS.map(([name, ids]) => {
+  const list = ordered(s).filter((m) => !m.fixed && ids.includes(m.id)), on = list.filter((m) => isOn(m, s) && canUse(m, s));
+  return { name, on, off: list.filter((m) => !on.includes(m)) };
+});
+/** Sobe uma página acima da anterior que aparece no menu. */
+export function raise(m: Module, s: Settings): Partial<Settings> {
+  const on = menuOf(s).find((g) => g.on.includes(m))?.on ?? [], above = on[on.indexOf(m) - 1];
+  if (!above) return {};
+  const ids = ordered(s).filter((x) => !x.fixed && x.id !== m.id).map((x) => x.id);
+  ids.splice(ids.indexOf(above.id), 0, m.id);
+  return { order: ids };
 }
