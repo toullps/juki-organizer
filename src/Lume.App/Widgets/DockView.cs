@@ -436,6 +436,7 @@ public sealed class DockView : Grid
     /// <summary>Medidas para as capturas: centro dos ícones em relação ao centro da barra e glifos que faltam na fonte.</summary>
     public IEnumerable<string> LayoutReport()
     {
+        UpdateLayout(); // mede depois de a dock remontada ser posicionada
         var middle = _card.TranslatePoint(new Point(0, _card.ActualHeight / 2), this).Y;
         new Typeface("Segoe MDL2 Assets").TryGetGlyphTypeface(out var font);
         foreach (var slot in _slots)
