@@ -1,8 +1,8 @@
 # Limitações e pendências
 
 ## Não verificado
-- O projeto visual (`src/Lume.App`) **ainda não foi compilado nem executado em Windows**.
-  Só o núcleo (`Lume.Core`) foi compilado e testado (14 testes, em Linux).
+- O app compila no Windows (GitHub Actions), mas **ainda não foi aberto num PC**.
+  Os 14 testes do núcleo passam em Linux e Windows.
 - O `winsqlite3.dll` do Windows e o DPAPI não foram exercitados.
 - A sincronização foi testada contra uma imitação do Supabase, não contra a conta real.
 - Win+D, Alt+Tab, reinício do Explorer, várias telas e escalas: a verificar.

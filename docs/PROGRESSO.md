@@ -17,9 +17,8 @@ Atualizado em 31/12/2026.
 - Juki: login, cache, fila offline, gravação com controle de versão, cópias de recuperação.
 
 ## Estado real
-- Núcleo: compila, 14/14 testes. **App WPF: escrito, nunca compilado** (ambiente Linux sem os pacotes da Microsoft).
-- Próximo passo: compilar (`compilar.cmd` no PC, ou o workflow `.github/workflows/lume.yml`), corrigir erros,
-  rodar `docs/ROTEIRO-TESTE.md`.
+- Núcleo: compila, 14/14 testes. **App WPF: compila no Windows pelo GitHub Actions; ainda não foi executado.**
+- Próximo passo: baixar o artefato `Lume-win-x64` do workflow, abrir no PC e rodar `docs/ROTEIRO-TESTE.md`.
 
 ## Decisões
 - Sem pacotes de terceiros: SQLite do Windows via P/Invoke; MVVM próprio; testes em console.
