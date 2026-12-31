@@ -494,7 +494,7 @@ public sealed class Shell : IDisposable
         {
             Settings.CloseHintShown = true;
             Save();
-            _tray.Notify("Os widgets continuam na área de trabalho. Para sair, use o menu deste ícone.");
+            _tray?.Notify("Os widgets continuam na área de trabalho. Para sair, use o menu deste ícone.");
         }
     }
 
@@ -520,7 +520,7 @@ public sealed class Shell : IDisposable
     // ---------- capturas da compilação ----------
     public void Preview(Action<string, FrameworkElement> shot)
     {
-        Settings.FirstRunDone = true;
+        Settings.FirstRunDone = Settings.CloseHintShown = true;
         foreach (var exe in new[] { "explorer.exe", @"System32\notepad.exe", @"System32\cmd.exe", @"System32\mspaint.exe" })
         {
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), exe);
