@@ -125,7 +125,7 @@ function KpopNext() {
   const db = useDb();
   const { today } = useNow();
   const list = upcoming(kpopItems(db), today).slice(0, 3);
-  return <><Head title="K-pop"><More to="/kpop" /></Head>{list.length ? <ul className="rows">{list.map((i) => <KpopRow key={i.id} item={i} bare />)}</ul> : <p className="fine">Nenhuma data por enquanto.</p>}</>;
+  return <><Head title="K-pop"><More to="/kpop" /></Head>{list.length ? <ul className="rows">{list.map((i) => <KpopRow key={i.id} item={i} />)}</ul> : <p className="fine">Nenhuma data por enquanto.</p>}</>;
 }
 function MoneyLeft() {
   const db = useDb();

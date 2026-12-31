@@ -75,7 +75,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
   return (
-    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : 'outra'}>
+    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' ? 'kpop' : 'outra'}>
       <aside>
         <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}><Icon name="tulipa" /></span><b>Meu 2027</b></Link>
           <button type="button" className="icon-btn" aria-label="+ Anotar" title="Anotar" onClick={() => ui.capture()}><Icon name="nota" /></button></div>

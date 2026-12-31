@@ -156,7 +156,7 @@ export interface Ledger extends Base {
   points: number;
 }
 /** Foto escolhida pela pessoa para um lugar do app, já reduzida. */
-export type PhotoSlot = 'topo' | 'menu' | 'cartao' | `w-${string}`;
+export type PhotoSlot = 'topo' | 'menu' | 'cartao' | `w-${string}` | `k-${string}`;
 export interface Photo extends Base {
   kind: 'photo';
   slot: PhotoSlot;
@@ -339,8 +339,8 @@ export interface Settings extends Base {
   welcomed?: boolean;
   /** Páginas opcionais que a pessoa ligou. */
   extra: string[];
-  /** K-pop: artistas que a pessoa não quer ver e se aparece na agenda. */
-  kpop?: { off?: string[]; agenda?: boolean };
+  /** K-pop: artistas que a pessoa não quer ver. */
+  kpop?: { off?: string[] };
   shelves: string[];
   remind: Reminders;
   palette: Palette;
@@ -387,6 +387,8 @@ export function get<K extends Kind>(db: Db, kind: K, id: string | undefined): Of
   return r && r.kind === kind && !r.deletedAt ? (r as Of<K>) : undefined;
 }
 
+/** Área dos compromissos dos artistas. Eles têm calendário próprio e não entram na agenda. */
+export const KPOP = 'K-pop';
 export const SETTINGS_ID = 'settings';
 export const START: Day = '2027-01-01';
 export const DEFAULT_SETTINGS: Settings = {

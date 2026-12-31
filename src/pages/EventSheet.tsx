@@ -2,7 +2,7 @@ import * as A from '../core/actions';
 import { guessArea, usedAreas } from '../core/category';
 import { addDays, daysBetween } from '../core/dates';
 import { lastDay } from '../core/items';
-import { get, type CalEvent } from '../core/model';
+import { get, KPOP, type CalEvent } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useSettings, useStore } from '../app/store';
 import { usePatch } from '../app/ui';
@@ -30,7 +30,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
           <Field label="Termina">{(x) => <input id={x} type="time" min={e.time} value={e.endTime ?? ''} onChange={(v) => save({ endTime: v.target.value || undefined })} />}</Field>
         </div>
         {e.time && !e.block && <RemindField value={e.remind} standard={remind.before} onPick={(r) => save({ remind: r })} />}
-        <Field label="Área">{() => <Pick label="Área" clearable value={e.area ?? guessArea(db, e.title)} options={usedAreas(db).map((a) => [a, a] as const)} onPick={(area) => save({ area })} />}</Field>
+        {e.area !== KPOP && <Field label="Área">{() => <Pick label="Área" clearable value={e.area ?? guessArea(db, e.title)} options={usedAreas(db).map((a) => [a, a] as const)} onPick={(area) => save({ area })} />}</Field>}
         <details>
           <summary>Mais opções</summary>
           <div className="stack">
