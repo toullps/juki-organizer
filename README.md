@@ -43,6 +43,7 @@ com as 10 últimas versões do Juki antes de cada gravação). Para backup, saia
 O Lume não altera papel de parede, barra de tarefas, plano de energia nem arquivos do sistema.
 
 ## Documentos
+- `docs/PLANO.md` — inventário, ordem, critérios de teste e Discord
 - `docs/PROGRESSO.md` — estado do projeto para continuar em outra sessão
 - `docs/ROTEIRO-TESTE.md` — percurso de aceite no seu PC
 - `docs/LIMITACOES.md` — o que não faz ou ainda não foi verificado

@@ -16,9 +16,13 @@ Atualizado em 31/12/2026.
 - Antecipado: dock, faixa superior (mídia, Hoje, foco, atalhos), iniciar com o Windows.
 - Juki: login, cache, fila offline, gravação com controle de versão, cópias de recuperação.
 
-## Estado real
-- Núcleo: compila, 14/14 testes. **App WPF: compila no Windows pelo GitHub Actions; ainda não foi executado.**
-- Próximo passo: baixar o artefato `Lume-win-x64` do workflow, abrir no PC e rodar `docs/ROTEIRO-TESTE.md`.
+## Estado real (31/12/2026, noite)
+- A usuária abriu a versão 0.1 no PC: relógio, Hoje, dock, faixa e tela do Juki apareceram; a faixa reconheceu
+  um vídeo do Chrome. Spotify e sincronização do Juki não foram testados.
+- Versão atual: música com capa/busca e widget, nova dock, animações, repetição, conflitos avisados,
+  avisos do Windows (experimental). 20/20 testes; compila no Windows; no GitHub Actions o app abriu com dados
+  fictícios e gerou as capturas sem erro. **As capturas ainda não foram vistas** (download bloqueado na sessão).
+- Próximo passo: roteiro de `docs/PLANO.md` no PC.
 
 ## Decisões
 - Sem pacotes de terceiros: SQLite do Windows via P/Invoke; MVVM próprio; testes em console.
@@ -28,7 +32,4 @@ Atualizado em 31/12/2026.
 - Recorrência é porte de `src/domain/recurrence.ts`; se o site mudar, atualizar `Recurrence.cs` e `TaskDocument.cs`.
 
 ## Próximas entregas
-1. Corrigir o que o teste no PC mostrar.
-2. Temas Papel/Ameixa, papel de parede, calendário, fotos, notas, perfis.
-3. Volume na faixa, letras (se houver fonte autorizada), mascote importável.
-4. Do Juki: agenda, shows (contagem), wishlist, leituras ("Continuar"), notas.
+Ver `docs/PLANO.md`.

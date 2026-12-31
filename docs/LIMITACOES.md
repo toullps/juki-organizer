@@ -1,8 +1,8 @@
 # Limitações e pendências
 
 ## Não verificado
-- O app compila no Windows (GitHub Actions), mas **ainda não foi aberto num PC**.
-  Os 14 testes do núcleo passam em Linux e Windows.
+- O app compila no Windows (GitHub Actions), e a versão 0.1 foi aberta num PC; as novidades ainda não.
+  Os 20 testes do núcleo passam em Linux e Windows.
 - O `winsqlite3.dll` do Windows e o DPAPI não foram exercitados.
 - A sincronização foi testada contra uma imitação do Supabase, não contra a conta real.
 - Win+D, Alt+Tab, reinício do Explorer, várias telas e escalas: a verificar.
@@ -16,11 +16,12 @@
 - Rotinas: editar título, hora, prioridade ou notas vale para a série; data vale só para aquela ocorrência.
 - "Fixar" e a ordem manual ficam só neste PC.
 - Dock: ponto de "aberto" só para programas clássicos (.exe ou atalho sem argumentos); apps da Store e PWAs abrem normalmente, sem o ponto.
-- Dock só na parte de baixo, sem ocultação automática.
-- Faixa: sem letras de música nem controle de volume.
+- Dock só na parte de baixo. Não substitui a barra do Windows nem mostra os ícones da bandeja.
+- Música: sem letras nem volume por app; busca depende do player aceitar.
+- Avisos de conversas: experimental; pode não funcionar sem pacote instalado.
 - Foco: não continua se o app for fechado.
 
 ## Ainda não existe
 Temas Papel e Ameixa, papel de parede, calendário, fotos, notas, perfis, mascote, efeitos,
-subtarefas, recorrência criada no Lume, lembretes, hábitos, wishlist, leituras, shows,
+subtarefas, edição de repetição, lembretes, hábitos, wishlist, leituras, shows,
 instalador, exportação/importação.
