@@ -20,14 +20,14 @@ export function MoneySheet({ id, onClose }: { id: string; onClose: () => void })
   const cards = all(db, 'card');
   const locked = M.hasPaidOcc(db, id);
   const cats = [...new Set([...spend, ...(m.category ? [m.category] : [])])];
-  const setCard = (cardId?: string) => save(cardId ? { cardId, paid: false, paidOn: undefined } : { cardId: undefined, times: undefined, ...(m.rule ? {} : { paid: m.date <= today, paidOn: m.date <= today ? m.date : undefined }) });
+  const setCard = (cardId?: string) => save(cardId ? { cardId, bill: undefined, paid: false, paidOn: undefined } : { cardId: undefined, times: undefined, bill: undefined, skip: undefined, src: undefined, ...(m.rule ? {} : { paid: m.date <= today, paidOn: m.date <= today ? m.date : undefined }) });
   return (
     <Sheet title={m.adjust ? 'Acerto do saldo' : m.flow === 'in' ? 'Entrada' : 'Gasto ou conta'} onClose={onClose}>
       <div className="stack">
         <AutoText className="big" aria-label="Nome" required value={m.title} onSave={(title) => save({ title })} />
         <div className="two">
           <Field label="Valor">{(x) => <MoneyInput id={x} value={m.cents} onSave={(v) => v && save({ cents: v })} />}</Field>
-          <Field label={m.cardId ? 'Dia da compra' : m.rule ? 'Primeiro dia' : m.paid ? 'Dia' : m.flow === 'in' ? 'Previsto para' : 'Vence em'}>{(x) => <DateInput id={x} disabled={locked} value={m.date} onPick={(date) => date && save({ date, ...(m.paid ? { paidOn: date } : {}) })} />}</Field>
+          <Field label={m.cardId ? 'Dia da compra' : m.rule ? 'Primeiro dia' : m.paid ? 'Dia' : m.flow === 'in' ? 'Previsto para' : 'Vence em'}>{(x) => <DateInput id={x} disabled={locked} value={m.date} onPick={(date) => date && save({ date, bill: undefined, ...(m.paid ? { paidOn: date } : {}) })} />}</Field>
         </div>
         {!m.adjust && <>
           {!m.cardId && !m.rule && <Toggle label={m.flow === 'in' ? 'Já recebi' : 'Já paguei'} on={!!m.paid} onChange={(paid) => save({ paid, paidOn: paid ? today : undefined })} />}
