@@ -61,12 +61,13 @@ export function notices(db: Db, from: Day, to: Day): Notice[] {
     if (r.summary) add({ ref: `resumo|${day}`, kind: 'summary', at: when(day, r.summaryAt), title: 'Seu dia', body: daySummary(db, day, from) }, true);
     if (r.events) for (const e of eventsOn(db, day)) {
       const before = e.remind ?? r.before;
-      if (!e.time || e.block || before === 'off') continue;
+      // Em vários dias seguidos, só o primeiro avisa.
+      if (!e.time || e.block || before === 'off' || (!e.rule && e.date !== day)) continue;
       add({ ref: `event|${e.id}|${day}|${e.time}`, kind: 'event', at: plus(when(day, e.time), -before), title: e.title, body: before >= 1440 ? `Amanhã às ${niceTime(e.time)}` : `Hoje às ${niceTime(e.time)}` }, true);
     }
     if (r.tasks) for (const i of itemsOn(db, day)) {
       const before = i.task.remind ?? 0;
-      if (i.done || !i.task.time || before === 'off') continue;
+      if (i.done || !i.task.time || before === 'off' || (!i.occ && i.task.date !== day)) continue;
       add({ ref: `task|${i.key}|${day}|${i.task.time}`, kind: 'task', at: plus(when(day, i.task.time), -before), title: i.task.title, body: i.task.firstStep ? `Primeiro, ${i.task.firstStep}` : `Marcada para ${niceTime(i.task.time)}` }, true);
     }
     if (r.habits) for (const h of habitsOn(db, day)) {

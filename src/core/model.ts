@@ -26,6 +26,8 @@ export interface Task extends Base {
   status: TaskStatus;
   /** Quando pretende fazer. */
   date?: Day;
+  /** Último dia, quando ocupa vários dias seguidos. Não vale junto com repetição. */
+  endDate?: Day;
   time?: string;
   /** Até quando precisa estar pronto. */
   deadline?: Day;
@@ -94,6 +96,9 @@ export interface CalEvent extends Base {
   kind: 'event';
   title: string;
   date: Day;
+  /** Último dia, quando ocupa vários dias seguidos. Não vale junto com repetição. */
+  endDate?: Day;
+  area?: string;
   time?: string;
   endTime?: string;
   note?: string;
@@ -151,7 +156,7 @@ export interface Ledger extends Base {
   points: number;
 }
 /** Foto escolhida pela pessoa para um lugar do app, já reduzida. */
-export type PhotoSlot = 'topo' | 'menu' | 'cartao';
+export type PhotoSlot = 'topo' | 'menu' | 'cartao' | `w-${string}`;
 export interface Photo extends Base {
   kind: 'photo';
   slot: PhotoSlot;
@@ -329,6 +334,18 @@ export interface Settings extends Base {
   palette: Palette;
   backdrop: Backdrop;
   charm: Charm;
+  /** Cor escolhida para cada área na agenda. */
+  tones?: Record<string, number>;
+  /** Cartões da tela Hoje, na ordem. Sem isto, valem os do começo. */
+  home?: Widget[];
+}
+export type WidgetType = 'start' | 'today' | 'care' | 'calendar' | 'next' | 'projects' | 'memo' | 'timer' | 'photo' | 'quote' | 'clock' | 'count' | 'sticker' | 'media' | 'goals' | 'wish' | 'money' | 'links';
+export interface Widget {
+  id: string; type: WidgetType;
+  /** Tamanho em colunas (1 a 4) e linhas (1 a 4). */
+  w: number; h: number;
+  text?: string; date?: Day; tone?: number; sticker?: string;
+  links?: { name: string; url: string }[];
 }
 export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings | Photo
   | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review | Nudge;

@@ -4,7 +4,7 @@ import * as A from '../core/actions';
 import { itemByKey, nextStep } from '../core/items';
 import { get } from '../core/model';
 import { useDb, useStore } from '../app/store';
-import { Button, Icon, Pick } from '../ui/kit';
+import { Button, Icon, Pick, Ring } from '../ui/kit';
 import { StepsEditor } from './parts';
 import { usePatch } from '../app/ui';
 
@@ -55,11 +55,11 @@ export function Foco() {
   const step = nextStep(t);
   return (
     <div className="focus">
-      <Icon name="xicara" scale={6} />
+      {!run && <Icon name="xicara" scale={6} />}
       <h1>{t.title}</h1>
       {step && <p className="lead">{over ? 'próximo passo' : 'agora'}: {step}</p>}
       {run ? <>
-        <p className="timer" role="timer" aria-label={over ? 'Tempo terminou' : `Faltam ${clock}`}>{over ? 'Tempo!' : clock}</p>
+        <Ring left={left / (run.minutes * 60_000)}><p className="timer" role="timer" aria-label={over ? 'Tempo terminou' : `Faltam ${clock}`}>{over ? 'Tempo!' : clock}</p><small>de {run.minutes} minutos</small></Ring>
         {over && <p>Como ficou? Parar por aqui também vale.</p>}
         <div className="actions">
           <Button kind="main" onClick={() => finish(true)}>Terminei a tarefa</Button>

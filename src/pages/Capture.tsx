@@ -25,7 +25,7 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
   const [text, setText] = useState('');
   const [plain, setPlain] = useState(false);
   const smart = to === 'task' || to === 'event';
-  const parsed = smart && !plain ? parseCapture(text, today) : { title: text.trim(), date: undefined, time: undefined };
+  const parsed = smart && !plain ? parseCapture(text, today) : { title: text.trim(), date: undefined, endDate: undefined, time: undefined };
   const cash = to === 'money' ? parseMoney(text, today) : undefined;
   const date = parsed.date ?? options.date;
 
@@ -35,8 +35,8 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
     const made = store.run((db, c) => {
       switch (to) {
         case 'inbox': return [A.newInbox(c, text)];
-        case 'task': return [A.newTask(c, parsed.title, { date, time: parsed.time, area: options.area, projectId: options.projectId, goalId: options.goalId, topicId: options.topicId, what: options.what })];
-        case 'event': return [A.newEvent(c, parsed.title, date ?? today, { time: parsed.time, topicId: options.topicId })];
+        case 'task': return [A.newTask(c, parsed.title, { date, endDate: parsed.endDate, time: parsed.time, area: options.area, projectId: options.projectId, goalId: options.goalId, topicId: options.topicId, what: options.what })];
+        case 'event': return [A.newEvent(c, parsed.title, date ?? today, { endDate: parsed.endDate, time: parsed.time, topicId: options.topicId })];
         case 'habit': return [A.newHabit(db, c, text)];
         case 'project': return [A.newProject(c, text)];
         case 'money': { const title = cash!.title || 'Gasto'; return [newMoney(c, { title, cents: cash!.cents!, flow: 'out', date: cash!.date, category: guessCategory(db, title) })]; }
@@ -59,7 +59,7 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
         {!more && <Button kind="text" className="start" onClick={() => setMore(true)}>mais tipos</Button>}
         {to === 'media' && <Field label="Prateleira">{(x) => <select id={x} value={shelf} onChange={(e) => setShelf(e.target.value)}>{[...SHELVES.map((s) => [s.id, s.name]), ...shelves.map((s) => [s, s])].map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>}</Field>}
         {smart && (parsed.date || parsed.time) && (
-          <p className="note">Vou marcar para <b>{relativeDay(date!, today)}{parsed.time ? ` às ${niceTime(parsed.time)}` : ''}</b>. <Button kind="text" onClick={() => setPlain(true)}>Não, deixar no texto</Button></p>
+          <p className="note">Vou marcar para <b>{relativeDay(date!, today)}{parsed.endDate ? ` até ${relativeDay(parsed.endDate, today)}` : ''}{parsed.time ? ` às ${niceTime(parsed.time)}` : ''}</b>. <Button kind="text" onClick={() => setPlain(true)}>Não, deixar no texto</Button></p>
         )}
         {cash && text.trim() && <p className="note">{cash.cents ? <>{cash.title || 'Gasto'}, <b>{brl(cash.cents)}</b>{cash.date ? `, ${relativeDay(cash.date, today)}` : ''}</> : 'Escreva também o valor, como "mercado 45,90".'}</p>}
         <Button kind="main" type="submit" disabled={!text.trim() || (cash && !cash.cents)}>Guardar</Button>

@@ -1,37 +1,39 @@
 import { useState, type CSSProperties } from 'react';
 import * as A from '../core/actions';
-import { addDays, addMonths, daysBetween, longDay, MONTHS, monthStart, niceTime, range, weekday, shortDay, toDay, weekStart, WEEKDAYS, type Day } from '../core/dates';
-import { deadlinesOn, eventsOn, habitsOn, itemsOn, projectDeadlinesOn, type TaskItem } from '../core/items';
+import { addDays, addMonths, daysBetween, isDay, longDay, MONTHS, monthStart, niceTime, range, weekday, shortDay, toDay, weekStart, WEEKDAYS, type Day } from '../core/dates';
+import { categoryOf, MONEY, NONE, PROJECTS, toneOf, TONE_NAMES } from '../core/category';
+import { deadlinesOn, eventsOn, habitsOn, itemsOn, lastDay, projectDeadlinesOn, type TaskItem } from '../core/items';
 import { releasesOn } from '../core/library';
 import { brl, duesOn } from '../core/money';
 import { all, get, type Db } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AutoText, Button, Card, Check, Icon, type IconName } from '../ui/kit';
 import { HabitRow, useTaskActions } from './parts';
 
 type View = 'day' | 'week' | 'month' | 'year';
 type Type = 'event' | 'task' | 'deadline' | 'bill' | 'media';
-interface Entry { id: string; type: Type; title: string; time?: string; end?: string; done?: boolean; block?: boolean; item?: TaskItem; open: () => void }
+interface Entry { id: string; type: Type; title: string; time?: string; end?: string; done?: boolean; block?: boolean; item?: TaskItem; open: () => void; cat: string; /** Período de vários dias. */ from?: Day; to?: Day }
 const ICON: Record<Type, IconName> = { event: 'agenda', task: 'tarefas', deadline: 'meta', bill: 'moeda', media: 'biblioteca' };
 const NAME: Record<Type, string> = { event: 'compromisso', task: 'tarefa', deadline: 'prazo', bill: 'conta', media: 'lançamento' };
 
 /** Lê os registros originais; a agenda não guarda nada próprio. */
 function entries(db: Db, day: Day, types: Type[], ui: ReturnType<typeof useUi>, go: (to: string) => void, today: Day): Entry[] {
   const out: Entry[] = [];
-  if (types.includes('event')) for (const e of eventsOn(db, day)) out.push({ id: e.id, type: 'event', title: e.title, time: e.time, end: e.endTime, block: e.block, open: () => ui.event(e.id) });
-  if (types.includes('task')) for (const i of itemsOn(db, day)) out.push({ id: i.key, type: 'task', title: i.task.title, time: i.task.time, done: i.done, item: i, open: () => ui.task(i.key) });
+  const long = (r: Parameters<typeof lastDay>[0]) => (lastDay(r) !== r.date ? { from: r.date, to: lastDay(r) } : {});
+  if (types.includes('event')) for (const e of eventsOn(db, day)) out.push({ id: e.id, type: 'event', title: e.title, time: e.time, end: e.endTime, block: e.block, open: () => ui.event(e.id), cat: categoryOf(db, e), ...long(e) });
+  if (types.includes('task')) for (const i of itemsOn(db, day)) out.push({ id: i.key, type: 'task', title: i.task.title, time: i.task.time, done: i.done, item: i, open: () => ui.task(i.key), cat: categoryOf(db, i.task), ...long(i.task) });
   if (types.includes('deadline')) {
-    for (const t of deadlinesOn(db, day)) out.push({ id: `d${t.id}`, type: 'deadline', title: t.title, open: () => ui.task(t.id) });
-    for (const p of projectDeadlinesOn(db, day)) out.push({ id: `p${p.id}`, type: 'deadline', title: p.name, open: () => go(`/projetos/${p.id}`) });
+    for (const t of deadlinesOn(db, day)) out.push({ id: `d${t.id}`, type: 'deadline', title: t.title, open: () => ui.task(t.id), cat: categoryOf(db, t) });
+    for (const p of projectDeadlinesOn(db, day)) out.push({ id: `p${p.id}`, type: 'deadline', title: p.name, open: () => go(`/projetos/${p.id}`), cat: PROJECTS });
   }
-  if (types.includes('media')) for (const m of releasesOn(db, day)) out.push({ id: `m${m.id}`, type: 'media', title: m.title, open: () => ui.media(m.id) });
-  if (types.includes('deadline')) for (const g of all(db, 'goal')) if (g.status === 'open' && g.deadline === day) out.push({ id: `g${g.id}`, type: 'deadline', title: g.name, open: () => go(`/metas/${g.id}`) });
+  if (types.includes('media')) for (const m of releasesOn(db, day)) out.push({ id: `m${m.id}`, type: 'media', title: m.title, open: () => ui.media(m.id), cat: 'Lazer' });
+  if (types.includes('deadline')) for (const g of all(db, 'goal')) if (g.status === 'open' && g.deadline === day) out.push({ id: `g${g.id}`, type: 'deadline', title: g.name, open: () => go(`/metas/${g.id}`), cat: g.area ?? NONE });
   if (types.includes('bill')) {
     const { lines, bills } = duesOn(db, day, today);
-    for (const l of lines) out.push({ id: l.key, type: 'bill', title: `${l.money.title}, ${brl(l.cents)}`, done: l.paid, open: () => ui.money(l.money.id) });
-    for (const b of bills) out.push({ id: b.key, type: 'bill', title: `Fatura ${b.card.name}, ${brl(b.total)}`, done: b.left === 0, open: () => go('/dinheiro') });
+    for (const l of lines) out.push({ id: l.key, type: 'bill', title: `${l.money.title}, ${brl(l.cents)}`, done: l.paid, open: () => ui.money(l.money.id), cat: MONEY });
+    for (const b of bills) out.push({ id: b.key, type: 'bill', title: `Fatura ${b.card.name}, ${brl(b.total)}`, done: b.left === 0, open: () => go('/dinheiro'), cat: MONEY });
   }
   return out.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 }
@@ -46,10 +48,13 @@ export function Agenda() {
   const s = useSettings();
   const act = useTaskActions();
   const { today } = useNow();
-  const [view, setView] = useState<View>('month');
-  const [day, setDay] = useState(today);
+  // O calendário da tela Hoje abre direto no dia tocado.
+  const asked = (useLocation().state as { day?: unknown } | null)?.day;
+  const [view, setView] = useState<View>(isDay(asked) ? 'day' : 'month');
+  const [day, setDay] = useState(isDay(asked) ? asked : today);
   const [types, setTypes] = useState<Type[]>(TYPES.map(([t]) => t));
   const [picking, setPicking] = useState(false);
+  const [painting, paint] = useState<string>();
   const at = (d: Day) => entries(db, d, types, ui, go, today);
   const move = (n: number) => setDay(view === 'day' ? addDays(day, n) : view === 'week' ? addDays(day, 7 * n) : addMonths(day, view === 'month' ? n : 12 * n));
   const [y, m] = day.split('-').map(Number);
@@ -57,8 +62,24 @@ export function Agenda() {
   const first = monthStart(day), last = addDays(addMonths(first, 1), -1);
   const title = view === 'day' ? cap(longDay(day)) : view === 'year' ? String(y) : view === 'month' ? `${cap(MONTHS[m - 1])} de ${y}` : `${shortDay(sunday)} a ${shortDay(saturday)}`;
   const open = (d: Day) => { setDay(d); setView('day'); };
-  const line = (e: Entry) => <li key={e.id} className={`row ${e.done ? 'done' : ''}`}>{e.item ? <Check on={!!e.done} label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)} /> : <Icon name={ICON[e.type]} />}<button type="button" className="row-main flat" onClick={e.open}><b>{e.title}</b><span><small>{[e.time && `${niceTime(e.time)}${e.end ? ` às ${niceTime(e.end)}` : ''}`, e.block ? 'período reservado' : !e.item && NAME[e.type]].filter(Boolean).join(' · ')}</small></span></button></li>;
-  const slip = (e: Entry) => <div key={e.id} className={`slip ${e.done ? 'done' : ''}`}>
+  const line = (e: Entry) => <li key={e.id} className={`row ${e.done ? 'done' : ''}`}>{e.item ? <Check on={!!e.done} label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)} /> : <Icon name={ICON[e.type]} />}<button type="button" className="row-main flat" onClick={e.open}><b>{e.title}</b><span><i className={`dot t${toneOf(db, e.cat)}`} aria-hidden="true" /><small>{[e.to && `${shortDay(e.from!)} a ${shortDay(e.to)}`, e.time && `${niceTime(e.time)}${e.end ? ` às ${niceTime(e.end)}` : ''}`, e.block ? 'período reservado' : !e.item && NAME[e.type]].filter(Boolean).join(' · ')}</small></span></button></li>;
+  /** Vários dias seguidos: uma faixa só, desenhada no primeiro dia da semana em que aparece e larga o bastante para cobrir os outros. */
+  const bar = (e: Entry, d: Day, w: Day) => {
+    const head = d === e.from || d === w;
+    const end = e.to! < addDays(w, 6) ? e.to! : addDays(w, 6);
+    return slip(e, `band ${head ? '' : 'rest'} ${d === e.from ? '' : 'came'} ${e.to! > addDays(w, 6) ? 'goes' : ''}`, { '--n': daysBetween(d, end) + 1 } as CSSProperties);
+  };
+  /** Altura fixa para cada faixa da semana, para ela não pular de linha no meio. */
+  const lanes = (w: Day) => {
+    const rows: Day[] = [], place = new Map<string, number>();
+    for (const d of range(w, addDays(w, 6))) for (const e of at(d)) {
+      if (!e.to || place.has(e.id)) continue;
+      const free = rows.findIndex((until) => until < d), n = free < 0 ? rows.length : free;
+      rows[n] = e.to; place.set(e.id, n);
+    }
+    return place;
+  };
+  const slip = (e: Entry, more = '', style?: CSSProperties) => <div key={e.id} style={style} className={`slip t${toneOf(db, e.cat)} ${more} ${e.done ? 'done' : ''}`}>
     {e.item ? <button type="button" className="slip-box" role="checkbox" aria-checked={!!e.done} aria-label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)}><i>{e.done ? '✓' : ''}</i></button> : e.type !== 'event' && <Icon name={ICON[e.type]} scale={1.4} />}
     <button type="button" className="slip-name" title={e.title} onClick={e.open}>{e.time && <small>{niceTime(e.time)}</small>} {e.title}</button></div>;
   const works = (d: Day) => s.work?.days.includes(weekday(d));
@@ -68,15 +89,27 @@ export function Agenda() {
   const grid = (weeks: Day[], most: number) => (
     <div className={`plan ${weeks.length === 1 ? 'one' : ''}`}>
       <div className="plan-week plan-head"><span>Recados</span>{WEEKDAYS.map((w) => <span key={w} aria-label={w}>{w.slice(0, 3)}</span>)}</div>
-      {weeks.map((w) => <div key={w} className="plan-week"><div className="plan-memo">{memo(w)}</div>
-        {range(w, addDays(w, 6)).map((d) => { const list = at(d); const more = list.length - most; return (
+      {weeks.map((w) => { const place = lanes(w); return <div key={w} className="plan-week"><div className="plan-memo">{memo(w)}</div>
+        {range(w, addDays(w, 6)).map((d) => {
+          const list = at(d);
+          const rows: (Entry | undefined)[] = [];
+          for (const e of list) if (e.to) rows[place.get(e.id)!] = e;
+          const long = Array.from(rows), single = list.filter((e) => !e.to);
+          const room = Math.max(0, most - long.length), more = single.length - room, shown = more > 0 ? Math.max(0, room - 1) : room;
+          return (
           <div key={d} className={`plan-day ${view === 'month' && d.slice(0, 7) !== day.slice(0, 7) ? 'out' : ''} ${d === today ? 'today' : ''}`}>
-            <button type="button" className="plan-num" onClick={() => open(d)} aria-label={`${longDay(d)}, ${list.length ? `${list.length} registros` : 'livre'}`}><small>{WEEKDAYS[weekday(d)].slice(0, 3)}</small><b>{Number(d.slice(8))}</b>{d === today && <span>hoje</span>}{list.length > 0 && <i aria-hidden="true" />}</button>
-            <div className="slips">{list.slice(0, more > 0 ? most - 1 : most).map(slip)}{more > 0 && <button type="button" className="slip-more" onClick={() => open(d)}>mais {more + 1}</button>}</div>
-          </div>); })}</div>)}
+            <button type="button" className="plan-num" onClick={() => open(d)} aria-label={`${longDay(d)}, ${list.length ? `${list.length} registros` : 'livre'}`}><small>{WEEKDAYS[weekday(d)].slice(0, 3)}</small><b>{Number(d.slice(8))}</b>{d === today && <span>hoje</span>}{single.length > 0 && <i aria-hidden="true">{[...new Set(single.map((e) => toneOf(db, e.cat)))].slice(0, 3).map((t) => <i key={t} className={`t${t}`} />)}</i>}</button>
+            <div className="slips">{long.map((e, n) => (e ? bar(e, d, w) : <div key={n} className="slip gap" aria-hidden="true" />))}{single.slice(0, shown).map((e) => slip(e))}{more > 0 && <button type="button" className="slip-more" onClick={() => open(d)}>mais {single.length - shown}</button>}</div>
+          </div>); })}</div>; })}
     </div>);
-  const agenda = (days: Day[], empty: string) => { const full = days.map((d) => [d, at(d)] as const).filter(([, l]) => l.length); return full.length ? <ul className="week">{full.map(([d, l]) => (
+  const agenda = (days: Day[], empty: string) => { const full = days.map((d) => [d, at(d).filter((e) => !e.to || d === e.from || d === days[0])] as const).filter(([, l]) => l.length); return full.length ? <ul className="week">{full.map(([d, l]) => (
     <li key={d} className={d === today ? 'today' : ''}><button type="button" className="week-day" onClick={() => open(d)} aria-label={longDay(d)}><small>{WEEKDAYS[weekday(d)].slice(0, 3)}</small><b>{Number(d.slice(8))}</b></button><ul className="rows">{l.map(line)}</ul></li>))}</ul> : <p className="fine">{empty}</p>; };
+  /** O que cada cor quer dizer. Tocar em um nome deixa trocar a cor. */
+  const legend = (days: Day[]) => {
+    const names = [...new Set(days.flatMap((d) => at(d).map((e) => e.cat)))].sort((a, b) => toneOf(db, a) - toneOf(db, b));
+    return names.length > 0 && <div className="legend">{names.map((n) => <button type="button" key={n} aria-expanded={painting === n} aria-label={`Cor de ${n}`} onClick={() => paint(painting === n ? undefined : n)}><i className={`dot t${toneOf(db, n)}`} aria-hidden="true" />{n}</button>)}
+      {painting && names.includes(painting) && <div className="paints" role="group" aria-label={`Escolher a cor de ${painting}`}>{TONE_NAMES.map((name, t) => <button type="button" key={t} className={`t${t}`} aria-label={name} aria-pressed={toneOf(db, painting) === t} onClick={() => { store.run((d, c) => A.saveSettings(d, c, { tones: { ...s.tones, [painting]: t } })); paint(undefined); }} />)}</div>}</div>;
+  };
   const size = daysBetween(first, last) + 1;
   const spans = view !== 'month' || s.hidden.includes('projetos') ? [] : all(db, 'project').filter((p) => p.status === 'open' && p.deadline && p.deadline >= first && toDay(new Date(p.createdAt)) <= last).sort((a, b) => a.deadline!.localeCompare(b.deadline!)).slice(0, 3);
   const spot = (d: Day) => (Math.min(size, Math.max(0, daysBetween(first, d))) / size) * 100;
@@ -99,6 +132,7 @@ export function Agenda() {
               {spans.length > 0 && <div className="spans"><small>Projetos</small>{[7, 14, 21, 28].map((n) => <i key={n} className="mark" style={{ left: `${((n - 1) / size) * 100}%` }}><small>{n}</small></i>)}{today >= first && today <= last && <i className="mark now" style={{ left: `${spot(today)}%` }} />}
                 {spans.map((p) => { const from = toDay(new Date(p.createdAt)); const l = Math.min(spot(from), 55); return <Link key={p.id} to={`/projetos/${p.id}`} className={`span ${p.deadline! > last ? 'goes' : ''}`} style={{ '--l': `${l}%`, '--w': `${Math.max(12, spot(addDays(p.deadline!, 1)) - l)}%` } as CSSProperties}><b>{p.name}</b><small>até {shortDay(p.deadline!)}</small><i aria-hidden="true" /></Link>; })}</div>}
             </div>}
+            {(view === 'month' || view === 'week') && legend(view === 'month' ? range(first, last) : range(sunday, saturday))}
             {view === 'month' && <>{grid(range(weekStart(first), last).filter((d) => weekday(d) === 0), 4)}<div className="narrow-only">{agenda(range(first, last), 'Nada marcado neste mês.')}</div></>}
             {view === 'week' && <>{grid([sunday], 14)}<div className="narrow-only"><h3>Recados da semana</h3><div className="plan-memo">{memo(sunday)}</div></div></>}
             {view === 'day' && <div className="columns">

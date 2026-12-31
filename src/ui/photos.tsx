@@ -9,7 +9,7 @@ export function usePhoto(slot: PhotoSlot): { 'data-photo'?: 'on'; style?: CSSPro
   const p = photoOf(useDb(), slot);
   return p ? { 'data-photo': 'on', style: { '--photo': `url("${p.data}")`, '--photo-y': `${p.y}%` } as CSSProperties } : {};
 }
-const SIDE: Record<PhotoSlot, number> = { topo: 1500, menu: 640, cartao: 900 };
+const SIDE: Partial<Record<PhotoSlot, number>> = { topo: 1500, menu: 640 };
 /** Diminui a foto no próprio aparelho até caber no banco. */
 export async function shrink(file: File, max: number): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -40,7 +40,7 @@ export function PhotoPicker({ slot, label }: { slot: PhotoSlot; label: string })
   const choose = async (f?: File) => {
     if (!f) return;
     setBusy(true);
-    try { const data = await shrink(f, SIDE[slot]); store.run((d, c) => setPhoto(d, c, slot, { data }), 'Foto trocada'); }
+    try { const data = await shrink(f, SIDE[slot] ?? 1000); store.run((d, c) => setPhoto(d, c, slot, { data }), 'Foto trocada'); }
     catch { store.say('Não consegui abrir essa foto. Tente uma em JPG ou PNG.'); }
     setBusy(false);
     if (input.current) input.current.value = '';

@@ -3,9 +3,10 @@ import { addDays, addMonths, isDay, weekday, type Day } from './dates';
 const DAYS: Record<string, number> = { domingo: 0, segunda: 1, terça: 2, terca: 2, quarta: 3, quinta: 4, sexta: 5, sábado: 6, sabado: 6 };
 const END = '(?=$|[\\s,.;!?])';
 /** Entende "pagar luz amanhã às 16h". O que não entende fica no título, nada se perde. */
-export function parseCapture(text: string, today: Day): { title: string; date?: Day; time?: string } {
+export function parseCapture(text: string, today: Day): { title: string; date?: Day; endDate?: Day; time?: string } {
   let rest = ` ${text.trim()} `;
   let date: Day | undefined;
+  let endDate: Day | undefined;
   let time: string | undefined;
   const take = (re: RegExp, use: (m: RegExpMatchArray) => boolean) => {
     const m = rest.match(re);
@@ -19,7 +20,24 @@ export function parseCapture(text: string, today: Day): { title: string; date?: 
     time = `${String(h).padStart(2, '0')}:${String(n).padStart(2, '0')}`;
     return true;
   }
-  take(new RegExp(`\\sdepois de amanhã${END}`, 'i'), () => ((date = addDays(today, 2)), true));
+  // "viagem de 17 a 19/01", "do dia 17 ao dia 19", "de 30/01 a 2/02"
+  take(new RegExp(`\\s(?:de|do|dos)\\s+(?:dias?\\s+)?(\\d{1,2})(?:/(\\d{1,2}))?\\s+(?:a|até|ao)\\s+(?:o\\s+)?(?:dia\\s+)?(\\d{1,2})(?:/(\\d{1,2}))?${END}`, 'i'), (m) => {
+    if (!m[2] && !m[4] && !/dia|do/i.test(m[0])) return false;
+    const day = (month: string, d: string) => `${month}-${d.padStart(2, '0')}`;
+    const of = (mm: string | undefined, d: string, from: Day) => {
+      for (let n = 0; n < 13; n++) {
+        const x = day(addMonths(`${from.slice(0, 7)}-01`, n).slice(0, 7), d);
+        if (isDay(x) && x >= from && (!mm || Number(x.slice(5, 7)) === Number(mm))) return x;
+      }
+      return undefined;
+    };
+    const a = of(m[2] ?? (m[4] && Number(m[1]) <= Number(m[3]) ? m[4] : undefined), m[1], today);
+    const b = a && of(m[4], m[3], a);
+    if (!a || !b || b === a) return false;
+    date = a; endDate = b;
+    return true;
+  });
+  if (!date) take(new RegExp(`\\sdepois de amanhã${END}`, 'i'), () => ((date = addDays(today, 2)), true));
   if (!date) take(new RegExp(`\\samanhã${END}`, 'i'), () => ((date = addDays(today, 1)), true));
   if (!date) take(new RegExp(`\\shoje${END}`, 'i'), () => ((date = today), true));
   if (!date) take(new RegExp(`\\s(?:dia\\s+)?(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}))?${END}`, 'i'), (m) => {
@@ -44,5 +62,5 @@ export function parseCapture(text: string, today: Day): { title: string; date?: 
   const title = rest.replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').trim().replace(/[,;]$/, '');
   if (!title) return { title: text.trim() };
   if (time && !date) date = today;
-  return { title, date, time };
+  return { title, date, time, ...(endDate ? { endDate } : {}) };
 }

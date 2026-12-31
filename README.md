@@ -53,4 +53,6 @@ Para os avisos, publique `supabase/functions/avisos` sem verificação de JWT (e
 
 ## Imagens e ícones
 
+A tela Hoje é um quadro de cartões: `src/core/widgets.ts` tem os tipos, tamanhos e a ordem (guardada nas preferências), `src/pages/Cartoes.tsx` o conteúdo de cada um e `src/pages/Quadro.tsx` o modo de arrumar. As cores da agenda saem de `src/core/category.ts`.
+
 Os ícones são do Phosphor. Os desenhos em traço ficam em `src/ui/kit.tsx`. A capa de Hoje e a fotinha do menu são escolhidas pela pessoa em Ajustes, reduzidas no aparelho e guardadas como registros comuns (`src/core/photo.ts`), nunca no repositório.

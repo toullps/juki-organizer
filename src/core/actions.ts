@@ -1,5 +1,5 @@
-import { addDays, clock, toDay, type Day } from './dates';
-import { habitCounts, itemsOn, logId, logOf, occId, occurrenceOf, type TaskItem } from './items';
+import { addDays, clock, daysBetween, toDay, type Day } from './dates';
+import { habitCounts, itemsOn, lastDay, logId, logOf, occId, occurrenceOf, type TaskItem } from './items';
 import { newGoal } from './goals';
 import { grant, revoke } from './ledger';
 import { lastShelf, newMedia } from './library';
@@ -48,7 +48,8 @@ export function reopenTask(db: Db, c: Ctx, i: TaskItem): Change {
 export function moveItem(db: Db, c: Ctx, i: TaskItem, to: Day | undefined): Change {
   if (!i.occ) {
     // Repetição precisa de uma data de partida; sem data, ela deixa de se repetir.
-    return [{ ...i.task, date: to, ...(to ? {} : { time: undefined, rule: undefined }) }];
+    const long = lastDay(i.task);
+    return [{ ...i.task, date: to, endDate: to && i.task.date && long !== i.task.date ? addDays(to, daysBetween(i.task.date, long!)) : undefined, ...(to ? {} : { time: undefined, rule: undefined }) }];
   }
   if (!to) return skipItem(db, c, i);
   const o = occurrenceOf(db, i.task.id, i.occ);

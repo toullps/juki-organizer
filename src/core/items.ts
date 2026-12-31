@@ -16,6 +16,9 @@ export const occurrenceOf = (db: Db, taskId: string, date: Day): Occurrence | un
 export const isLive = (t: Task) => t.status === 'open' || t.status === 'doing';
 
 const occItem = (task: Task, occ: Day, o?: Occurrence): TaskItem => ({ key: `${task.id}@${occ}`, task, occ, day: o?.movedTo ?? occ, done: o?.status === 'done' });
+/** Tarefa ou compromisso de vários dias seguidos. */
+export const lastDay = (r: { date?: Day; endDate?: Day; rule?: unknown }): Day | undefined => (!r.rule && r.date && r.endDate && r.endDate > r.date ? r.endDate : r.date);
+export const covers = (r: { date?: Day; endDate?: Day; rule?: unknown }, day: Day): boolean => !!r.date && r.date <= day && day <= lastDay(r)!;
 const plainItem = (task: Task): TaskItem => ({ key: task.id, task, day: task.date, done: task.status === 'done' });
 
 export function itemsOn(db: Db, day: Day): TaskItem[] {
@@ -27,7 +30,7 @@ export function itemsOn(db: Db, day: Day): TaskItem[] {
   }
   for (const t of all(db, 'task')) {
     if (!t.rule || !t.date) {
-      if ((isLive(t) && t.date === day) || (t.status === 'done' && (t.date ?? t.doneOn) === day)) out.push(plainItem(t));
+      if ((isLive(t) && covers(t, day)) || (t.status === 'done' && (t.date ? covers(t, day) : t.doneOn === day))) out.push(plainItem(t));
       continue;
     }
     const records = moved.get(t.id) ?? [];
@@ -67,7 +70,7 @@ export function nextItem(db: Db, t: Task, from: Day): TaskItem | undefined {
 export type TaskView = 'today' | 'tomorrow' | 'week' | 'next' | 'undated' | 'review' | 'doing' | 'done' | 'archived';
 /** Só tarefas avulsas ficam para rever. Uma repetição perdida apenas dá lugar à próxima. */
 export const leftBehind = (db: Db, today: Day): TaskItem[] =>
-  all(db, 'task').filter((t) => isLive(t) && !t.rule && ((t.date && t.date < today) || (t.deadline && t.deadline < today))).map(plainItem);
+  all(db, 'task').filter((t) => isLive(t) && !t.rule && ((t.date && lastDay(t)! < today) || (t.deadline && t.deadline < today))).map(plainItem);
 
 export function taskView(db: Db, view: TaskView, today: Day): TaskItem[] {
   const tasks = all(db, 'task');
@@ -75,7 +78,7 @@ export function taskView(db: Db, view: TaskView, today: Day): TaskItem[] {
   switch (view) {
     case 'today': return itemsOn(db, today);
     case 'tomorrow': return itemsOn(db, addDays(today, 1)).filter(open);
-    case 'week': return Array.from({ length: 7 }, (_, i) => itemsOn(db, addDays(today, i)).filter(open)).flat();
+    case 'week': return [...new Map(Array.from({ length: 7 }, (_, i) => itemsOn(db, addDays(today, i)).filter(open)).flat().reverse().map((i) => [i.key, i] as const)).values()].reverse();
     case 'next': {
       const from = addDays(today, 1);
       return tasks.filter((t) => isLive(t) && t.date && (t.rule || t.date >= from)).map((t) => nextItem(db, t, from)).filter((i) => !!i).sort((a, b) => a.day!.localeCompare(b.day!) || byDay(a, b));
@@ -93,7 +96,7 @@ export function taskView(db: Db, view: TaskView, today: Day): TaskItem[] {
 export const doneDay = (db: Db, i: TaskItem): Day | undefined => (i.occ ? occurrenceOf(db, i.task.id, i.occ)?.doneOn : i.task.doneOn);
 
 export const eventsOn = (db: Db, day: Day): CalEvent[] =>
-  all(db, 'event').filter((e) => e.date === day || (e.rule && occursOn(e.rule, e.date, day))).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  all(db, 'event').filter((e) => covers(e, day) || (e.rule && occursOn(e.rule, e.date, day))).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 export const deadlinesOn = (db: Db, day: Day): Task[] => all(db, 'task').filter((t) => isLive(t) && t.deadline === day && t.date !== day);
 export const projectDeadlinesOn = (db: Db, day: Day) => all(db, 'project').filter((p) => (p.status === 'open' || p.status === 'paused') && p.deadline === day);
 export function nextEvent(db: Db, today: Day, time: string, horizon = 60): { event: CalEvent; day: Day } | undefined {

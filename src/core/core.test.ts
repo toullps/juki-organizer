@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as A from './actions';
 import { makeBackup, mergeNewer, readBackup } from './backup';
 import { parseCapture } from './capture';
+import { categoryOf } from './category';
 import { addDays, addMonths, weekStart } from './dates';
 import * as I from './items';
 import { balance, entriesOf } from './ledger';
@@ -217,5 +218,36 @@ describe('captura e backup', () => {
     expect(() => readBackup('oi')).toThrow('não é um backup');
     expect(() => readBackup('{"app":"outro"}')).toThrow();
     expect(mergeNewer(db, [{ ...t, updatedAt: '2020' }])).toHaveLength(0);
+  });
+});
+
+describe('vários dias seguidos', () => {
+  const trip = A.newEvent(c, 'Viagem', '2027-01-17', { endDate: '2027-01-19' });
+  const tidy = A.newTask(c, 'Arrumar o armário', { date: '2027-01-22', endDate: '2027-01-25' });
+  const db = put(empty, [trip, tidy]);
+  it('aparece em todos os dias do período e só neles', () => {
+    expect(['2027-01-16', '2027-01-17', '2027-01-18', '2027-01-19', '2027-01-20'].map((d) => I.eventsOn(db, d).length)).toEqual([0, 1, 1, 1, 0]);
+    expect(['2027-01-21', '2027-01-23', '2027-01-25', '2027-01-26'].map((d) => I.itemsOn(db, d).length)).toEqual([0, 1, 1, 0]);
+  });
+  it('só fica para rever depois do último dia, e conta uma vez na semana', () => {
+    expect(I.leftBehind(db, '2027-01-24')).toHaveLength(0);
+    expect(I.leftBehind(db, '2027-01-26')).toHaveLength(1);
+    expect(I.taskView(db, 'week', '2027-01-20')).toHaveLength(1);
+  });
+  it('mudar de dia leva o período junto', () => {
+    const [moved] = A.moveItem(db, c, I.itemsOn(db, '2027-01-22')[0], '2027-01-30') as Task[];
+    expect([moved.date, moved.endDate]).toEqual(['2027-01-30', '2027-02-02']);
+    expect((A.moveItem(db, c, I.itemsOn(db, '2027-01-22')[0], undefined) as Task[])[0].endDate).toBeUndefined();
+  });
+  it('entende o período escrito', () => {
+    expect(parseCapture('viagem de 17 a 19/01', '2027-01-04')).toMatchObject({ title: 'viagem', date: '2027-01-17', endDate: '2027-01-19' });
+    expect(parseCapture('curso do dia 30 ao dia 2', '2027-01-04')).toMatchObject({ title: 'curso', date: '2027-01-30', endDate: '2027-02-02' });
+    expect(parseCapture('retiro de 30/01 a 2/02', '2027-01-04')).toMatchObject({ date: '2027-01-30', endDate: '2027-02-02' });
+    expect(parseCapture('ler de 10 a 20 páginas', '2027-01-04').date).toBeUndefined();
+  });
+  it('a cor vem da área escolhida ou do assunto', () => {
+    expect(categoryOf(db, tidy)).toBe('Casa');
+    expect(categoryOf(db, { ...tidy, area: 'Trabalho' })).toBe('Trabalho');
+    expect(categoryOf(db, A.newTask(c, 'Coisa qualquer'))).toBe('Outros');
   });
 });

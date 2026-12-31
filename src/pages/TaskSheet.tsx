@@ -49,6 +49,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
             </div>)}
           </Field>
         )}
+        {live && !item.done && !t.rule && t.date && <Field label="Até que dia vai (opcional)">{(id) => <DateInput id={id} min={t.date} value={t.endDate ?? ''} onPick={(d) => save({ endDate: d > t.date! ? d : undefined })} />}</Field>}
         {!steps.length && live && <div className="inline-note">Parece grande? <Button kind="text" onClick={() => store.run((_, c) => [{ ...t, steps: SUGGESTED.map((s) => A.step(c, s)) }], 'Etapas sugeridas, mude como quiser')}>Dividir em etapas</Button></div>}
         {steps.length > 0 && <Field label="Etapas">{() => <StepsEditor label="Etapa" steps={steps} onToggle={(sid) => save({ steps: steps.map((s) => (s.id === sid ? { ...s, done: !s.done } : s)) })} onChange={(s) => save({ steps: s })} />}</Field>}
 
@@ -62,7 +63,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
               <Field label="Prazo final" hint="Até quando precisa ficar pronto">{(id) => <DateInput id={id} value={t.deadline ?? ''} onPick={(d) => save({ deadline: d || undefined })} />}</Field>
             </div>
             {t.time && <RemindField value={t.remind} standard={0} onPick={(remind) => save({ remind })} />}
-            <Field label={t.rule ? `Repete ${describeRule(t.rule)}` : 'Repetir'}>{() => <RuleEditor rule={t.rule} start={t.date ?? today} onChange={(rule) => { save({ rule, ...(rule && !t.date ? { date: today } : {}) }); if (!!rule !== !!t.rule) onClose(); }} />}</Field>
+            <Field label={t.rule ? `Repete ${describeRule(t.rule)}` : 'Repetir'}>{() => <RuleEditor rule={t.rule} start={t.date ?? today} onChange={(rule) => { save({ rule, endDate: undefined, ...(rule && !t.date ? { date: today } : {}) }); if (!!rule !== !!t.rule) onClose(); }} />}</Field>
             <Field label="Quanto tempo leva">{() => <Pick label="Duração" clearable value={t.minutes} options={[[5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']]} onPick={(minutes) => save({ minutes })} />}</Field>
             <Field label="Energia que pede">{() => <Pick label="Energia" clearable value={t.energy} options={[[1, 'Baixa'], [2, 'Média'], [3, 'Alta']]} onPick={(energy) => save({ energy })} />}</Field>
             <Field label="Prioridade">{() => <Pick label="Prioridade" clearable value={t.priority} options={[[1, 'Alta'], [2, 'Média'], [3, 'Baixa']]} onPick={(priority) => save({ priority })} />}</Field>
