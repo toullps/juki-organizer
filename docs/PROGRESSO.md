@@ -22,6 +22,10 @@ Atualizado em 31/12/2026.
 - Versão atual: música com capa/busca e widget, nova dock, animações, repetição, conflitos avisados,
   avisos do Windows (experimental). 20/20 testes; compila no Windows; no GitHub Actions o app abriu com dados
   fictícios e gerou as capturas sem erro. **As capturas ainda não foram vistas** (download bloqueado na sessão).
+- Teste no PC (31/12): a dock dava erro quando um app novo abria (relógio reaproveitado preso ao contêiner
+  antigo). Reproduzido nas capturas, que agora remontam a dock, e corrigido. Também corrigidos o ícone
+  Iniciar ausente, o alinhamento dos ícones e o recuo das tarefas (conferidos por medição em
+  `resultado.txt`). Falta confirmar no PC.
 - Próximo passo: roteiro de `docs/PLANO.md` no PC.
 
 ## Decisões
