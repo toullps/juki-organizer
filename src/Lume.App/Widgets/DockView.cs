@@ -42,6 +42,7 @@ public sealed class DockView : Grid
     private readonly Border _label = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 3, 10, 4), Opacity = 0 };
     private readonly TextBlock _labelText = new() { FontSize = 12 };
     private readonly TextBlock _clock = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
+    private readonly Border _clockBox;
     private readonly List<Slot> _slots = [];
     private readonly DispatcherTimer _running = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly DispatcherTimer _hide = new() { Interval = TimeSpan.FromMilliseconds(700) };
@@ -74,6 +75,7 @@ public sealed class DockView : Grid
         Children.Add(_handle);
         Children.Add(_labels);
         _clock.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        _clockBox = new Border { Child = _clock, Padding = new Thickness(10, 0, 0, 0) };
 
         AllowDrop = true;
         Drop += OnDrop;
@@ -122,7 +124,7 @@ public sealed class DockView : Grid
         _row.Children.Clear();
         _slots.Clear();
 
-        Add(Fixed("Iniciar", Glyph("\uE782"), () => Native.WindowsKey()));
+        Add(Fixed("Iniciar", StartIcon(), () => Native.WindowsKey()));
         Add(Fixed(Branding.AppName, Glyph("\uE71D"), () => _shell.OpenPanel()));
         Separator();
 
@@ -144,7 +146,8 @@ public sealed class DockView : Grid
         Separator();
         Add(Fixed("Lixeira", Glyph("\uE74D"), () => Start("explorer.exe", "shell:RecycleBinFolder")));
         Add(Fixed("Volume e rede", Glyph("\uE767"), () => Native.WindowsKey(0x41)));
-        _row.Children.Add(new Border { Child = _clock, Height = _barHeight, Padding = new Thickness(10, 0, 0, 0) });
+        _clockBox.Height = _barHeight;
+        _row.Children.Add(_clockBox);
         SetClock(DateTime.Now);
 
         // folga para os ícones crescerem para os lados e para cima sem mudar o tamanho da janela
@@ -164,9 +167,22 @@ public sealed class DockView : Grid
         _row.Children.Add(line);
     }
 
+    /// <summary>Quatro quadrados arredondados.</summary>
+    private UIElement StartIcon()
+    {
+        var grid = new UniformGrid { Rows = 2, Columns = 2, Width = _icon * 0.54, Height = _icon * 0.54, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        for (var i = 0; i < 4; i++)
+        {
+            var square = new Border { CornerRadius = new CornerRadius(2), Margin = new Thickness(1.5) };
+            square.SetResourceReference(Border.BackgroundProperty, "TextBrush");
+            grid.Children.Add(square);
+        }
+        return grid;
+    }
+
     private TextBlock Glyph(string g)
     {
-        var t = new TextBlock { Text = g, FontSize = _icon * 0.55, Width = _icon, TextAlignment = TextAlignment.Center };
+        var t = new TextBlock { Text = g, FontSize = _icon * 0.55, Width = _icon, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         t.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         return t;
@@ -185,7 +201,7 @@ public sealed class DockView : Grid
     {
         var dot = new Ellipse { Width = 5, Height = 5, Margin = new Thickness(0, 3, 0, 4), Visibility = Visibility.Hidden };
         dot.SetResourceReference(Shape.FillProperty, "AccentBrush");
-        var stack = new StackPanel();
+        var stack = new StackPanel { Margin = new Thickness(0, 12, 0, 0) }; // 12 em cima = ponto aberto embaixo
         stack.Children.Add(new Border { Height = _icon, Child = icon });
         stack.Children.Add(dot);
         var button = new Button
