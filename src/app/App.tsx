@@ -22,11 +22,12 @@ import { Retorno } from '../pages/Retorno';
 import { saveSettings } from '../core/actions';
 import { settingsOf } from '../core/model';
 import { Pixel } from '../ui/pixel';
+import { isDark } from '../core/themes';
 import { LineBow, Button, Card, Icon } from '../ui/kit';
 import { remember } from '../ui/look';
 import { usePhoto } from '../ui/photos';
 import { PageTitle } from '../pages/parts';
-import { isOn, MODULES, modulesOf, toggleModule } from './modules';
+import { canUse, GROUPS, isOn, MODULES, modulesOf, toggleModule } from './modules';
 import { StoreProvider, useAccount, useNow, useSettings, useSnap, useStore } from './store';
 import { UiProvider, useUi } from './ui';
 
@@ -40,8 +41,8 @@ export function App() {
 /** Aplica as preferências de conforto na página inteira. */
 function Look() {
   const s = useSettings();
-  const { time } = useNow();
-  const dark = s.theme === 'dark' || (s.theme === 'auto' && (time >= '18:00' || time < '06:00'));
+  const { today, time } = useNow();
+  const dark = isDark(s, today, time);
   useEffect(() => {
     Object.assign(document.documentElement.dataset, { theme: dark ? 'dark' : 'light', text: s.text, contrast: s.contrast, motion: s.motion ? 'on' : 'off', ornaments: s.ornaments ? 'on' : 'off', palette: s.palette, backdrop: s.backdrop, charm: s.charm });
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--page').trim());
@@ -64,7 +65,6 @@ function Toasts() {
 }
 
 const topicPath = (t: string) => `/interesse/${encodeURIComponent(t)}`;
-const GROUPS: [string, string[]][] = [['', ['hoje', 'notas', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['kpop', 'biblioteca', 'wishlist', 'loja', 'pontos']]];
 /** Tocar em um aviso com o app já aberto leva à página certa. */
 function useNoticeLinks() {
   const go = useNavigate();
@@ -86,6 +86,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   if (!s.welcomed) return !ready ? <main className="lone"><LineBow className="big-bow" /><p>Abrindo</p></main> : store.guest ? <Chegada /> : <BoasVindas />;
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
+  const shown = (id: string) => modules.some((m) => m.id === id);
   return (
     <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : 'outra'}>
       <aside>
@@ -137,9 +138,9 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
         </main>
       </div>
       <nav className="tabs" aria-label="Atalhos">
-        <Tab to="/" icon="sol">Hoje</Tab><Tab to="/notas" icon="nota">Anotações</Tab>
+        <Tab to="/" icon="sol">Hoje</Tab>{shown('notas') && <Tab to="/notas" icon="nota">Anotações</Tab>}
         <button type="button" onClick={() => ui.capture()}><Icon name="anotar" />Anotar</button>
-        <Tab to="/agenda" icon="agenda">Agenda</Tab><Tab to="/mais" icon="mais">Mais</Tab>
+        {shown('agenda') && <Tab to="/agenda" icon="agenda">Agenda</Tab>}<Tab to="/mais" icon="mais">Mais</Tab>
       </nav>
     </div>
   );
@@ -153,7 +154,7 @@ function Interesse() {
 function Mais() {
   const s = useSettings();
   const store = useStore();
-  const off = MODULES.filter((m) => !isOn(m, s));
+  const off = MODULES.filter((m) => !isOn(m, s) && canUse(m, s));
   return (
     <>
       <PageTitle icon="mais" title="Mais" />

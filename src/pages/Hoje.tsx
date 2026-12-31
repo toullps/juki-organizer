@@ -5,6 +5,7 @@ import { longDay, shortDay } from '../core/dates';
 import { habitCounts, habitsOn, itemsOn, logOf, taskView } from '../core/items';
 import { get, type Energy, type Mode } from '../core/model';
 import { defaultEnergy } from '../core/suggest';
+import { flipTheme, isDark } from '../core/themes';
 import * as W from '../core/widgets';
 import { useDb, useNow, useSettings, useSnap, useStore } from '../app/store';
 import { Button, Card, Icon, LineBow, Pick } from '../ui/kit';
@@ -29,7 +30,7 @@ export function Hoje() {
   const [asking, ask] = useState(false);
   const [editing, edit] = useState(false);
   const cover = usePhoto('topo');
-  const dark = s.theme === 'dark' || (s.theme === 'auto' && (time >= '18:00' || time < '06:00'));
+  const dark = isDark(s, today, time);
   const list = itemsOn(db, today), care = habitsOn(db, today);
   const total = list.length + care.length;
   const did = list.filter((i) => i.done).length + care.filter((h) => habitCounts(logOf(db, h.id, today))).length;
@@ -51,7 +52,7 @@ export function Hoje() {
         <div className="hero-tools">
           <button type="button" className="icon-btn" aria-label="Como estou agora" title="Como estou agora" aria-expanded={asking} onClick={() => ask(!asking)}><Icon name="energia" /></button>
           <Link to="/busca" className="icon-btn" aria-label="Buscar"><Icon name="busca" /></Link>
-          {!store.guest && <button type="button" className="icon-btn" aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} onClick={() => store.run((d, c) => A.saveSettings(d, c, { theme: dark ? 'light' : 'dark' }))}><Icon name={dark ? 'dia' : 'lua'} /></button>}
+          {!store.guest && <button type="button" className="icon-btn" aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} onClick={() => store.run((d, c) => A.saveSettings(d, c, flipTheme(s, today, time)))}><Icon name={dark ? 'dia' : 'lua'} /></button>}
           {!editing && <button type="button" className="icon-btn" aria-label="Arrumar os cartões" title="Arrumar os cartões" onClick={start}><Icon name="arrumar" /></button>}
         </div>
       </header>
