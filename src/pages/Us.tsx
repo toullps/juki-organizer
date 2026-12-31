@@ -51,7 +51,7 @@ function Profile({ onLimits }: { onLimits: () => void }) {
   const says = [mine?.data.text && `${me}: ${mine.data.text}`, theirs?.data.text && `${name}: ${theirs.data.text}`].filter(Boolean).join(' · ');
   return <header className="us-top-card">
     <div className="us-cover" data-sky={s.palette === 'gotico' ? 'noite' : 'ceu'} {...cover} />
-    <div className="us-pair"><button type="button" aria-label="Sua foto e como você está" onClick={() => setEdit(true)}><Face mine /></button><Face mine={false} /></div>
+    <div className="us-pair"><button type="button" aria-label="Sua foto e como você está" title="Sua foto e como você está" onClick={() => setEdit(true)}><Face mine />{!mine?.data.photo && <span className="us-add"><Icon name="foto" /></span>}</button><Face mine={false} /></div>
     <div className="us-names"><h1>{me} e {name}</h1><button type="button" className="linkish" onClick={() => setEdit(true)}>{says || 'Escrever como você está'}</button></div>
     <div className="us-do"><button type="button" className="icon-btn" aria-label={`O que ${name} vê`} title={`O que ${name} vê`} onClick={onLimits}><Icon name="olho" /></button><Button onClick={() => setPlan(true)}><Icon name="agenda" />Combinar</Button></div>
     {edit && <FaceSheet onClose={() => setEdit(false)} />}
