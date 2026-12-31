@@ -104,8 +104,8 @@ export function chargesOf(db: Db, card: CreditCard, until: Day): Charge[] {
     if (m.cardId !== card.id) continue;
     const s = -sign(m);
     if (m.rule) { for (const d of range(m.date, until)) if (occursOn(m.rule, m.date, d) && get(db, 'moneyOcc', moneyOccId(m.id, d))?.status !== 'skipped') out.push({ money: m, n: 1, of: 1, cents: s * m.cents, date: d, month: invoiceMonth(card, d) }); continue; }
-    const first = invoiceMonth(card, m.date);
-    split(m.cents, m.times ?? 1).forEach((v, i, list) => out.push({ money: m, n: i + 1, of: list.length, cents: s * v, date: addMonths(m.date, i), month: shiftMonth(first, i) }));
+    const first = m.bill ?? invoiceMonth(card, m.date);
+    split(m.cents, m.times ?? 1).forEach((v, i, list) => i >= (m.skip ?? 0) && out.push({ money: m, n: i + 1, of: list.length, cents: s * v, date: addMonths(m.date, i), month: shiftMonth(first, i) }));
   }
   return out;
 }

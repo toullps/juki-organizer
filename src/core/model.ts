@@ -179,6 +179,12 @@ export interface Money extends Base {
   cardId?: string;
   /** Parcelas no cartão. */
   times?: number;
+  /** Mês da primeira fatura, quando veio de uma fatura importada. */
+  bill?: string;
+  /** Parcelas anteriores à primeira fatura trazida: não aparecem. */
+  skip?: number;
+  /** De qual linha da fatura veio, para trazer de novo sem repetir. */
+  src?: { key: string; cents: number };
   rule?: Rule;
   debtId?: string;
   wishId?: string;

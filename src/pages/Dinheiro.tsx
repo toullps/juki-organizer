@@ -1,12 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import * as A from '../core/actions';
 import * as M from '../core/money';
+import * as S from '../core/statement';
 import { MONTHS, relativeDay, shortDay, type Day } from '../core/dates';
 import { all, type CreditCard, type Debt, type Jar } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
-import { Button, Card, Check, Empty, Pick } from '../ui/kit';
+import { Button, Card, Check, Empty, Pick, Toggle } from '../ui/kit';
 import { Bar, Cash, MoneyInput } from './moneyparts';
 import { GroupSheet } from './MoneySheet';
 import { PageTitle } from './parts';
@@ -139,6 +140,7 @@ function Cards({ onEdit }: { onEdit: (id: string) => void }) {
   return (
     <>
       {all(db, 'card').map((k) => <OneCard key={k.id} card={k} onEdit={() => onEdit(k.id)} />)}
+      <Bring />
       <Card title="Novo cartão">
         <Maker label="Nome do cartão" placeholder="Nome do cartão" button="Criar" onMake={(name) => {
           const a = day(close), b = day(due);
@@ -151,6 +153,44 @@ function Cards({ onEdit }: { onEdit: (id: string) => void }) {
         <p className="fine">Só o nome e os dias. Nunca anote aqui o número do cartão nem a senha.</p>
       </Card>
     </>
+  );
+}
+/** Mostra o que entendeu das faturas antes de guardar qualquer coisa. */
+function Bring() {
+  const db = useDb();
+  const store = useStore();
+  const input = useRef<HTMLInputElement>(null);
+  const [files, setFiles] = useState<S.Statement[]>([]);
+  const [cardId, setCard] = useState('');
+  const [skip, setSkip] = useState<string[]>([]);
+  const cards = all(db, 'card');
+  const target = (c: A.Ctx) => cards.find((k) => k.id === cardId) ?? S.newCard(c, files[0].due);
+  const open = async (list: FileList | null) => {
+    if (!list?.length) return;
+    try {
+      const read = await Promise.all([...list].map(async (f) => S.readStatement(f.name, await f.text())));
+      const due = Number(read[0].due.slice(8));
+      setFiles(read); setSkip([]); setCard((cards.find((k) => /nubank|roxo/i.test(k.name)) ?? cards.find((k) => k.dueDay === due))?.id ?? '');
+    } catch (e) { store.say(e instanceof Error ? e.message : 'Não consegui abrir esse arquivo.'); }
+    if (input.current) input.current.value = '';
+  };
+  const plan = files.length ? (() => { const c = A.makeCtx(); return S.planStatements(db, c, target(c), files); })() : undefined;
+  const save = () => {
+    const n = plan!.fresh;
+    const change = store.run((d, c) => S.bringStatements(d, c, target(c), files, (b) => !skip.includes(b.month)), n ? `${n} ${n === 1 ? 'compra trazida' : 'compras trazidas'}` : 'Fatura atualizada');
+    if (!change.length) store.say('Essas compras já estavam aqui.');
+    setFiles([]);
+  };
+  return (
+    <Card title="Trazer faturas do Nubank" icon="cartao">
+      <input ref={input} type="file" accept=".csv,text/csv" multiple hidden onChange={(e) => open(e.target.files)} />
+      {!plan ? <><p className="fine">Escolha um ou mais arquivos CSV. Parcelas da mesma compra viram uma só, e trazer de novo não repete nada.</p><Button onClick={() => input.current?.click()}>Escolher arquivos</Button></> : <div className="stack tight">
+        {cards.length > 0 && <Pick label="Cartão" value={cardId} options={[...cards.map((k) => [k.id, k.name] as [string, string]), ['', 'Criar Nubank']]} onPick={(v) => setCard(v ?? '')} />}
+        <ul className="rows">{plan.bills.map((b) => <li key={b.month} className="row"><div className="row-main"><b>Vence em {shortDay(b.due)}</b><small>{b.count} {b.count === 1 ? 'lançamento' : 'lançamentos'}</small></div><Cash cents={b.total} /></li>)}</ul>
+        {plan.bills.filter((b) => S.settled(b) > 0).map((b) => <Toggle key={b.month} label={b.past ? `A fatura de ${shortDay(b.due)} já foi paga` : `Descontar ${M.brl(b.early)} já pagos da fatura de ${shortDay(b.due)}`} on={!skip.includes(b.month)} onChange={(on) => setSkip((s) => (on ? s.filter((m) => m !== b.month) : [...s, b.month]))} />)}
+        <div className="actions"><Button kind="main" onClick={save}>{plan.fresh ? `Trazer ${plan.fresh} ${plan.fresh === 1 ? 'compra' : 'compras'}` : 'Atualizar'}</Button><Button kind="text" onClick={() => setFiles([])}>cancelar</Button></div>
+      </div>}
+    </Card>
   );
 }
 function OneCard({ card, onEdit }: { card: CreditCard; onEdit: () => void }) {
