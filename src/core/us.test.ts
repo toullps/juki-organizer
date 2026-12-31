@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { heardOf } from '../../functions/api/lastfm';
 import * as A from './actions';
 import type { Db, Rec } from './model';
+import { heardOf, weekOf } from './listens';
 import * as U from './us';
 
 const c = A.makeCtx(new Date('2027-01-04T15:00:00'));
@@ -82,19 +82,25 @@ describe('us', () => {
   });
 });
 
-describe('Last.fm no us', () => {
-  it('aceita nome ou link e recusa o resto', () => {
-    expect(['https://www.last.fm/user/exemplo_1', 'last.fm/pt/user/exemplo-2?x=1', ' @exemplo '].map(U.lastfmUser)).toEqual(['exemplo_1', 'exemplo-2', 'exemplo']);
-    expect(['https://example.com/user/a', 'com espaço', ''].map(U.lastfmUser)).toEqual([undefined, undefined, undefined]);
+describe('Ouvindo no us', () => {
+  it('aceita nome ou link do perfil e recusa outros endereços', () => {
+    expect(['https://www.last.fm/user/exemplo_1', 'last.fm/pt/user/exemplo-2?x=1', ' @exemplo '].map((t) => U.profileName('lastfm', t))).toEqual(['exemplo_1', 'exemplo-2', 'exemplo']);
+    expect(['https://listenbrainz.org/user/ex%20emplo/', 'exemplo.b'].map((t) => U.profileName('listenbrainz', t))).toEqual(['ex emplo', 'exemplo.b']);
+    expect([U.profileName('lastfm', 'https://example.com/user/a'), U.profileName('listenbrainz', 'https://example.com/a'), U.profileName('listenbrainz', '')]).toEqual([undefined, undefined, undefined]);
   });
   it('cada conta vê o próprio perfil como seu', () => {
-    const r = row(U.LASTFM, 'item', { data: { list: U.LASTFM, title: 'quemcriou', note: 'aoutra' } });
-    expect(U.lastfmOf([r])).toMatchObject({ mine: 'quemcriou', theirs: 'aoutra' });
-    expect(U.lastfmOf([{ ...r, mine: false }])).toMatchObject({ mine: 'aoutra', theirs: 'quemcriou' });
+    const r = row('listenbrainz', 'item', { data: { title: 'quemcriou', note: 'aoutra' } });
+    expect(U.profiles([r], 'listenbrainz')).toMatchObject({ mine: 'quemcriou', theirs: 'aoutra' });
+    expect(U.profiles([{ ...r, mine: false }], 'listenbrainz')).toMatchObject({ mine: 'aoutra', theirs: 'quemcriou' });
+    expect(U.profiles([r], 'lastfm').mine).toBeUndefined();
   });
-  it('lê o que toca agora sem levar imagem do Last.fm', () => {
-    const h = heardOf({ name: 'Faixa', url: 'https://www.last.fm/music/A/_/F', artist: { '#text': 'A' }, '@attr': { nowplaying: 'true' }, image: [{ '#text': 'https://lastfm.freetls.fastly.net/x.jpg' }] } as never);
-    expect(h).toEqual({ title: 'Faixa', artist: 'A', link: 'https://www.last.fm/music/A/_/F', now: true, at: undefined });
-    expect(heardOf({ name: 'X', url: 'javascript:alert(1)' })).toBeUndefined();
+  it('lê a música com capa e link, e só aceita endereço conhecido', () => {
+    const id = 'e96c2e7b-94fd-4fbe-9c44-1a27d8664825', t = { track_name: 'Faixa', artist_name: 'A' };
+    expect(heardOf({ listened_at: 1, track_metadata: { ...t, additional_info: { origin_url: 'https://open.spotify.com/track/abc' }, mbid_mapping: { caa_id: 5, caa_release_mbid: id } } }, 'x')).toEqual({ title: 'Faixa', artist: 'A', link: 'https://open.spotify.com/track/abc', cover: `https://coverartarchive.org/release/${id}/5-250.jpg`, now: undefined, at: '1970-01-01T00:00:01.000Z' });
+    expect(heardOf({ track_metadata: { ...t, additional_info: { origin_url: 'javascript:alert(1)' }, mbid_mapping: null } }, 'x', true)).toMatchObject({ link: 'https://listenbrainz.org/user/x/', now: true, cover: undefined });
+  });
+  it('mais ouvidos contam só os últimos 7 dias', () => {
+    const at = (d: number, artist_name: string) => ({ listened_at: d * 86400, track_metadata: { track_name: 't', artist_name } });
+    expect(weekOf([at(99, 'A'), at(98, 'B'), at(98, 'B'), at(80, 'C')], 100 * 86_400_000)).toEqual(['B', 'A']);
   });
 });

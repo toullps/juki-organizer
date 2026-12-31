@@ -107,11 +107,17 @@ export function freeSlots(busy: [string, string][], from: Day, days: number, min
 /** Aceito quando a outra pessoa disse sim para este mesmo horário. */
 export const agreed = (items: UsRow[], p: UsRow) => of(items, 'answer', p.id).some((a) => !!a.data.yes && a.data.start === p.data.start && a.id !== `answer:${p.id}:${p.data.by}`);
 
-/** Os perfis do Last.fm dos dois ficam em um item só. Quem criou escreve em `title`; a outra conta, em `note`. */
-export const LASTFM = 'lastfm';
-export const lastfmUser = (text: string): string | undefined => { const t = text.trim(), u = t.match(/last\.fm\/(?:[a-z]{2}\/)?user\/([\w-]+)/i)?.[1] ?? t.replace(/^@/, ''); return /^[A-Za-z][\w-]{1,14}$/.test(u) ? u : undefined; };
-export function lastfmOf(items: UsRow[]): { row?: UsRow; mine?: string; theirs?: string } {
-  const row = items.find((i) => i.id === LASTFM && i.kind === 'item');
+/** Os perfis de música dos dois, um item para cada serviço. Quem criou escreve em `title`; a outra conta, em `note`. */
+export const LASTFM = 'lastfm', LISTENBRAINZ = 'listenbrainz';
+type Service = typeof LASTFM | typeof LISTENBRAINZ;
+/** Aceita o nome ou o link do perfil. */
+export function profileName(service: Service, text: string): string | undefined {
+  const t = text.trim(), u = t.match(service === LASTFM ? /last\.fm\/(?:[a-z]{2}\/)?user\/([\w-]+)/i : /listenbrainz\.org\/user\/([^/?#]+)/i)?.[1];
+  const name = u ? decodeURIComponent(u) : t.replace(/^@/, '');
+  return (service === LASTFM ? /^[A-Za-z][\w-]{1,14}$/ : /^[^/?#:]{1,64}$/).test(name) ? name : undefined;
+}
+export function profiles(items: UsRow[], service: Service): { row?: UsRow; mine?: string; theirs?: string } {
+  const row = items.find((i) => i.id === service && i.kind === 'item');
   const [a, b] = [row?.data.title || undefined, row?.data.note || undefined];
   return { row, mine: row?.mine ? a : b, theirs: row?.mine ? b : a };
 }
