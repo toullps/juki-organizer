@@ -417,6 +417,20 @@ public sealed class DockView : Grid
         ShowLabel(slot);
     }
 
+    /// <summary>Medidas para as capturas: centro dos ícones em relação ao centro da barra e glifos que faltam na fonte.</summary>
+    public IEnumerable<string> LayoutReport()
+    {
+        var middle = _card.TranslatePoint(new Point(0, _card.ActualHeight / 2), this).Y;
+        new Typeface("Segoe MDL2 Assets").TryGetGlyphTypeface(out var font);
+        foreach (var slot in _slots)
+        {
+            var icon = (FrameworkElement)((Border)((StackPanel)slot.Button.Content).Children[0]).Child;
+            var y = icon.TranslatePoint(new Point(0, icon.DesiredSize.Height / 2), this).Y - middle;
+            var missing = icon is TextBlock t && font is not null && !font.CharacterToGlyphMap.ContainsKey(t.Text[0]) ? " glifo-ausente" : "";
+            yield return $"dock {slot.Name}: {y:0.0}{missing}";
+        }
+    }
+
     // ---------- recolher na borda ----------
     private void Hide_()
     {

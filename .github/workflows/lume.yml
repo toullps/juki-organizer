@@ -19,7 +19,9 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process -FilePath publish/Lume/Lume.exe -ArgumentList '--capturas', "$PWD/capturas" -PassThru -Wait
-          Get-Content capturas/resultado.txt
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          Get-Content capturas/resultado.txt -Encoding utf8
+          Write-Host "::notice title=layout::$((Get-Content capturas/resultado.txt -Encoding utf8) -join '%0A')"
           Get-ChildItem capturas | Select-Object Name, Length | Format-Table
           exit $p.ExitCode
       - uses: actions/upload-artifact@v4

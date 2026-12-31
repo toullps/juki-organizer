@@ -518,7 +518,7 @@ public sealed class Shell : IDisposable
     }
 
     // ---------- capturas da compilação ----------
-    public void Preview(Action<string, FrameworkElement> shot)
+    public List<string> Preview(Action<string, FrameworkElement> shot)
     {
         Settings.FirstRunDone = Settings.CloseHintShown = true;
         foreach (var exe in new[] { "explorer.exe", @"System32\notepad.exe", @"System32\cmd.exe", @"System32\mspaint.exe" })
@@ -542,6 +542,9 @@ public sealed class Shell : IDisposable
             foreach (var (id, w) in _windows) if (w.Content is FrameworkElement e) shot($"{name}-{id}", e);
         }
         Take("1");
+        var report = _dock.LayoutReport().ToList();
+        foreach (var w in _windows.Values)
+            if (w.Content is FrameworkElement root) Titles(root, root, report);
         _dock.PreviewPointer(4);
         _topBar.Expand();
         Take("2");
@@ -559,6 +562,14 @@ public sealed class Shell : IDisposable
         editor.UpdateLayout();
         shot("editor", (FrameworkElement)editor.Content);
         editor.Close();
+        return report;
+    }
+
+    private static void Titles(DependencyObject node, FrameworkElement root, List<string> report)
+    {
+        if (node is TextBlock t && t.IsVisible && t.Text.EndsWith("(exemplo)", StringComparison.Ordinal))
+            report.Add($"tarefa {t.Text}: x={t.TranslatePoint(new Point(), root).X:0.0}");
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Titles(VisualTreeHelper.GetChild(node, i), root, report);
     }
 
     public void Quit() => _app.Shutdown();

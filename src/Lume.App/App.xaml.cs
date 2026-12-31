@@ -55,8 +55,8 @@ public partial class App : Application
         {
             _shell = new Shell(this);
             _shell.Settings.ReduceMotion = true;
-            _shell.Preview((name, element) => Snapshot(Path.Combine(folder, name + ".png"), element));
-            File.WriteAllText(Path.Combine(folder, "resultado.txt"), "ok");
+            var report = _shell.Preview((name, element) => Snapshot(Path.Combine(folder, name + ".png"), element));
+            File.WriteAllLines(Path.Combine(folder, "resultado.txt"), report.Prepend("ok"), System.Text.Encoding.UTF8);
         }
         catch (Exception ex)
         {
