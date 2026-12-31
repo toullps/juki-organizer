@@ -30,6 +30,10 @@ export function PlanSheet({ draft, plan, onClose }: { draft?: PlanDraft; plan?: 
   const [part, setPart] = useState<'day' | 'night'>();
   const theirs = U.of(items, 'busy').find((i) => !i.mine)?.data.spans;
   const slots = find ? U.freeSlots(U.join([...U.busySpans(db, today, 14), ...(theirs ?? [])]), today, 14, minutes, new Date().toISOString(), part) : [];
+  // Avisa quando o horário escolhido já está ocupado. O próprio plano que está mudando não conta.
+  const a = day && time ? U.instant(day, time) : '', b = a && new Date(Date.parse(a) + minutes * 60_000).toISOString();
+  const hits = (list: [string, string][]) => !!a && list.some(([x, y]) => x < b && a < y && !(plan?.data.start && x >= plan.data.start && y <= (plan.data.end ?? '')));
+  const taken = [hits(theirs ?? []) && name, hits(a ? U.busySpans(db, day, 2) : []) && 'você'].filter(Boolean);
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !day || !time) return;
@@ -43,6 +47,7 @@ export function PlanSheet({ draft, plan, onClose }: { draft?: PlanDraft; plan?: 
     <Field label="O quê">{(x) => <input id={x} required maxLength={120} placeholder="Filme por chamada, jogo, live" value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
     <Field label="Quanto tempo">{() => <Pick label="Quanto tempo" value={minutes} options={[[60, '1 h'], [120, '2 h'], [180, '3 h'], [240, '4 h']]} onPick={(m) => setMinutes(m ?? 120)} />}</Field>
     <div className="two"><Field label="Dia">{(x) => <DateInput id={x} required value={day} onPick={setDay} />}</Field><Field label="Hora" hint="No seu fuso">{(x) => <input id={x} type="time" required value={time} onChange={(e) => setTime(e.target.value)} />}</Field></div>
+    {taken.length > 0 && <p className="note" role="status">Horário ocupado para {taken.join(' e ')}. Escolha outro ou combine antes.</p>}
     <Button aria-expanded={find} onClick={() => setFind(!find)}>Achar um horário</Button>
     {find && <div className="note stack tight">
       <Pick label="Parte do dia" clearable value={part} options={[['day', 'De dia'], ['night', 'De noite']]} onPick={setPart} />

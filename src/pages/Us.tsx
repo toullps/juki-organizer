@@ -225,7 +225,7 @@ function Limits({ onClose }: { onClose: () => void }) {
   return <Sheet title={`O que ${name} vê`} onClose={onClose}><div className="stack">
     <p>Só o que você manda pelo us. Dinheiro, hábitos, anotações, tarefas e nível não têm como abrir.</p>
     <Toggle label="Modo quietinho" hint={`Segura avisos e novidades. ${name} não fica sabendo`} on={!!quiet} onChange={(v) => void us.setQuiet(v)} />
-    <Toggle label="Horários ocupados" hint="Só início e fim, para achar um horário. Nunca o motivo" on={!!mine?.busy} onChange={(busy) => { patch({ busy }); void us.sync(); }} />
+    <Toggle label="Horários ocupados" hint="Agenda e trabalho fixo: só início e fim, nunca o motivo" on={!!mine?.busy} onChange={(busy) => { patch({ busy }); void us.sync(); }} />
     <Button onClick={() => setLook(!look)}>{look ? 'Fechar a prévia' : `Ver como ${name} vê`}</Button>
     {look && also.length > 0 && <p className="fine">Também: {also.join(', ')}.</p>}
     {look && (seen.length ? <ul className="us-wall">{seen.map((p) => <Post key={p.id} p={{ ...p }} still />)}</ul> : <p className="fine">Nenhum recado seu está aberto agora.</p>)}
