@@ -1,5 +1,6 @@
 import { completeTask, moveItem, setHabit, type Change, type Ctx } from './actions';
-import { addDays, niceTime, range, toDate, toDay, clock, weekday, type Day } from './dates';
+import { addDays, niceTime, range, toDate, toDay, clock, type Day } from './dates';
+import { worksOn } from './folgas';
 import { deadlinesOn, eventsOn, habitCounts, habitsOn, isLive, itemByKey, itemsOn, logOf, projectDeadlinesOn } from './items';
 import { releasesOn } from './library';
 import { brl, pendingBills, pendingLines } from './money';
@@ -26,7 +27,7 @@ export function holdUntil(s: Settings, at: Date): Date | undefined {
     const over = r.from > r.to;
     if (over ? time >= r.from || time < r.to : time >= r.from && time < r.to) return when(over && time >= r.from ? addDays(day, 1) : day, r.to);
   }
-  if (!r.atWork && s.work?.days.includes(weekday(day)) && time >= s.work.start && time < s.work.end) return when(day, s.work.end);
+  if (!r.atWork && s.work && worksOn(s, day) && time >= s.work.start && time < s.work.end) return when(day, s.work.end);
   return undefined;
 }
 function afterHold(s: Settings, at: Date): Date {

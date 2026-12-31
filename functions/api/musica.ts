@@ -3,7 +3,8 @@ interface Env { SPOTIFY_CLIENT_ID?: string; SPOTIFY_CLIENT_SECRET?: string }
 interface Raw { name: string; type: string; artists?: { name: string }[]; external_urls?: { spotify?: string }; images?: { url: string; width: number }[]; album?: { images?: { url: string; width: number }[] } }
 export interface Song { type: 'track' | 'album'; title: string; artist: string; image?: string; link: string }
 // Endereço e chave pública, os mesmos que o navegador já conhece.
-const AUTH = 'https://olqblfpcouvwqsmfloea.supabase.co/auth/v1/user', PUBLIC_KEY = 'sb_publishable_it38Ey928hySnEYgoINWuQ_-MKU';
+const AUTH = 'https://olqblfpcouvwqsmfloea.supabase.co/auth/v1/user';
+export const PUBLIC_KEY = 'sb_publishable_it38Ey928hySnEYgoINWuQ_-MKUO3bP';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 
 let token: { value: string; until: number } | undefined;

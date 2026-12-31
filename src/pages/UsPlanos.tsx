@@ -5,6 +5,7 @@ import * as U from '../core/us';
 import { useDb, useNow, useSettings } from '../app/store';
 import { useUs } from '../app/us';
 import { Button, Icon, Pick, Sheet, useNarrow } from '../ui/kit';
+import { Folgas } from './Folgas';
 import { useMe, usePatchUs } from './Us';
 import { PlanSheet, type PlanDraft } from './UsJuntos';
 
@@ -18,7 +19,8 @@ export function Planos() {
   const db = useDb();
   const me = useMe();
   const { today } = useNow();
-  const { us: mine } = useSettings();
+  const { us: mine, work } = useSettings();
+  const [off, setOff] = useState(false);
   const patch = usePatchUs();
   const span = useNarrow() ? 3 : 7;
   const [skip, setSkip] = useState(0);
@@ -85,12 +87,14 @@ export function Planos() {
         <span />{days.map((d) => <b key={d} className={d === today ? 'now' : ''}><small>{WEEKDAYS[weekday(d)].slice(0, 3).toLowerCase()}</small> {Number(d.slice(8))}</b>)}
         <div className="us-hours" aria-hidden="true">{[8, 11, 14, 17, 20, 23].map((h) => <small key={h} style={{ top: `${((h - FIRST) / (LAST - FIRST)) * 100}%` }}>{h}h</small>)}</div>{days.map(column)}
       </div>
+      {work && <div className="actions quiet"><Button kind="text" onClick={() => setOff(true)}>Folgas e feriados</Button></div>}
       {!mine?.busy && <div className="note us-ask"><span>Para {name} também ver quando dá, abra os seus horários ocupados. Vai só o início e o fim.</span><Button onClick={() => { patch({ busy: true }); void us.sync(); }}>Abrir os meus</Button></div>}
       {!theirs ? <p className="fine">Os espaços livres para os dois aparecem quando {name} abrir os horários ocupados, nesta mesma página.</p>
         : days[span - 1] >= until ? <p className="fine">Os horários de {name} vão até {shortDay(addDays(until, -1))} por enquanto.</p> : <p className="fine">Toque em um espaço livre para combinar. Os horários estão no seu fuso, e {name} vê só "ocupado".</p>}
     </section>
     {next.length > 0 && <section><h2 className="part">Combinados e propostas</h2><ul className="us-plans">{next.map(line)}</ul></section>}
     {past.length > 0 && <details><summary>Já passaram ou foram cancelados</summary><ul className="us-plans">{past.map(line)}</ul></details>}
+    {off && <Sheet title="Folgas e feriados" onClose={() => setOff(false)}><p className="fine">Nestes dias o seu trabalho não conta como horário ocupado.</p><Folgas /></Sheet>}
     {pick && <Sheet title="Plano" onClose={() => setSeen(undefined)}><ul className="us-plans">{line(pick)}</ul></Sheet>}
     {(draft || change) && <PlanSheet key={change?.id ?? draft?.start} draft={draft} plan={change} onClose={() => { setDraft(undefined); setChange(undefined); }} />}
   </>;

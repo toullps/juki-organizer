@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import * as A from '../core/actions';
 import { addDays, addMonths, daysBetween, isDay, longDay, MONTHS, monthStart, niceTime, range, weekday, shortDay, toDay, weekStart, WEEKDAYS, type Day } from '../core/dates';
+import { offOn, worksOn } from '../core/folgas';
 import { categoryOf, MONEY, NONE, PROJECTS, toneOf, TONE_NAMES } from '../core/category';
 import { deadlinesOn, eventsOn, habitsOn, itemsOn, lastDay, projectDeadlinesOn, type TaskItem } from '../core/items';
 import { releasesOn } from '../core/library';
@@ -82,8 +83,8 @@ export function Agenda() {
   const slip = (e: Entry, more = '', style?: CSSProperties) => <div key={e.id} style={style} className={`slip t${toneOf(db, e.cat)} ${more} ${e.done ? 'done' : ''}`}>
     {e.item ? <button type="button" className="slip-box" role="checkbox" aria-checked={!!e.done} aria-label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)}><i>{e.done ? '✓' : ''}</i></button> : e.type !== 'event' && <Icon name={ICON[e.type]} scale={1.4} />}
     <button type="button" className="slip-name" title={e.title} onClick={e.open}>{e.time && <small>{niceTime(e.time)}</small>} {e.title}</button></div>;
-  const works = (d: Day) => s.work?.days.includes(weekday(d));
-  const work = (d: Day) => works(d) ? <p className="fine">Trabalho das {niceTime(s.work!.start)} às {niceTime(s.work!.end)}</p> : null;
+  const works = (d: Day) => worksOn(s, d);
+  const work = (d: Day) => works(d) ? <p className="fine">Trabalho das {niceTime(s.work!.start)} às {niceTime(s.work!.end)}</p> : s.work?.days.includes(weekday(d)) && offOn(s, d) ? <p className="fine">Sem trabalho: {offOn(s, d)}</p> : null;
   const memo = (w: Day) => <AutoText key={w} multiline aria-label={`Recados da semana de ${shortDay(w)}`} placeholder={w === weekStart(today) ? 'Anote aqui' : ''} value={get(db, 'day', A.dayId(w))?.memo ?? ''} onSave={(v) => store.run((d, c) => A.setMemo(d, c, w, v))} />;
   /** Uma semana ou o mês, no mesmo desenho: recados à esquerda e sete colunas. */
   const grid = (weeks: Day[], most: number) => (
