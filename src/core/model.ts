@@ -320,6 +320,8 @@ export interface Settings extends Base {
   kind: 'settings';
   name: string;
   theme: 'auto' | 'light' | 'dark';
+  /** No tema automático, o botão da lua vale só até a próxima virada. */
+  flip?: { dark: boolean; turn: string };
   text: 'normal' | 'large' | 'larger';
   contrast: 'soft' | 'strong';
   motion: boolean;
