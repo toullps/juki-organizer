@@ -49,3 +49,6 @@ describe('agenda de K-pop', () => {
     expect(K.guessType('ATEEZ no Music Bank')).toBe('tv');
   });
 });
+it('só traz aniversário de quem está na lista de artistas', () => {
+  for (const i of K.kpopItems(new Map()).filter((x) => x.type === 'bday')) expect(K.ARTISTS).toContain(i.title.replace('Aniversário do ', ''));
+});
