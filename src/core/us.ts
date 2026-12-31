@@ -1,8 +1,9 @@
 import type { Change, Ctx } from './actions';
+import { remove } from './actions';
 import { addDays, clock, toDate, toDay, type Day } from './dates';
 import { eventsOn } from './items';
 import { newMedia } from './library';
-import { topicArea, type CalEvent, type Db, type Media, type Rec, type Wish } from './model';
+import { all, topicArea, type CalEvent, type Db, type Media, type Rec, type Wish } from './model';
 
 /** "us": o que duas contas mandam uma para a outra. Fica fora dos registros pessoais; aqui só chegam cópias do que alguém quis mandar. */
 export type UsKind = 'post' | 'reply' | 'react' | 'plan' | 'answer' | 'item' | 'watch' | 'progress' | 'note' | 'wish' | 'gift' | 'busy' | 'focus' | 'goal' | 'voucher';
@@ -12,7 +13,7 @@ export interface UsCard { type: CardType; title: string; sub?: string; link?: st
 export interface Data {
   text?: string; photo?: string; card?: UsCard; pin?: boolean; important?: boolean; emoji?: string;
   title?: string; link?: string; note?: string; list?: string; done?: boolean; shelf?: string; unit?: string; target?: number; price?: string; used?: boolean;
-  start?: string; end?: string; yes?: boolean; spans?: [string, string][]; until?: string; minutes?: number;
+  start?: string; end?: string; yes?: boolean; /** Quem propôs o horário atual: é a outra pessoa que aceita. */ by?: string; off?: boolean; spans?: [string, string][]; until?: string; minutes?: number;
 }
 export interface UsRow { id: string; kind: UsKind; mine: boolean; data: Data; openAt?: string | null; parent?: string | null; ep?: number | null; total?: number; at: string; updatedAt: string; deleted?: boolean }
 export interface Person { id: string; name: string; symbol: string; groups: string; utts: string }
@@ -103,17 +104,54 @@ export function freeSlots(busy: [string, string][], from: Day, days: number, min
   }
   return out;
 }
+/** Aceito quando a outra pessoa disse sim para este mesmo horário. */
+export const agreed = (items: UsRow[], p: UsRow) => of(items, 'answer', p.id).some((a) => !!a.data.yes && a.data.start === p.data.start && a.id !== `answer:${p.id}:${p.data.by}`);
+
+export const LISTS = ['Filmes', 'Jogos', 'Músicas', 'Para fazer online'];
+/** Onde a pessoa está, em um número só: a temporada vale mais que o episódio. */
+export const epOf = (m: Pick<Media, 'at' | 'season'>) => ((m.season ?? 1) - 1) * 10_000 + (m.at ?? 0);
+export function epName(ep: number, unit = 'episódios'): string {
+  const season = Math.floor(ep / 10_000), n = ep % 10_000, one = unit === '%' ? '%' : unit === 'páginas' ? 'página' : unit.replace(/s$/, '');
+  if (!n) return season ? `começo da temporada ${season + 1}` : 'no começo';
+  return `${season ? `temporada ${season + 1}, ` : ''}${unit === '%' ? `${n}%` : `${one} ${n}`}`;
+}
+/** Quando apareceu para quem lê: a cápsula conta do dia em que abre. */
+export const shownAt = (p: UsRow) => (p.openAt && p.openAt > p.at ? p.openAt : p.at);
+
+/** O que esta conta escolheu manter aberto, conferido a cada sincronização. Devolve o que gravar e o que tirar. */
+export function upkeep(db: Db, items: UsRow[], me: string, opts: { busy?: boolean }, today: Day, price: (w: Wish) => string | undefined): { put: { id: string; kind: UsKind; data: Data; parent?: string; ep?: number }[]; drop: UsRow[] } {
+  const put: { id: string; kind: UsKind; data: Data; parent?: string; ep?: number }[] = [], drop: UsRow[] = [];
+  const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+  const busy = items.find((i) => i.id === `busy:${me}`);
+  if (opts.busy) { const spans = busySpans(db, today, 21); if (!busy || !same(busy.data.spans, spans)) put.push({ id: `busy:${me}`, kind: 'busy', data: { spans } }); } else if (busy) drop.push(busy);
+  for (const w of of(items, 'watch')) {
+    const m = all(db, 'media').find((x) => x.together === w.id), id = `prog:${w.id}:${me}`, old = items.find((i) => i.id === id);
+    if (m && old?.ep !== epOf(m)) put.push({ id, kind: 'progress', data: {}, parent: w.id, ep: epOf(m) });
+  }
+  for (const i of of(items, 'wish')) if (i.mine) {
+    const w = db.get(i.id.slice(5)); // aparelho novo ainda pode não ter o desejo: aí não mexe
+    if (w?.kind !== 'wish') continue;
+    if (w.deletedAt || w.status === 'got' || w.status === 'removed') { drop.push(i); continue; }
+    const data = { ...wishData(w, price(w)), ...(i.data.photo ? { photo: i.data.photo } : {}) };
+    if (!same(i.data, data)) put.push({ id: i.id, kind: 'wish', data });
+  }
+  return { put, drop };
+}
+const sorted = (v: unknown): unknown => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a.localeCompare(b))) : v);
+export const wishData = (w: Wish, price?: string): Data => ({ title: w.title, link: web(w.link), price, note: w.store });
+
 /** O plano entra na agenda de cada um quando os dois aceitam, já no horário de quem lê. Repetir não duplica. */
 export function planEvents(db: Db, c: Ctx, items: UsRow[]): Change {
   const out: Rec[] = [];
   for (const p of of(items, 'plan')) {
-    const id = keptId(p.id), old = db.get(id), yes = of(items, 'answer', p.id).some((a) => a.data.yes && a.data.start === p.data.start);
+    const id = keptId(p.id), old = db.get(id), yes = agreed(items, p);
+    if (p.data.off) { if (old?.kind === 'event' && !old.deletedAt) out.push(...remove(c, { ...old, usOff: true })); continue; }
     if (!yes || !p.data.start || !p.data.title) continue;
     const at = local(p.data.start), end = p.data.end ? local(p.data.end) : undefined;
     const next = { title: p.data.title, date: at.day, time: at.time, endTime: end?.day === at.day ? end.time : undefined, note: [p.data.link, p.data.note].filter(Boolean).join('\n') || undefined };
     // Quem apagou da própria agenda não vê voltar, a menos que o horário mude.
-    if (old?.kind === 'event' && old.date === next.date && old.time === next.time) continue;
-    out.push({ ...(old?.kind === 'event' ? { ...old, deletedAt: undefined } : { ...c.base(id), kind: 'event' as const }), ...next });
+    if (old?.kind === 'event' && !old.usOff && old.date === next.date && old.time === next.time) continue;
+    out.push({ ...(old?.kind === 'event' ? { ...old, deletedAt: undefined, usOff: undefined } : { ...c.base(id), kind: 'event' as const }), ...next });
   }
   return out;
 }

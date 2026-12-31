@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import * as A from '../core/actions';
 import { itemByKey, nextStep } from '../core/items';
 import { get } from '../core/model';
-import { useDb, useStore } from '../app/store';
+import { useDb, useSettings, useStore } from '../app/store';
 import { Button, Icon, Pick, Ring } from '../ui/kit';
 import { StepsEditor } from './parts';
 import { usePatch } from '../app/ui';
@@ -12,6 +12,17 @@ const KEY = 'juki2027:foco';
 interface Running { task: string; startedAt: number; pausedAt?: number; pausedMs: number; minutes: number }
 const read = (): Running | undefined => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') ?? undefined; } catch { return undefined; } };
 const write = (r?: Running) => { try { if (r) sessionStorage.setItem(KEY, JSON.stringify(r)); else sessionStorage.removeItem(KEY); } catch { /* sem armazenamento */ } };
+/** Para quem ligou isso no us: o outro vê só que há alguém focando. */
+function usePresence(until: number | undefined, minutes = 0) {
+  const store = useStore();
+  const on = !!useSettings().us?.focus;
+  useEffect(() => {
+    const { us } = store, id = `focus:${store.local.scope}`;
+    if (!on || !until || us.snapshot().state !== 'on' || until < Date.now()) return;
+    us.put('focus', { until: new Date(until).toISOString(), minutes, done: true }, {}, id);
+    return () => { const row = us.snapshot().items.find((i) => i.id === id); if (row) us.remove(row); };
+  }, [store, on, until, minutes]);
+}
 const spent = (r: Running, now: number) => Math.max(0, (r.pausedAt ?? now) - r.startedAt - r.pausedMs);
 
 /** Uma coisa por vez. O tempo é medido pelo relógio, então continua certo se a tela apagar. */
@@ -27,6 +38,7 @@ export function Foco() {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (!run || run.pausedAt) return; const t = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(t); }, [run]);
   useEffect(() => write(run), [run]);
+  usePresence(run && !run.pausedAt ? run.startedAt + run.pausedMs + run.minutes * 60_000 : undefined, run?.minutes);
   if (!item) return <div className="focus"><h1>Essa tarefa não está mais aqui</h1><Button kind="main" onClick={() => go('/')}>Voltar para hoje</Button></div>;
   const t = item.task;
   const ms = run ? spent(run, now) : 0;

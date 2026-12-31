@@ -106,6 +106,8 @@ export interface CalEvent extends Base {
   topicId?: string;
   /** Período reservado: as sugestões não aparecem nele. */
   block?: boolean;
+  /** Saiu da agenda porque o plano do us foi cancelado. */
+  usOff?: boolean;
   remind?: Remind;
 }
 /** Nome antigo de uma anotação rápida. Não é mais criado, mas o que já existe continua aparecendo em Anotações. */
@@ -262,6 +264,8 @@ export interface Media extends Base {
   rating?: number;
   note?: string;
   startedOn?: Day;
+  /** Item do us que os dois acompanham; o avanço daqui vai junto. */
+  together?: string;
   /** Cada vez que terminou. Reler soma, nunca apaga. */
   finishes: Day[];
 }
