@@ -1,7 +1,7 @@
 import * as A from '../core/actions';
 import { guessArea, usedAreas } from '../core/category';
 import { addDays, daysBetween, niceTime, relativeDay } from '../core/dates';
-import { eventCard } from '../core/us';
+import { eventCard, instant } from '../core/us';
 import { lastDay } from '../core/items';
 import { get, isApart, type CalEvent } from '../core/model';
 import { describeRule } from '../core/recurrence';
@@ -10,6 +10,7 @@ import { usePatch } from '../app/ui';
 import { AutoText, Button, DateInput, Field, Pick, Sheet, Toggle } from '../ui/kit';
 import { RemindField, RuleEditor } from './parts';
 import { Mandar } from './Mandar';
+import { VerJunto } from './UsJuntos';
 
 export function EventSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const store = useStore();
@@ -42,7 +43,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
             <Field label="Anotação">{(x) => <AutoText id={x} multiline value={e.note ?? ''} onSave={(note) => save({ note: note || undefined })} />}</Field>
           </div>
         </details>
-        <div className="actions quiet">{!e.block && <Mandar card={(note) => eventCard(e, [relativeDay(e.date, today), e.time && niceTime(e.time)].filter(Boolean).join(', '), note, undefined, isApart(e.area))} note={e.note ? 'a anotação' : undefined} />}<Button kind="text" onClick={() => { store.run((_, c) => A.remove(c, e), 'Compromisso apagado'); onClose(); }}>Apagar</Button></div>
+        <div className="actions quiet">{!e.block && <Mandar card={(note) => eventCard(e, [relativeDay(e.date, today), e.time && niceTime(e.time)].filter(Boolean).join(', '), note, undefined, isApart(e.area))} note={e.note ? 'a anotação' : undefined} />}{!e.block && e.time && !e.rule && !e.id.startsWith('us:') && e.date >= today && <VerJunto draft={{ title: e.title, start: instant(e.date, e.time) }} />}<Button kind="text" onClick={() => { store.run((_, c) => A.remove(c, e), 'Compromisso apagado'); onClose(); }}>Apagar</Button></div>
       </div>
     </Sheet>
   );

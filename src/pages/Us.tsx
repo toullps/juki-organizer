@@ -1,30 +1,34 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import * as A from '../core/actions';
-import { niceTime, relativeDay } from '../core/dates';
+import { addDays, niceTime, relativeDay } from '../core/dates';
 import { findLink } from '../core/link';
 import { settingsOf } from '../core/model';
-import { calm, firstEmoji, local, of, seenByOther, type UsCard, type UsRow } from '../core/us';
+import { calm, firstEmoji, instant, local, of, seenByOther, shownAt, type UsCard, type UsRow } from '../core/us';
 import { useNow, useSettings, useStore } from '../app/store';
 import { useUs, useUsPhoto } from '../app/us';
-import { Button, Card, Empty, Sheet, Toggle } from '../ui/kit';
+import { Button, Card, DateInput, Empty, Field, Pick, Sheet, Toggle } from '../ui/kit';
 import { ImageButton } from '../ui/photos';
 import { CardView, Extras, Keep, MusicPicker, songCard } from './Mandar';
 import { PageTitle } from './parts';
+import { Album, Desejos, Juntos, Listas, Planos } from './UsJuntos';
 
 const EMOJIS = ['❤️', '🥹', '😂', '🔥', '👏', '😭', '🖤', '👀'];
 export const useMe = () => useStore().local.scope;
 export const useWhen = () => { const { today } = useNow(); return (iso: string) => { const l = local(iso); return `${relativeDay(l.day, today)}, ${niceTime(l.time)}`; }; };
 export const usePatchUs = () => { const store = useStore(); return (f: NonNullable<ReturnType<typeof settingsOf>['us']>) => store.run((d, c) => A.saveSettings(d, c, { us: { ...settingsOf(d).us, ...f } })); };
 
+const TABS = ['Mural', 'Planos', 'Listas', 'Juntos', 'Desejos', 'Álbum'] as const;
 export function UsPage() {
   const u = useUs();
+  const [tab, setTab] = useState<(typeof TABS)[number]>('Mural');
   const [sheet, setSheet] = useState(false);
   if (u.state !== 'on') return <><PageTitle icon="us" title="us" /><Door /></>;
   return <>
     <PageTitle icon="us" title="us"><Button kind="text" onClick={() => setSheet(true)}>O que {u.name} vê</Button></PageTitle>
     {u.offline && <p className="fine">Sem conexão. O que você escrever sobe depois.</p>}
-    <Mural />
+    <Pick className="us-tabs" label="Partes do us" value={tab} options={TABS.map((t) => [t, t] as const)} onPick={(t) => setTab(t ?? 'Mural')} />
+    {tab === 'Mural' ? <Mural /> : tab === 'Planos' ? <Planos /> : tab === 'Listas' ? <Listas /> : tab === 'Juntos' ? <Juntos /> : tab === 'Desejos' ? <Desejos /> : <Album />}
     {sheet && <Limits onClose={() => setSheet(false)} />}
   </>;
 }
@@ -41,19 +45,21 @@ function Door() {
 }
 
 function Mural() {
-  const { items, name, quiet, other } = useUs();
+  const { items, name, quiet, other, locked } = useUs();
+  const { today } = useNow();
   const { us: mine } = useSettings();
   const patch = usePatchUs();
   const [before] = useState(mine?.seen ?? '');
   const [many, setMany] = useState(0);
-  const posts = calm(of(items, 'post'), mine?.quietAt).reverse();
-  const newest = posts.find((p) => !p.mine)?.at ?? '';
+  const posts = calm(of(items, 'post'), mine?.quietAt).sort((a, b) => shownAt(b).localeCompare(shownAt(a)));
+  const newest = posts.filter((p) => !p.mine).map(shownAt)[0] ?? '', shut = quiet ? [] : locked.filter((l) => l.kind === 'post' && l.openAt);
   useEffect(() => { if (newest && newest > (mine?.seen ?? '')) { const t = window.setTimeout(() => patch({ seen: newest }), 1500); return () => window.clearTimeout(t); } }, [newest, mine?.seen]); // eslint-disable-line react-hooks/exhaustive-deps
-  const fresh = posts.filter((p) => !p.mine && p.at > before).length;
+  const fresh = posts.filter((p) => !p.mine && shownAt(p) > before).length;
   const shown = posts.slice(0, Math.max(12, fresh) + many);
   return <>
     <Compose />
     {quiet && <p className="note">Modo quietinho ligado. Novidades e avisos esperam até você desligar.</p>}
+    {shut.map((l, i) => <p key={i} className="note us-shut">{name} guardou algo para abrir depois: {relativeDay(local(l.openAt!).day, today)}</p>)}
     {shown.length > 0 && <ul className="us-wall">{shown.map((p) => <Post key={p.id} p={p} />)}</ul>}
     <p className="fine center">{posts.length > shown.length ? <Button kind="text" onClick={() => setMany(many + 20)}>ver os anteriores</Button> : posts.length ? 'É tudo por aqui' : `O que você ou ${name} deixar aparece aqui.`}</p>
     {!!(other?.groups || other?.utts) && <TheirKpop />}
@@ -77,19 +83,21 @@ function Compose() {
   const [more, setMore] = useState(false);
   const [pin, setPin] = useState(false);
   const [important, setImportant] = useState(false);
+  const [day, setDay] = useState('');
+  const { today } = useNow();
   const ready = !!(text.trim() || photo || card);
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;
-    us.put('post', { text: text.trim() || undefined, link: findLink(text), photo: photo ? us.addPhoto(photo) : undefined, card, pin: pin || undefined, important: important || undefined });
-    store.say('Foi para o us');
-    set(''); setPhoto(undefined); setCard(undefined); setPin(false); setImportant(false); setMore(false);
+    us.put('post', { text: text.trim() || undefined, link: findLink(text), photo: photo ? us.addPhoto(photo) : undefined, card, pin: pin || undefined, important: important || undefined }, { openAt: day > today ? instant(day, '00:00') : undefined });
+    store.say(day > today ? 'Guardado até o dia de abrir' : 'Foi para o us');
+    set(''); setPhoto(undefined); setCard(undefined); setPin(false); setImportant(false); setMore(false); setDay('');
   };
   return <form className="card us-compose" onSubmit={send}>
     <textarea aria-label="Deixar algo aqui" placeholder="Deixar algo aqui" rows={ready ? 3 : 1} maxLength={4000} value={text} onChange={(e) => set(e.target.value)} />
     {photo && <p className="us-shot"><img src={photo} alt="Foto escolhida" /><Button kind="text" onClick={() => setPhoto(undefined)}>tirar</Button></p>}
     {card && <CardView card={card}><button type="button" className="linkish" onClick={() => setCard(undefined)}>Tirar</button></CardView>}
-    {more && <Extras pin={pin} setPin={setPin} important={important} setImportant={setImportant} />}
+    {more && <><Extras pin={pin} setPin={setPin} important={important} setImportant={setImportant} /><Field label="Abrir só no dia" hint="Até lá, a outra conta sabe que existe, mas não o que é">{(x) => <DateInput id={x} min={addDays(today, 1)} value={day} onPick={setDay} />}</Field></>}
     <div className="actions"><ImageButton label="Foto" onPick={setPhoto} /><Button onClick={() => setMusic(true)}>Música</Button>{ready && <Button kind="text" aria-expanded={more} onClick={() => setMore(!more)}>mais opções</Button>}<Button kind="main" type="submit" disabled={!ready}>Deixar</Button></div>
     {music && <MusicPicker onClose={() => setMusic(false)} onPick={(s) => { setCard(songCard(s)); setMusic(false); }} />}
   </form>;
@@ -117,7 +125,7 @@ export function Post({ p, still }: { p: UsRow; still?: boolean }) {
   const say = (e: FormEvent) => { e.preventDefault(); const t = field.current!.value.trim(); if (!t) return; us.put('reply', { text: t }, { parent: p.id }); setAnswer(false); };
   const { data } = p;
   return <li className="us-post">
-    <header><Who mine={p.mine} /><small>{when(p.at)}</small></header>
+    <header><Who mine={p.mine} /><small>{p.openAt && p.openAt > new Date().toISOString() ? `fechado até ${when(p.openAt).split(',')[0]}` : when(shownAt(p))}</small></header>
     {data.text && <Linked text={data.text} />}
     {data.photo && !data.card && <Photo id={data.photo} />}
     {data.card && <CardView card={data.card} photo={data.photo}>{!p.mine && <Keep id={p.id} card={data.card} photo={data.photo} />}</CardView>}
@@ -140,9 +148,12 @@ function Limits({ onClose }: { onClose: () => void }) {
   const { us, name, quiet, items } = u;
   const store = useStore();
   const go = useNavigate();
+  const { us: mine } = useSettings();
+  const patch = usePatchUs();
   const [look, setLook] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const seen = seenByOther(items, new Date().toISOString()).filter((i) => i.kind === 'post').reverse();
+  const open = seenByOther(items, new Date().toISOString()), seen = open.filter((i) => i.kind === 'post').reverse();
+  const also = ([['wish', 'desejos'], ['watch', 'séries e leituras'], ['progress', 'onde você está nelas'], ['note', 'comentários já abertos'], ['busy', 'horários ocupados'], ['focus', 'foco ligado'], ['plan', 'planos'], ['item', 'itens de lista'], ['voucher', 'vales']] as const).filter(([k]) => open.some((i) => i.kind === k)).map(([, n]) => n);
   const file = async () => {
     const photos: Record<string, string> = {};
     for (const i of items) if (i.data.photo) { const d = await us.photo(i.data.photo); if (d) photos[i.data.photo] = d; }
@@ -152,8 +163,11 @@ function Limits({ onClose }: { onClose: () => void }) {
   return <Sheet title={`O que ${name} vê`} onClose={onClose}><div className="stack">
     <p>Só o que você manda pelo us. Dinheiro, hábitos, anotações, tarefas e nível não têm como abrir.</p>
     <Toggle label="Modo quietinho" hint={`Segura avisos e novidades. ${name} não fica sabendo`} on={!!quiet} onChange={(v) => void us.setQuiet(v)} />
+    <Toggle label="Horários ocupados" hint="Só início e fim, para achar um horário. Nunca o motivo" on={!!mine?.busy} onChange={(busy) => { patch({ busy }); void us.sync(); }} />
+    <Toggle label="Quando estou focando" hint="Em qualquer foco do app, sem o nome da tarefa" on={!!mine?.focus} onChange={(focus) => patch({ focus })} />
     <Button onClick={() => setLook(!look)}>{look ? 'Fechar a prévia' : `Ver como ${name} vê`}</Button>
-    {look && (seen.length ? <ul className="us-wall">{seen.map((p) => <Post key={p.id} p={{ ...p }} still />)}</ul> : <p className="fine">Nada seu está aberto agora.</p>)}
+    {look && also.length > 0 && <p className="fine">Também: {also.join(', ')}.</p>}
+    {look && (seen.length ? <ul className="us-wall">{seen.map((p) => <Post key={p.id} p={{ ...p }} still />)}</ul> : <p className="fine">Nenhum recado seu está aberto agora.</p>)}
     <p className="fine">Quem administra o banco do app consegue abrir os dados pelo painel.</p>
     {leaving ? <div className="note stack tight"><p>Isso apaga o us para as duas contas, sem volta. O que cada pessoa guardou continua com ela.</p><div className="actions"><Button onClick={() => void file()}>Baixar uma cópia antes</Button><Button onClick={async () => { if (await us.link('leave')) { onClose(); store.say('Ligação desfeita'); go('/us'); } }}>Desfazer e apagar</Button><Button kind="text" onClick={() => setLeaving(false)}>Voltar</Button></div></div>
       : <div className="actions quiet"><Button kind="text" onClick={() => setLeaving(true)}>Desfazer a ligação</Button></div>}
@@ -174,6 +188,6 @@ export function UsDot() {
   const { state, mine, items, quiet } = useUs();
   const { us } = useSettings();
   const { pathname } = useLocation();
-  const on = pathname !== '/us' && !quiet && ((state === 'invited' && !mine) || (state === 'on' && of(items, 'post').some((p) => !p.mine && p.at > (us?.seen ?? ''))));
+  const on = pathname !== '/us' && !quiet && ((state === 'invited' && !mine) || (state === 'on' && of(items, 'post').some((p) => !p.mine && shownAt(p) > (us?.seen ?? ''))));
   return on ? <i className="us-dot"><span className="sr">, novidade</span></i> : null;
 }

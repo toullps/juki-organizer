@@ -52,4 +52,31 @@ describe('us', () => {
     const other = U.instant('2027-01-09', '20:00');
     expect(U.planEvents(db, c, [{ ...items[0], data: { title: 'Filme', start: other } }, items[1]])).toHaveLength(0);
   });
+  it('só vale o sim de quem não propôs o horário; cancelar tira da agenda e voltar devolve', () => {
+    const start = U.instant('2027-01-08', '20:00'), plan = row('p', 'plan', { data: { title: 'Filme', start, by: 'x' } });
+    const yes = (who: string) => row(`answer:p:${who}`, 'answer', { parent: 'p', data: { yes: true, start } });
+    expect(U.agreed([plan, yes('x')], plan)).toBe(false);
+    expect(U.agreed([plan, yes('y')], plan)).toBe(true);
+    const on = put(new Map(), U.planEvents(new Map(), c, [plan, yes('y')])), off = { ...plan, data: { ...plan.data, off: true } };
+    const out = put(on, U.planEvents(on, c, [off, yes('y')]));
+    expect(out.get('us:p')?.deletedAt).toBeTruthy();
+    expect(U.planEvents(out, c, [off, yes('y')])).toHaveLength(0);
+    expect(put(out, U.planEvents(out, c, [plan, yes('y')])).get('us:p')?.deletedAt).toBeUndefined();
+  });
+  it('mantém progresso, desejos e horários em dia, sem repetir nem apagar em aparelho novo', () => {
+    const w = A.newWish(c, 'Bolsa', { cents: 1000, why: 'motivo particular' }), items = [row('w', 'watch'), row(`wish:${w.id}`, 'wish')];
+    const m = { ...c.base('m'), kind: 'media', shelf: 'show', title: 'S', status: 'doing', finishes: [], at: 3, season: 2, together: 'w' } as Rec;
+    const first = U.upkeep(put(new Map(), [w, m]), items, 'eu', { busy: true }, '2027-01-04', () => 'R$ 10');
+    expect(first.put.map((p) => p.kind).sort()).toEqual(['busy', 'progress', 'wish']);
+    expect(first.put.find((p) => p.kind === 'progress')).toMatchObject({ id: 'prog:w:eu', ep: 10_003, parent: 'w' });
+    expect(JSON.stringify(first.put)).not.toContain('particular');
+    const now = [items[0], ...first.put.map((p) => row(p.id, p.kind, { data: p.data, parent: p.parent, ep: p.ep }))];
+    expect(U.upkeep(put(new Map(), [w, m]), now, 'eu', { busy: true }, '2027-01-04', () => 'R$ 10')).toEqual({ put: [], drop: [] });
+    expect(U.upkeep(new Map(), now, 'eu', { busy: true }, '2027-01-04', () => undefined).drop).toHaveLength(0);
+    expect(U.upkeep(put(new Map(), [{ ...w, status: 'got' }]), now, 'eu', {}, '2027-01-04', () => undefined).drop.map((d) => d.kind).sort()).toEqual(['busy', 'wish']);
+  });
+  it('episódio com temporada fica em ordem e com nome', () => {
+    expect(U.epOf({ season: 2, at: 1 })).toBeGreaterThan(U.epOf({ season: 1, at: 99 }));
+    expect([U.epName(0), U.epName(4), U.epName(10_002), U.epName(30, '%'), U.epName(12, 'páginas')]).toEqual(['no começo', 'episódio 4', 'temporada 2, episódio 2', '30%', 'página 12']);
+  });
 });

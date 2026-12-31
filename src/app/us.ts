@@ -1,8 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { makeCtx, saveSettings } from '../core/actions';
 import { settingsOf } from '../core/model';
+import { brl } from '../core/money';
 import { photoOk } from '../core/photo';
-import { EMPTY, merge, planEvents, type Data, type Person, type UsKind, type UsRow, type UsSnap } from '../core/us';
+import { EMPTY, merge, planEvents, upkeep, type Data, type Person, type UsKind, type UsRow, type UsSnap } from '../core/us';
 import { cloud } from '../data/cloud';
 import { useStore, type Store } from './store';
 
@@ -165,7 +166,11 @@ export class Us {
   private after() {
     if (!this.store.snapshot().ready) return;
     if (this.view.state !== 'none' && !settingsOf(this.store.db).us?.on) this.store.run((d, c) => saveSettings(d, c, { us: { ...settingsOf(d).us, on: true } }));
-    if (this.view.state === 'on' && planEvents(this.store.db, makeCtx(), this.view.items).length) this.store.run((d, c) => planEvents(d, c, this.view.items));
+    if (this.view.state !== 'on') return;
+    const { put, drop } = upkeep(this.store.db, this.view.items, this.store.local.scope, settingsOf(this.store.db).us ?? {}, makeCtx().today, (w) => (w.cents ? brl(w.cents) : w.abroad));
+    for (const p of put) this.put(p.kind, p.data, { parent: p.parent, ep: p.ep }, p.id);
+    for (const d of drop) this.remove(d);
+    if (planEvents(this.store.db, makeCtx(), this.view.items).length) this.store.run((d, c) => planEvents(d, c, this.view.items));
   }
 }
 export function useUs(): UsView & { us: Us; name: string; other?: Person | null } {

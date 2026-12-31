@@ -17,7 +17,8 @@ import { JarBox } from './Dinheiro';
 import { Bar, MoneyInput } from './moneyparts';
 import { PageTitle } from './parts';
 import { pullInfo, saveLink } from './wishlink';
-import { wishCard } from '../core/us';
+import { wishCard, wishData } from '../core/us';
+import { useUs } from '../app/us';
 import { Mandar } from './Mandar';
 
 const STATUS: Record<WishStatus, string> = { want: 'Desejado', research: 'Pesquisando', plan: 'Planejado', unlocked: 'Desbloqueado', redeemed: 'Resgatado na loja', got: 'Já tenho', removed: 'Não quero mais' };
@@ -148,6 +149,8 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
   const [buying, setBuying] = useState(false);
   const [cardId, setCard] = useState('');
   const [pulling, setPulling] = useState(false);
+  const [sure, setSure] = useState(false);
+  const linked = useUs(), shared = linked.items.find((i) => i.id === `wish:${id}` && i.mine);
   const w = get(db, 'wish', id);
   if (!w) return null;
   const save = (f: Partial<Wish>, m?: string) => store.run((d) => { const r = get(d, 'wish', id); return r ? [{ ...r, ...f }, ...('title' in f || 'image' in f ? twin(d, r, 'title' in f ? { title: f.title } : { image: f.image }) : [])] : []; }, m);
@@ -174,7 +177,10 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
           ? <Card className="soft" title="Guardando para isso"><JarBox jar={jar} /></Card>
           : <Button onClick={() => store.run((_, c) => [{ ...c.base(), kind: 'jar', name: w.title, wishId: id } as Jar, { ...w, status: 'plan' }], 'Reserva criada')}>Juntar dinheiro para isso</Button>)}
         {isOpen(w) && w.status !== 'redeemed' && loose.length > 0 && <Field label="Ou use uma reserva que você já tem">{() => <div className="pick">{loose.map((j) => <button type="button" key={j.id} onClick={() => store.run(() => [{ ...j, wishId: id }, { ...w, status: 'plan' }], 'Reserva ligada a este desejo')}>{j.name || 'Reserva'} <small>{M.brl(M.jarBalance(db, j.id))}</small></button>)}</div>}</Field>}
-        {isOpen(w) && (buying
+        {isOpen(w) && linked.state === 'on' && <Toggle label={`Abrir para ${linked.name}`} hint="Aparece em Desejos, no us" on={!!shared} onChange={(on) => { if (on) linked.us.put('wish', { ...wishData(w, w.cents ? M.brl(w.cents) : w.abroad), photo: photoOk(w.image) ? linked.us.addPhoto(w.image) : undefined }, {}, `wish:${w.id}`); else if (shared) linked.us.remove(shared); }} />}
+        {isOpen(w) && (buying && shared && !sure
+          ? <div className="note stack tight"><p>Este desejo está aberto para {linked.name}. Quer perguntar antes de comprar?</p><p className="fine">O app sempre pergunta isso em desejos abertos.</p><div className="actions"><Button onClick={() => setSure(true)}>Já tenho mesmo</Button><Button kind="text" onClick={() => setBuying(false)}>Vou perguntar</Button></div></div>
+          : buying
           ? <div className="note stack tight"><p>{w.cents ? `Quer registrar ${M.brl(w.cents)} como gasto em Dinheiro?` : 'Sem preço, só marco como "já tenho". Para registrar o gasto, escreva o preço acima.'}</p>
             {!!w.cents && cards.length > 0 && <Pick label="Como pagou" value={cardId} options={[['', 'Na conta'], ...cards.map((k) => [k.id, k.name] as [string, string])]} onPick={(v) => setCard(v ?? '')} />}
             {!media && shelf && <Toggle label={`Pôr em ${shelf.name} na biblioteca`} on={keep} onChange={setKeep} />}
@@ -185,7 +191,7 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
           <summary>Mais opções</summary>
           <div className="stack">
             <Toggle label="É prioridade" on={!!w.favorite} onChange={(favorite) => save({ favorite })} />
-            <Field label="Situação">{() => <Pick label="Situação" value={w.status} options={(['want', 'research', 'plan', ...(w.status === 'redeemed' ? ['redeemed'] : []), 'got', 'removed'] as WishStatus[]).map((k) => [k, STATUS[k]] as const)} onPick={(v) => v && save({ status: v })} />}</Field>
+            <Field label="Situação">{() => <Pick label="Situação" value={w.status} options={(['want', 'research', 'plan', ...(w.status === 'redeemed' ? ['redeemed'] : []), 'got', 'removed'] as WishStatus[]).map((k) => [k, STATUS[k]] as const)} onPick={(v) => { if (v === 'got' && shared && !sure) setBuying(true); else if (v) save({ status: v }); }} />}</Field>
             {game && <Field label="Custo em pontos na loja" hint="Preencha para ele aparecer na loja de recompensas.">{(x) => <><input id={x} type="number" min={0} max={100000} value={w.points ?? ''} onChange={(e) => save({ points: Math.max(0, Math.min(100000, Math.round(Number(e.target.value) || 0))) || undefined })} /><Suggest today={today} onPick={(points) => save({ points })} /></>}</Field>}
             <div className="two"><Field label="Loja">{(x) => <AutoText id={x} value={w.store ?? ''} onSave={(v) => save({ store: v || undefined })} />}</Field><Field label="Queria até">{(x) => <DateInput id={x} value={w.wantBy ?? ''} onPick={(d) => save({ wantBy: d || undefined })} />}</Field></div>
             {w.wantBy && <p className="fine">{relativeDay(w.wantBy, today)}, sem compromisso.</p>}
