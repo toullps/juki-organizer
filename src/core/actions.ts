@@ -22,7 +22,6 @@ export const newTask = (c: Ctx, title: string, extra: Partial<Task> = {}): Task 
 export const newEvent = (c: Ctx, title: string, date: Day, extra: Partial<CalEvent> = {}): CalEvent => ({ ...c.base(), kind: 'event', date, ...extra, title: title.trim() });
 export const newProject = (c: Ctx, name: string): Project => ({ ...c.base(), kind: 'project', name: name.trim(), status: 'open', stages: [] });
 export const newNote = (c: Ctx, text: string): Note => ({ ...c.base(), kind: 'note', text });
-export const newInbox = (c: Ctx, text: string): Inbox => ({ ...c.base(), kind: 'inbox', text: text.trim(), status: 'open' });
 export const newHabit = (db: Db, c: Ctx, name: string, extra: Partial<Habit> = {}): Habit => ({
   ...c.base(), kind: 'habit', rule: { freq: 'day', every: 1 }, start: c.today, order: Math.max(-1, ...all(db, 'habit').map((h) => h.order)) + 1, ...extra, name: name.trim(),
 });
@@ -98,9 +97,12 @@ export function logFocus(db: Db, c: Ctx, label: string, minutes: number, taskId?
 }
 
 export const newWish = (c: Ctx, title: string, extra: Partial<Wish> = {}): Wish => ({ ...c.base(), kind: 'wish', status: 'want', ...extra, title: title.trim() });
-export type ConvertTo = 'task' | 'event' | 'project' | 'habit' | 'note' | 'wish' | 'goal' | 'media';
-/** O texto original continua na caixa de entrada, ligado ao registro novo. */
-export function convertInbox(db: Db, c: Ctx, item: Inbox, to: ConvertTo, date?: Day): Change {
+export type ConvertTo = 'task' | 'event' | 'project' | 'habit' | 'wish' | 'goal' | 'media';
+/** Tudo que foi anotado, da mais nova para a mais antiga, com as favoritas antes. */
+export const notesOf = (db: Db): (Note | Inbox)[] => [...all(db, 'note'), ...all(db, 'inbox')].sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || b.createdAt.localeCompare(a.createdAt));
+export const isOpenNote = (n: Note | Inbox) => !n.status || n.status === 'open';
+/** O texto original continua guardado, ligado ao registro novo. */
+export function convertNote(db: Db, c: Ctx, item: Note | Inbox, to: ConvertTo, date?: Day): Change {
   const title = first(item.text);
   const rest = item.text.trim() === title ? undefined : item.text;
   const made: Rec = to === 'task' ? newTask(c, title, { description: rest, date })
@@ -109,8 +111,7 @@ export function convertInbox(db: Db, c: Ctx, item: Inbox, to: ConvertTo, date?: 
         : to === 'habit' ? newHabit(db, c, title)
           : to === 'wish' ? newWish(c, title, { why: rest, link: findLink(item.text), restUntil: restUntil(c.today, settingsOf(db).rest) })
           : to === 'goal' ? { ...newGoal(c, title), why: rest }
-          : to === 'media' ? { ...newMedia(c, lastShelf(db), title), note: rest }
-          : newNote(c, item.text);
+          : { ...newMedia(c, lastShelf(db), title), note: rest };
   return [made, { ...item, status: 'converted', convertedTo: made.id }];
 }
 

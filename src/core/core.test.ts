@@ -6,9 +6,10 @@ import { categoryOf } from './category';
 import { addDays, addMonths, weekStart } from './dates';
 import * as I from './items';
 import { balance, entriesOf } from './ledger';
-import { all, get, type Db, type Rec, type Task } from './model';
+import { all, get, type Db, type Inbox, type Rec, type Task } from './model';
 import { occursOn } from './recurrence';
 import { busyNow, suggest } from './suggest';
+import { search } from './search';
 import { undoChange } from './undo';
 
 let n = 0;
@@ -133,7 +134,7 @@ describe('hábitos', () => {
   });
 });
 
-describe('projetos, foco e caixa de entrada', () => {
+describe('projetos, foco e anotações', () => {
   it('etapas e projeto pontuam separadamente e o progresso vem dos registros', () => {
     const p = { ...A.newProject(c, 'Zine'), stages: [{ id: 'a', title: 'Rascunho', done: false }] };
     let d = put(empty, [p, A.newTask(c, 'Comprar papel', { projectId: p.id })]);
@@ -152,10 +153,16 @@ describe('projetos, foco e caixa de entrada', () => {
     expect(A.logFocus(empty, c, 'x', 3)).toHaveLength(1);
   });
   it('converter preserva o texto original', () => {
-    const i = A.newInbox(c, 'Ideia de zine\ncom colagens');
-    const [made, kept] = A.convertInbox(put(empty, [i]), c, i, 'task');
+    const i = A.newNote(c, 'Ideia de zine\ncom colagens');
+    const [made, kept] = A.convertNote(put(empty, [i]), c, i, 'task');
     expect(made).toMatchObject({ title: 'Ideia de zine', description: 'Ideia de zine\ncom colagens' });
     expect(kept).toMatchObject({ text: i.text, status: 'converted', convertedTo: made.id });
+  });
+  it('o que estava na antiga caixa de entrada aparece em Anotações e na busca', () => {
+    const was: Inbox = { ...c.base(), kind: 'inbox', text: 'ligar para a oficina', status: 'open' };
+    const d = put(empty, [was, { ...c.base(), kind: 'inbox', text: 'já virou tarefa', status: 'converted' }, A.newNote(c, 'lista de filmes')]);
+    expect(A.notesOf(d).filter(A.isOpenNote).map((n) => n.text).sort()).toEqual(['ligar para a oficina', 'lista de filmes']);
+    expect(search(d, 'oficina')[0].type).toBe('anotação');
   });
 });
 

@@ -108,15 +108,14 @@ export interface CalEvent extends Base {
   block?: boolean;
   remind?: Remind;
 }
-export interface Inbox extends Base {
-  kind: 'inbox';
+/** Nome antigo de uma anotação rápida. Não é mais criado, mas o que já existe continua aparecendo em Anotações. */
+export interface Inbox extends NoteText { kind: 'inbox' }
+export interface Note extends NoteText { kind: 'note' }
+interface NoteText extends Base {
   text: string;
-  status: 'open' | 'converted' | 'archived';
+  /** Sem valor, está aberta. */
+  status?: 'open' | 'converted' | 'archived';
   convertedTo?: string;
-}
-export interface Note extends Base {
-  kind: 'note';
-  text: string;
   favorite?: boolean;
   projectId?: string;
   topicId?: string;

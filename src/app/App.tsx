@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { BrowserRouter, Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Agenda } from '../pages/Agenda';
 import { Ajustes, Pontos } from '../pages/Ajustes';
 import { BoasVindas, Login } from '../pages/Entrada';
@@ -16,7 +16,7 @@ import { Busca } from '../pages/Busca';
 import { Aviso, Lembretes } from '../pages/Lembretes';
 import { Foco } from '../pages/Foco';
 import { Hoje } from '../pages/Hoje';
-import { Caixa, Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
+import { Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
 import { Projeto, Projetos } from '../pages/Projetos';
 import { Retorno } from '../pages/Retorno';
 import { saveSettings } from '../core/actions';
@@ -53,7 +53,7 @@ function Toasts() {
   return <div className="toasts" role="status" popover="manual" ref={(el) => { if (!el) return; if (toast) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } else if (el.matches(':popover-open')) el.hidePopover(); }}>{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <Button kind="text" onClick={toast.undo}>Desfazer</Button>}<Button kind="text" aria-label="Fechar aviso" onClick={store.dismiss}>×</Button></div>}</div>;
 }
 
-const GROUPS: [string, string[]][] = [['', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['kpop', 'biblioteca', 'wishlist', 'loja', 'pontos', 'notas']]];
+const GROUPS: [string, string[]][] = [['', ['hoje', 'notas', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['kpop', 'biblioteca', 'wishlist', 'loja', 'pontos']]];
 /** Tocar em um aviso com o app já aberto leva à página certa. */
 function useNoticeLinks() {
   const go = useNavigate();
@@ -89,7 +89,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
         <main id="conteudo">
           <Routes>
             <Route path="/" element={<Hoje />} />
-            <Route path="/caixa" element={<Caixa />} />
+            <Route path="/caixa" element={<Navigate to="/notas" replace />} />
             <Route path="/agenda" element={<Agenda />} />
             <Route path="/tarefas" element={<Tarefas />} />
             <Route path="/casa" element={<Casa />} />
@@ -124,7 +124,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
         </main>
       </div>
       <nav className="tabs" aria-label="Atalhos">
-        <Tab to="/" icon="sol">Hoje</Tab><Tab to="/caixa" icon="caixa">Caixa</Tab>
+        <Tab to="/" icon="sol">Hoje</Tab><Tab to="/notas" icon="nota">Anotações</Tab>
         <button type="button" onClick={() => ui.capture()}><Icon name="anotar" />Anotar</button>
         <Tab to="/agenda" icon="agenda">Agenda</Tab><Tab to="/mais" icon="mais">Mais</Tab>
       </nav>

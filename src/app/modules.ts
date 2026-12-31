@@ -4,7 +4,7 @@ import type { Settings } from '../core/model';
 export interface Module { id: string; path: string; name: string; icon: IconName; fixed?: boolean; /** Começa desligada; a pessoa liga em Mais ou Ajustes. */ optional?: boolean }
 export const MODULES: Module[] = [
   { id: 'hoje', path: '/', name: 'Hoje', icon: 'sol', fixed: true },
-  { id: 'caixa', path: '/caixa', name: 'Caixa de entrada', icon: 'caixa' },
+  { id: 'notas', path: '/notas', name: 'Anotações', icon: 'nota' },
   { id: 'agenda', path: '/agenda', name: 'Agenda', icon: 'agenda' },
   { id: 'tarefas', path: '/tarefas', name: 'Tarefas', icon: 'tarefas' },
   { id: 'casa', path: '/casa', name: 'Casa', icon: 'casa' },
@@ -19,7 +19,6 @@ export const MODULES: Module[] = [
   { id: 'kpop', path: '/kpop', name: 'K-pop', icon: 'musica' },
   { id: 'wishlist', path: '/wishlist', name: 'Wishlist', icon: 'desejo' },
   { id: 'loja', path: '/loja', name: 'Loja', icon: 'loja' },
-  { id: 'notas', path: '/notas', name: 'Anotações', icon: 'nota' },
   { id: 'pontos', path: '/evolucao', name: 'Evolução', icon: 'pontos' },
 ];
 export const isOn = (m: Module, s: Settings) => !!m.fixed || (m.optional ? s.extra.includes(m.id) : !s.hidden.includes(m.id));

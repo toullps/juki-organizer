@@ -11,7 +11,7 @@ import { MoneySheet } from '../pages/MoneySheet';
 import { WishSheet } from '../pages/Wishlist';
 import { HabitSheet } from '../pages/HabitSheet';
 
-export type Target = 'inbox' | 'task' | 'event' | 'habit' | 'project' | 'note' | 'money' | 'wish' | 'goal' | 'media';
+export type Target = 'task' | 'event' | 'habit' | 'project' | 'note' | 'money' | 'wish' | 'goal' | 'media';
 export interface CaptureOptions { to?: Target; date?: Day; area?: string; projectId?: string; goalId?: string; topicId?: string; what?: 'work' | 'exam' | 'reading' }
 type Open = { type: 'capture'; options: CaptureOptions } | { type: 'task'; key: string } | { type: 'event'; id: string } | { type: 'habit' | 'money' | 'wish' | 'media'; id: string };
 interface Ui { capture: (o?: CaptureOptions) => void; task: (key: string) => void; event: (id: string) => void; habit: (id: string) => void; money: (id: string) => void; wish: (id: string) => void; media: (id: string) => void; close: () => void }

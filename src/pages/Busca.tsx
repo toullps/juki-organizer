@@ -8,7 +8,7 @@ import type { IconName } from '../ui/kit';
 import { Card, Empty, Icon } from '../ui/kit';
 import { PageTitle } from './parts';
 
-const ICON: Partial<Record<Found['kind'], IconName>> = { task: 'tarefas', event: 'agenda', note: 'nota', inbox: 'caixa', project: 'projetos', goal: 'meta', habit: 'habitos', topic: 'estudos', media: 'biblioteca', wish: 'desejo', money: 'moeda' };
+const ICON: Partial<Record<Found['kind'], IconName>> = { task: 'tarefas', event: 'agenda', note: 'nota', inbox: 'nota', project: 'projetos', goal: 'meta', habit: 'habitos', topic: 'estudos', media: 'biblioteca', wish: 'desejo', money: 'moeda' };
 export function Busca() {
   const db = useDb();
   const ui = useUi();
@@ -27,8 +27,7 @@ export function Busca() {
       case 'project': return go(`/projetos/${f.id}`);
       case 'goal': return go(`/metas/${f.id}`);
       case 'topic': return go(`/${get(db, 'topic', f.id)?.sphere === 'work' ? 'trabalho' : 'estudos'}/${f.id}`);
-      case 'note': return go(`/notas?q=${encodeURIComponent(f.title)}`);
-      default: return go('/caixa');
+      default: return go(`/notas?q=${encodeURIComponent(f.title)}`);
     }
   };
   return (

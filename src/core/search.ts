@@ -1,3 +1,4 @@
+import { isOpenNote, notesOf } from './actions';
 import { shelfOf } from './library';
 import { all, type Db, type Rec } from './model';
 
@@ -8,8 +9,7 @@ export const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/
 function* entries(db: Db): Generator<Found & { text: string }> {
   for (const r of all(db, 'task')) yield { id: r.id, kind: r.kind, type: 'tarefa', title: r.title, text: `${r.description ?? ''} ${r.firstStep ?? ''} ${r.area ?? ''} ${(r.steps ?? []).map((s) => s.title).join(' ')}`, closed: r.status === 'done' || r.status === 'archived' || r.status === 'cancelled' };
   for (const r of all(db, 'event')) yield { id: r.id, kind: r.kind, type: 'compromisso', title: r.title, text: r.note ?? '', detail: r.date.split('-').reverse().join('/') };
-  for (const r of all(db, 'note')) { const [title, ...rest] = r.text.trim().split('\n'); yield { id: r.id, kind: r.kind, type: 'anotação', title: title || 'Anotação', text: `${rest.join(' ')} ${r.tags ?? ''} ${r.folder ?? ''}`, detail: r.folder }; }
-  for (const r of all(db, 'inbox')) if (r.status === 'open') yield { id: r.id, kind: r.kind, type: 'caixa de entrada', title: r.text.split('\n')[0], text: r.text };
+  for (const r of notesOf(db)) { const [title, ...rest] = r.text.trim().split('\n'); yield { id: r.id, kind: r.kind, type: 'anotação', title: title || 'Anotação', text: `${rest.join(' ')} ${r.tags ?? ''} ${r.folder ?? ''}`, detail: r.folder, closed: !isOpenNote(r) }; }
   for (const r of all(db, 'project')) yield { id: r.id, kind: r.kind, type: 'projeto', title: r.name, text: `${r.description ?? ''} ${r.stages.map((s) => s.title).join(' ')}`, closed: r.status === 'done' || r.status === 'archived' };
   for (const r of all(db, 'goal')) yield { id: r.id, kind: r.kind, type: 'meta', title: r.name, text: `${r.why ?? ''} ${r.success ?? ''}`, closed: r.status === 'done' || r.status === 'dropped' };
   for (const r of all(db, 'habit')) yield { id: r.id, kind: r.kind, type: 'hábito', title: r.name, text: `${r.minimum ?? ''} ${r.routine ?? ''}` };
