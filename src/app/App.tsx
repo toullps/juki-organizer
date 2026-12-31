@@ -9,6 +9,7 @@ import { Topico, Topicos } from '../pages/Estudos';
 import { Evolucao, Revisoes } from '../pages/Evolucao';
 import { Meta, Metas } from '../pages/Metas';
 import { Dinheiro } from '../pages/Dinheiro';
+import { Kpop } from '../pages/Kpop';
 import { Loja } from '../pages/Loja';
 import { Wishlist } from '../pages/Wishlist';
 import { Busca } from '../pages/Busca';
@@ -52,7 +53,7 @@ function Toasts() {
   return <div className="toasts" role="status" popover="manual" ref={(el) => { if (!el) return; if (toast) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } else if (el.matches(':popover-open')) el.hidePopover(); }}>{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <Button kind="text" onClick={toast.undo}>Desfazer</Button>}<Button kind="text" aria-label="Fechar aviso" onClick={store.dismiss}>×</Button></div>}</div>;
 }
 
-const GROUPS: [string, string[]][] = [['', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['biblioteca', 'wishlist', 'loja', 'pontos', 'notas']]];
+const GROUPS: [string, string[]][] = [['', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['kpop', 'biblioteca', 'wishlist', 'loja', 'pontos', 'notas']]];
 /** Tocar em um aviso com o app já aberto leva à página certa. */
 function useNoticeLinks() {
   const go = useNavigate();
@@ -98,6 +99,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/notas" element={<Notas />} />
             <Route path="/dinheiro" element={<Dinheiro />} />
             <Route path="/wishlist" element={<Wishlist />} />
+            <Route path="/kpop" element={<Kpop />} />
             <Route path="/loja" element={<Loja />} />
             <Route path="/biblioteca" element={<Biblioteca />} />
             <Route path="/metas" element={<Metas />} />

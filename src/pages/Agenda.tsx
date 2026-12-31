@@ -3,6 +3,7 @@ import * as A from '../core/actions';
 import { addDays, addMonths, daysBetween, isDay, longDay, MONTHS, monthStart, niceTime, range, weekday, shortDay, toDay, weekStart, WEEKDAYS, type Day } from '../core/dates';
 import { categoryOf, MONEY, NONE, PROJECTS, toneOf, TONE_NAMES } from '../core/category';
 import { deadlinesOn, eventsOn, habitsOn, itemsOn, lastDay, projectDeadlinesOn, type TaskItem } from '../core/items';
+import { KPOP } from '../core/kpop';
 import { releasesOn } from '../core/library';
 import { brl, duesOn } from '../core/money';
 import { all, get, type Db } from '../core/model';
@@ -13,16 +14,16 @@ import { AutoText, Button, Card, Check, Icon, type IconName } from '../ui/kit';
 import { HabitRow, useTaskActions } from './parts';
 
 type View = 'day' | 'week' | 'month' | 'year';
-type Type = 'event' | 'task' | 'deadline' | 'bill' | 'media';
+type Type = 'event' | 'task' | 'deadline' | 'bill' | 'media' | 'kpop';
 interface Entry { id: string; type: Type; title: string; time?: string; end?: string; done?: boolean; block?: boolean; item?: TaskItem; open: () => void; cat: string; /** Período de vários dias. */ from?: Day; to?: Day }
-const ICON: Record<Type, IconName> = { event: 'agenda', task: 'tarefas', deadline: 'meta', bill: 'moeda', media: 'biblioteca' };
-const NAME: Record<Type, string> = { event: 'compromisso', task: 'tarefa', deadline: 'prazo', bill: 'conta', media: 'lançamento' };
+const ICON: Record<Type, IconName> = { event: 'agenda', task: 'tarefas', deadline: 'meta', bill: 'moeda', media: 'biblioteca', kpop: 'musica' };
+const NAME: Record<Type, string> = { event: 'compromisso', task: 'tarefa', deadline: 'prazo', bill: 'conta', media: 'lançamento', kpop: 'K-pop' };
 
 /** Lê os registros originais; a agenda não guarda nada próprio. */
 function entries(db: Db, day: Day, types: Type[], ui: ReturnType<typeof useUi>, go: (to: string) => void, today: Day): Entry[] {
   const out: Entry[] = [];
   const long = (r: Parameters<typeof lastDay>[0]) => (lastDay(r) !== r.date ? { from: r.date, to: lastDay(r) } : {});
-  if (types.includes('event')) for (const e of eventsOn(db, day)) out.push({ id: e.id, type: 'event', title: e.title, time: e.time, end: e.endTime, block: e.block, open: () => ui.event(e.id), cat: categoryOf(db, e), ...long(e) });
+  for (const e of eventsOn(db, day)) if (types.includes(e.area === KPOP ? 'kpop' : 'event')) out.push({ id: e.id, type: e.area === KPOP ? 'kpop' : 'event', title: e.title, time: e.time, end: e.endTime, block: e.block, open: () => ui.event(e.id), cat: categoryOf(db, e), ...long(e) });
   if (types.includes('task')) for (const i of itemsOn(db, day)) out.push({ id: i.key, type: 'task', title: i.task.title, time: i.task.time, done: i.done, item: i, open: () => ui.task(i.key), cat: categoryOf(db, i.task), ...long(i.task) });
   if (types.includes('deadline')) {
     for (const t of deadlinesOn(db, day)) out.push({ id: `d${t.id}`, type: 'deadline', title: t.title, open: () => ui.task(t.id), cat: categoryOf(db, t) });
@@ -38,7 +39,7 @@ function entries(db: Db, day: Day, types: Type[], ui: ReturnType<typeof useUi>, 
   return out.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 }
 const VIEWS: [View, string][] = [['year', 'Ano'], ['month', 'Mês'], ['week', 'Semana'], ['day', 'Dia']];
-const TYPES: [Type, string][] = [['event', 'Compromissos'], ['task', 'Tarefas'], ['deadline', 'Prazos'], ['bill', 'Contas'], ['media', 'Estreias']];
+const TYPES: [Type, string][] = [['event', 'Compromissos'], ['task', 'Tarefas'], ['deadline', 'Prazos'], ['bill', 'Contas'], ['media', 'Estreias'], ['kpop', 'K-pop']];
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 export function Agenda() {
   const db = useDb();
@@ -52,7 +53,7 @@ export function Agenda() {
   const asked = (useLocation().state as { day?: unknown } | null)?.day;
   const [view, setView] = useState<View>(isDay(asked) ? 'day' : 'month');
   const [day, setDay] = useState(isDay(asked) ? asked : today);
-  const [types, setTypes] = useState<Type[]>(TYPES.map(([t]) => t));
+  const [types, setTypes] = useState<Type[]>(TYPES.map(([t]) => t).filter((t) => t !== 'kpop' || s.kpop?.agenda !== false));
   const [picking, setPicking] = useState(false);
   const [painting, paint] = useState<string>();
   const at = (d: Day) => entries(db, d, types, ui, go, today);
@@ -80,7 +81,7 @@ export function Agenda() {
     return place;
   };
   const slip = (e: Entry, more = '', style?: CSSProperties) => <div key={e.id} style={style} className={`slip t${toneOf(db, e.cat)} ${more} ${e.done ? 'done' : ''}`}>
-    {e.item ? <button type="button" className="slip-box" role="checkbox" aria-checked={!!e.done} aria-label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)}><i>{e.done ? '✓' : ''}</i></button> : e.type !== 'event' && <Icon name={ICON[e.type]} scale={1.4} />}
+    {e.item ? <button type="button" className="slip-box" role="checkbox" aria-checked={!!e.done} aria-label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)}><i>{e.done ? '✓' : ''}</i></button> : e.type !== 'event' && e.type !== 'kpop' && <Icon name={ICON[e.type]} scale={1.4} />}
     <button type="button" className="slip-name" title={e.title} onClick={e.open}>{e.time && <small>{niceTime(e.time)}</small>} {e.title}</button></div>;
   const works = (d: Day) => s.work?.days.includes(weekday(d));
   const work = (d: Day) => works(d) ? <p className="fine">Trabalho das {niceTime(s.work!.start)} às {niceTime(s.work!.end)}</p> : null;
@@ -120,7 +121,7 @@ export function Agenda() {
       <header className="agenda-bar">
         <div className="agenda-nav"><button type="button" className="icon-btn" aria-label="Anterior" onClick={() => move(-1)}>‹</button><button type="button" className="icon-btn" aria-label="Próximo" onClick={() => move(1)}>›</button><h1 aria-live="polite"><span className="sr">Agenda, </span>{title}</h1>{day !== today && <Button onClick={() => setDay(today)}>Hoje</Button>}</div>
         <div className="actions quiet"><button type="button" className="icon-btn" aria-label="Escolher o que aparece" aria-expanded={picking} onClick={() => setPicking(!picking)}><Icon name="olho" /></button><Button kind="main" aria-label="+ Compromisso" onClick={() => ui.capture({ to: 'event', date: day })}><span>+<span className="wide-only"> Compromisso</span></span></Button></div>
-        {picking && <div className="pick" role="group" aria-label="Mostrar na agenda">{TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={types.includes(t)} onClick={() => setTypes(types.includes(t) ? types.filter((x) => x !== t) : [...types, t])}>{n}</button>)}</div>}
+        {picking && <div className="pick" role="group" aria-label="Mostrar na agenda">{TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={types.includes(t)} onClick={() => { const on = !types.includes(t); setTypes(on ? [...types, t] : types.filter((x) => x !== t)); if (t === 'kpop') store.run((d, c) => A.saveSettings(d, c, { kpop: { ...s.kpop, agenda: on } })); }}>{n}</button>)}</div>}
       </header>
       <div className="binder" data-view={view}>
         <div className="binder-tabs" role="group" aria-label="Ver por">{VIEWS.map(([v, n]) => <button type="button" key={v} aria-pressed={v === view} onClick={() => setView(v)}>{n}</button>)}</div>
