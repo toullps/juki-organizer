@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Agenda } from '../pages/Agenda';
 import { Ajustes, Pontos } from '../pages/Ajustes';
-import { BoasVindas, Login } from '../pages/Entrada';
+import { BoasVindas, Chegada, Login } from '../pages/Entrada';
 import { Area, Areas } from '../pages/Areas';
 import { Biblioteca } from '../pages/Biblioteca';
 import { Topico, Topicos } from '../pages/Estudos';
@@ -21,8 +21,11 @@ import { Projeto, Projetos } from '../pages/Projetos';
 import { Retorno } from '../pages/Retorno';
 import { saveSettings } from '../core/actions';
 import { settingsOf } from '../core/model';
+import { Pixel } from '../ui/pixel';
 import { isDark } from '../core/themes';
+import { ownList } from '../core/kpop';
 import { LineBow, Button, Card, Icon } from '../ui/kit';
+import { remember } from '../ui/look';
 import { usePhoto } from '../ui/photos';
 import { PageTitle } from '../pages/parts';
 import { canUse, GROUPS, isOn, MODULES, modulesOf, toggleModule } from './modules';
@@ -34,7 +37,7 @@ export function App() {
   const wait = <main className="lone"><LineBow className="big-bow" /><p>Abrindo</p></main>;
   if (account.state === 'loading') return wait;
   if (account.state === 'out' || account.state === 'recover') return <Login key={account.state} recover={account.state === 'recover'} stayLocal={stayLocal} />;
-  return <StoreProvider key={account.scope} scope={account.scope} wait={wait}><Look /><BrowserRouter><UiProvider><Frame email={account.email} goLogin={goLogin} /><Toasts /></UiProvider></BrowserRouter></StoreProvider>;
+  return <StoreProvider key={account.scope} scope={account.scope} guest={account.guest} wait={wait}><Look /><BrowserRouter><UiProvider><Frame email={account.email} goLogin={goLogin} /><Toasts /></UiProvider></BrowserRouter></StoreProvider>;
 }
 /** Aplica as preferências de conforto na página inteira. */
 function Look() {
@@ -44,8 +47,16 @@ function Look() {
   useEffect(() => {
     Object.assign(document.documentElement.dataset, { theme: dark ? 'dark' : 'light', text: s.text, contrast: s.contrast, motion: s.motion ? 'on' : 'off', ornaments: s.ornaments ? 'on' : 'off', palette: s.palette, backdrop: s.backdrop, charm: s.charm });
     document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--page').trim());
+    remember({ theme: dark ? 'dark' : 'light', palette: s.palette, charm: s.charm });
+    appIcon(s.palette === 'gotico');
   }, [dark, s.text, s.contrast, s.motion, s.ornaments, s.palette, s.backdrop, s.charm]);
   return null;
+}
+/** Ícone de quem põe o app na Tela de Início. */
+function appIcon(dark: boolean) {
+  const set = (rel: string, to: string) => document.querySelector(`link[rel="${rel}"]`)?.setAttribute('href', to);
+  const dir = dark ? '/icons/gotico-' : '/icons/';
+  set('icon', `${dir}icon-192.png`); set('apple-touch-icon', `${dir}apple-touch-icon.png`); set('manifest', dark ? '/gotico.webmanifest' : '/manifest.webmanifest');
 }
 function Toasts() {
   const store = useStore();
@@ -54,6 +65,7 @@ function Toasts() {
   return <div className="toasts" role="status" popover="manual" ref={(el) => { if (!el) return; if (toast) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } else if (el.matches(':popover-open')) el.hidePopover(); }}>{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <Button kind="text" onClick={toast.undo}>Desfazer</Button>}<Button kind="text" aria-label="Fechar aviso" onClick={store.dismiss}>×</Button></div>}</div>;
 }
 
+const topicPath = (t: string) => `/interesse/${encodeURIComponent(t)}`;
 /** Tocar em um aviso com o app já aberto leva à página certa. */
 function useNoticeLinks() {
   const go = useNavigate();
@@ -66,22 +78,24 @@ function useNoticeLinks() {
 function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const s = useSettings();
   const ui = useUi();
-  const { sync } = useSnap();
+  const { sync, ready } = useSnap();
+  const store = useStore();
   const menuPhoto = usePhoto('menu');
   const { pathname } = useLocation();
   useNoticeLinks();
   useEffect(() => { window.scrollTo(0, 0); }, [pathname, s.welcomed]);
-  if (!s.welcomed) return <BoasVindas />;
+  // Quem já tinha entrado antes de a conta virar convidada também passa pela chegada, uma vez.
+  if (store.guest ? !ownList(s) : !s.welcomed) return !ready ? <main className="lone"><LineBow className="big-bow" /><p>Abrindo</p></main> : store.guest ? <Chegada /> : <BoasVindas />;
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
   const shown = (id: string) => modules.some((m) => m.id === id);
   return (
-    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' ? 'kpop' : 'outra'}>
+    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : 'outra'}>
       <aside>
-        <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}><Icon name="tulipa" /></span><b>Meu 2027</b></Link>
+        <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}>{s.palette === 'gotico' ? <Pixel name={s.charm} /> : <Icon name="tulipa" />}</span><b>{s.title || 'Meu 2027'}</b></Link>
           <button type="button" className="icon-btn" aria-label="+ Anotar" title="Anotar" onClick={() => ui.capture()}><Icon name="nota" /></button></div>
         <nav aria-label="Principal">
-          {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}>{name ? <small>{name}</small> : <NavLink to="/busca"><Icon name="busca" />Buscar</NavLink>}{list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}</div>; })}
+          {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}>{name ? <small>{name}</small> : <NavLink to="/busca"><Icon name="busca" />Buscar</NavLink>}{list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}{name === 'Para mim' && s.topics?.map((t) => <NavLink key={t} to={topicPath(t)}><Icon name="favorito" />{t}</NavLink>)}</div>; })}
           <div><small>Sistema</small><NavLink to="/ajustes"><Icon name="ajustes" />Ajustes</NavLink></div>
         </nav>
         {sync === 'offline' && <p className="fine aside-foot">Sem conexão. Está tudo salvo aqui.</p>}
@@ -101,6 +115,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/dinheiro" element={<Dinheiro />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/kpop" element={<Kpop />} />
+            <Route path="/interesse/:name" element={<Interesse />} />
             <Route path="/loja" element={<Loja />} />
             <Route path="/biblioteca" element={<Biblioteca />} />
             <Route path="/metas" element={<Metas />} />
@@ -134,6 +149,10 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
 }
 const Tab = ({ to, icon, children }: { to: string; icon: Parameters<typeof Icon>[0]['name']; children: ReactNode }) => <NavLink to={to} end><Icon name={icon} />{children}</NavLink>;
 
+function Interesse() {
+  const { name = '' } = useParams();
+  return <Kpop key={name} topic={name} />;
+}
 function Mais() {
   const s = useSettings();
   const store = useStore();
@@ -141,7 +160,7 @@ function Mais() {
   return (
     <>
       <PageTitle icon="mais" title="Mais" />
-      <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), { id: 'busca', path: '/busca', name: 'Buscar', icon: 'busca' as const }, { id: 'lembretes', path: '/lembretes', name: 'Lembretes', icon: 'aviso' as const }, { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path}><Icon name={m.icon} />{m.name}</Link>)}</div>
+      <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed), ...(s.topics ?? []).map((t) => ({ id: topicPath(t), path: topicPath(t), name: t, icon: 'favorito' as const })), { id: 'busca', path: '/busca', name: 'Buscar', icon: 'busca' as const }, { id: 'lembretes', path: '/lembretes', name: 'Lembretes', icon: 'aviso' as const }, { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path}><Icon name={m.icon} />{m.name}</Link>)}</div>
       {off.length > 0 && <Card title="Páginas desligadas"><p className="fine">Ligue só o que for usar. Dá para desligar depois em Ajustes.</p><ul className="rows">{off.map((m) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button aria-label={`Ligar ${m.name}`} onClick={() => store.run((d, c) => saveSettings(d, c, toggleModule(m, settingsOf(d))), `${m.name} está no menu`)}>Ligar</Button></li>)}</ul></Card>}
     </>
   );

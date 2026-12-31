@@ -3,7 +3,7 @@ import * as A from './actions';
 import { isDay } from './dates';
 import { eventsOn, nextEvent } from './items';
 import * as K from './kpop';
-import { all, get, type Db, type Rec } from './model';
+import { all, get, settingsOf, type Db, type Rec } from './model';
 import { daySummary } from './reminders';
 
 let n = 0;
@@ -48,6 +48,24 @@ describe('agenda de K-pop', () => {
     const ids = (off: string[]) => K.kpopItems(put(new Map(), A.saveSettings(new Map(), c, { kpop: { off } }))).map((i) => i.id);
     expect(ids(['Hyunjin'])).toContain('mag-hyunjin-esquire');
     expect(ids(['Hyunjin', 'Stray Kids'])).not.toContain('mag-hyunjin-esquire');
+  });
+  it('quem escreveu a própria lista só vê datas dela', () => {
+    const db = (kpop: object) => put(new Map(), A.saveSettings(new Map(), c, { kpop }));
+    expect(K.kpopItems(db({ groups: '', utts: '' }))).toHaveLength(0);
+    const mine = K.kpopItems(db({ groups: 'stray kids, Grupo Inventado', utts: '' }));
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.every((i) => i.who.includes('Stray Kids') && i.type !== 'bday')).toBe(true);
+    const s = settingsOf(db({ groups: 'straykids\nGrupo Inventado', utts: 'hyunjin' }));
+    expect(K.artistsOf(s)).toEqual(['Stray Kids', 'Grupo Inventado', 'Hyunjin']);
+    expect(K.withoutDates(s)).toEqual(['Grupo Inventado']);
+    expect(K.artistsOf(settingsOf(new Map()))).toEqual(K.ARTISTS);
+  });
+  it('outro interesse tem página própria e fica fora do K-pop e da agenda', () => {
+    const db = put(new Map(), K.addNotice(c, K.readNotice('final dia 12 às 9h', T), 'final', 'Xadrez'));
+    expect(K.topicItems(db, 'Xadrez')).toHaveLength(1);
+    expect(K.topicItems(db, 'Outro')).toHaveLength(0);
+    expect(K.kpopItems(db).some((i) => i.own)).toBe(false);
+    expect(eventsOn(db, '2027-01-12')).toHaveLength(0);
   });
   it('lê avisos colados e converte o horário da Coreia', () => {
     expect(K.readNotice('Key on Amazing Saturday January 9, 7:30 PM KST https://x.com/a/1', T)).toEqual({ title: 'Key on Amazing Saturday', link: 'https://x.com/a/1', there: '19:30', ...here('2027-01-09T19:30:00+09:00') });

@@ -12,6 +12,8 @@ import { useDb, useSettings, useSnap, useStore } from '../app/store';
 import { AutoText, Button, Card, Field, Icon, Pick, Toggle } from '../ui/kit';
 import { PhotoPicker } from '../ui/photos';
 import { PageTitle } from './parts';
+import { KpopFields } from './Kpop';
+import { EndAccount, Password, topicsIn } from './Conta';
 import { readSize, saveSize, SIZES } from '../ui/size';
 import { Themes } from './Temas';
 import { turnOff } from '../data/push';
@@ -78,7 +80,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
     <>
       <PageTitle icon="ajustes" title="Ajustes" />
       <Card title="Conforto"><div className="stack">
-        <Field label="Tema">{() => <Pick label="Tema" value={s.theme} options={[['auto', 'Claro de dia, escuro à noite'], ['light', 'Claro'], ['dark', 'Escuro']]} onPick={(theme) => save({ theme, flip: undefined })} />}</Field>
+        {!store.guest && <Field label="Tema">{() => <Pick label="Tema" value={s.theme} options={[['auto', 'Claro de dia, escuro à noite'], ['light', 'Claro'], ['dark', 'Escuro']]} onPick={(theme) => save({ theme, flip: undefined })} />}</Field>}
         <Field label="Tamanho do texto">{() => <Pick label="Tamanho do texto" value={s.text} options={[['normal', 'Normal'], ['large', 'Grande'], ['larger', 'Maior']]} onPick={(text) => save({ text })} />}</Field>
         {fine && <Field label="Tamanho do app neste computador" hint="Muda letras, cartões e agenda de uma vez">{() => <Pick label="Tamanho do app neste computador" value={size} options={SIZES} onPick={(v) => { if (v) { saveSize(v); setSize(v); } }} />}</Field>}
         <Field label="Contraste">{() => <Pick label="Contraste" value={s.contrast} options={[['soft', 'Suave'], ['strong', 'Forte']]} onPick={(contrast) => save({ contrast })} />}</Field>
@@ -98,14 +100,17 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         <Toggle label="Mostrar o progresso do dia" on={s.showProgress} onChange={(showProgress) => save({ showProgress })} />
       </div></Card>
       <Card title="Você"><div className="stack">
-        <Field label="Como quer ser chamada">{(x) => <AutoText id={x} value={s.name} onSave={(v) => save({ name: v.trim() })} />}</Field>
+        <Field label="Nome do app no menu">{(x) => <AutoText id={x} placeholder="Meu 2027" maxLength={24} value={s.title ?? ''} onSave={(v) => save({ title: v.trim() || undefined })} />}</Field>
+        <Field label="Como o app chama você">{(x) => <AutoText id={x} value={s.name} onSave={(v) => save({ name: v.trim() })} />}</Field>
         <Toggle label="Tenho horário fixo de trabalho" hint="O app não sugere tarefas nesse período" on={!!s.work} onChange={(on) => save({ work: on ? { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' } : undefined })} />
         {s.work && <><div className="pick" role="group" aria-label="Dias de trabalho">{WEEKDAYS.map((n, d) => <button type="button" key={d} aria-label={n} aria-pressed={s.work!.days.includes(d)} onClick={() => save({ work: { ...s.work!, days: s.work!.days.includes(d) ? s.work!.days.filter((x) => x !== d) : [...s.work!.days, d] } })}>{n.slice(0, 3)}</button>)}</div>
           <div className="two"><Field label="Das">{(x) => <input id={x} type="time" value={s.work!.start} onChange={(e) => e.target.value && save({ work: { ...s.work!, start: e.target.value } })} />}</Field><Field label="Às">{(x) => <input id={x} type="time" value={s.work!.end} onChange={(e) => e.target.value && save({ work: { ...s.work!, end: e.target.value } })} />}</Field></div></>}
         <Field label="Categorias de gasto" hint="Separe por vírgula">{(x) => <AutoText id={x} value={s.spend.join(', ')} onSave={(v) => save({ spend: [...new Set(v.split(',').map((a) => a.trim()).filter(Boolean))] })} />}</Field>
         <Field label="Coleções da biblioteca" hint="As suas, separadas por vírgula">{(x) => <AutoText id={x} value={s.shelves.join(', ')} onSave={(v) => save({ shelves: [...new Set(v.split(',').map((a) => a.trim()).filter(Boolean))] })} />}</Field>
+        <Field label="Interesses com página de datas" hint="Um time, um jogo, uma série. Separe por vírgula">{(x) => <AutoText id={x} value={(s.topics ?? []).join(', ')} onSave={(v) => save({ topics: topicsIn(v) })} />}</Field>
         <Field label="Áreas da vida" hint="Separe por vírgula">{(x) => <AutoText id={x} value={s.areas.join(', ')} onSave={(v) => save({ areas: [...new Set(['Casa', ...v.split(',').map((a) => a.trim()).filter(Boolean)])] })} />}</Field>
       </div></Card>
+      {store.guest && <Card title="Meu K-pop"><KpopFields /></Card>}
       <Card title="Menu"><div className="stack">{menuOf(s).map(({ name, on, off }) => <div key={name}>{name && <h3>{name}</h3>}<ul className="rows">{[...on, ...off].map((m) => { const at = on.indexOf(m); return <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b>{canUse(m, s) ? <>{at > 0 && <Button kind="text" className="mini" aria-label={`Subir ${m.name}`} onClick={() => save(raise(m, s))}>↑</Button>}<Button kind="text" className="mini" aria-label={`${isOn(m, s) ? 'Esconder' : 'Mostrar'} ${m.name}`} onClick={() => save(toggleModule(m, s))}>{isOn(m, s) ? 'esconder' : 'mostrar'}</Button></> : <small>precisa de XP e pontos</small>}</li>; })}</ul></div>)}</div></Card>
       <Card title="XP e pontos"><div className="stack">
         <Toggle label="Usar XP e pontos" hint="Desligar não apaga o que já ganhou" on={s.game} onChange={(game) => save({ game })} />
@@ -117,7 +122,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         {ask && <div className="note"><p>{ask.recs.length ? `O arquivo tem ${ask.total} registros, e ${ask.recs.length} são novos ou mais recentes. Nada do que está aqui será apagado.` : 'Tudo que está nesse arquivo já está aqui.'}</p><div className="actions">{ask.recs.length > 0 && <Button kind="main" onClick={async () => { await store.bring(ask.recs); setAsk(undefined); store.say('Backup trazido'); }}>Juntar</Button>}<Button kind="text" onClick={() => setAsk(undefined)}>Fechar</Button></div></div>}
         {cloud && (sync === 'local' ? <Button onClick={goLogin}>Entrar ou criar conta</Button> : leaving
           ? <div className="note"><p>Sair apaga a cópia deste aparelho. Seus dados continuam na conta.</p><div className="actions"><Button onClick={signOut}>Sair</Button><Button kind="text" onClick={() => setLeaving(false)}>Ficar</Button></div></div>
-          : <Button kind="text" onClick={() => setLeaving(true)}>Sair da conta</Button>)}
+          : <><Password /><div className="actions quiet"><Button kind="text" onClick={() => setLeaving(true)}>Sair da conta</Button><EndAccount /></div></>)}
       </div></Card>
       {trash.length > 0 && <details className="card"><summary>Apagados ({trash.length})</summary><ul className="rows">{trash.slice(0, 100).map((r) => <li key={r.id} className="row"><span className="row-main"><b>{(NAMES[r.kind] as (x: Rec) => string)(r)}</b></span><Button kind="text" className="mini" onClick={() => store.run(() => [{ ...r, deletedAt: undefined }], 'Recuperado')}>recuperar</Button></li>)}</ul></details>}
     </>

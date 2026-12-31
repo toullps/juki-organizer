@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ArchiveIcon, LightningIcon, ArrowBendDownRightIcon, EyeIcon, PlusCircleIcon, FlowerTulipIcon, BellSimpleIcon, BookOpenIcon, BooksIcon, BriefcaseIcon, CalendarBlankIcon, CheckSquareIcon, ClockIcon, CoffeeIcon, CreditCardIcon, CrownSimpleIcon, FeatherIcon, FlagIcon, FlowerLotusIcon, FolderSimpleIcon, GameControllerIcon, GearSixIcon, GiftIcon, GraduationCapIcon, HeartIcon, HourglassMediumIcon, HouseSimpleIcon, MagnifyingGlassIcon, MonitorPlayIcon, MoonIcon, MusicNotesIcon, NotePencilIcon, PaintBrushIcon, PlantIcon, SlidersHorizontalIcon, ImageIcon, QuotesIcon, TimerIcon, LinkSimpleIcon, StickerIcon, CalendarHeartIcon, DotsSixVerticalIcon, PlusIcon, SparkleIcon, SquareSplitHorizontalIcon, SquaresFourIcon, StarIcon, SunIcon, WalletIcon, type Icon as Glyph } from '@phosphor-icons/react';
 
+import type { Emblem } from '../core/model';
+import { PixelCells, pixelRows } from './pixel';
+
 const ICONS = { arrumar: SlidersHorizontalIcon, foto: ImageIcon, frase: QuotesIcon, timer: TimerIcon, link: LinkSimpleIcon, enfeite: StickerIcon, falta: CalendarHeartIcon, pegar: DotsSixVerticalIcon, aviso: BellSimpleIcon, tulipa: FlowerTulipIcon, energia: LightningIcon, seta: ArrowBendDownRightIcon, olho: EyeIcon, anotar: PlusCircleIcon, sol: SunIcon, agenda: CalendarBlankIcon, casa: HouseSimpleIcon, moeda: WalletIcon, projetos: FolderSimpleIcon, livro: BookOpenIcon, jogo: GameControllerIcon, morango: ArchiveIcon, xicara: CoffeeIcon, mais: SquaresFourIcon, nota: NotePencilIcon, habitos: PlantIcon, tarefas: CheckSquareIcon, ajustes: GearSixIcon, pontos: SparkleIcon, busca: MagnifyingGlassIcon, relogio: ClockIcon, lua: MoonIcon, dia: SunIcon, soma: PlusIcon, cartao: CreditCardIcon, desejo: HeartIcon, favorito: StarIcon, loja: GiftIcon, presente: GiftIcon, biblioteca: BooksIcon, trabalho: BriefcaseIcon, coroa: CrownSimpleIcon, pena: FeatherIcon, meta: FlagIcon, estudos: GraduationCapIcon, revisao: HourglassMediumIcon, tela: MonitorPlayIcon, musica: MusicNotesIcon, criar: PaintBrushIcon, laco: FlowerLotusIcon, areas: SquareSplitHorizontalIcon } satisfies Record<string, Glyph>;
 export type IconName = keyof typeof ICONS;
 export const Icon = ({ name, scale = 2 }: { name: IconName; scale?: number }) => { const I = ICONS[name]; return <I aria-hidden="true" size={`${scale * 0.65}rem`} weight="regular" />; };
@@ -13,8 +16,15 @@ const CHARMS = {
   lua: 'M76 80A40 40 0 1 1 62 8c-14 8-21 20-21 34 0 20 14 36 35 38ZM86 20l3 8 8 3-8 3-3 8-3-8-8-3 8-3ZM102 50l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z',
   flor: 'M60 36c-8-8-10-22 0-30 10 8 8 22 0 30ZM60 36c5-10 17-17 28-11-3 12-17 16-28 11ZM60 36c11-1 24 6 25 18-12 2-23-7-25-18ZM60 36c2 11-3 24-15 27-5-11 4-23 15-27ZM60 36c-11 4-25-1-28-12 11-5 24 2 28 12ZM60 48c2 14 0 28-6 42M58 76c-10-8-20-8-28-4 8 8 18 10 27 7',
 };
-export type CharmName = keyof typeof CHARMS;
-export const LineBow = ({ className = 'line-bow', only }: { className?: string; only?: CharmName }) => <svg className={`${className} charm`} data-only={only} viewBox="0 0 120 96" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{(only ? [only] : Object.keys(CHARMS) as CharmName[]).map((n) => <g key={n} className={n}><path d={CHARMS[n]} /></g>)}</svg>;
+export type CharmName = keyof typeof CHARMS | Emblem;
+/** Os símbolos góticos são em pixel art e ocupam o mesmo lugar dos desenhos em traço. */
+const EMBLEM_IDS: Emblem[] = ['morcego', 'caveira', 'rosa', 'vela'];
+const isEmblem = (n: CharmName): n is Emblem => (EMBLEM_IDS as string[]).includes(n);
+function PixelMark({ name }: { name: Emblem }) {
+  const rows = pixelRows(name), k = Math.min(120 / rows[0].length, 96 / rows.length);
+  return <g transform={`translate(${(120 - k * rows[0].length) / 2} ${(96 - k * rows.length) / 2}) scale(${k})`} stroke="none" shapeRendering="crispEdges"><PixelCells rows={rows} /></g>;
+}
+export const LineBow = ({ className = 'line-bow', only }: { className?: string; only?: CharmName }) => <svg className={`${className} charm`} data-only={only} viewBox="0 0 120 96" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{(only ? [only] : [...Object.keys(CHARMS) as CharmName[], ...EMBLEM_IDS]).map((n) => <g key={n} className={n}>{isEmblem(n) ? <PixelMark name={n} /> : <path d={CHARMS[n]} />}</g>)}</svg>;
 
 export const Button = ({ kind = 'plain', className = '', ...p }: { kind?: 'main' | 'plain' | 'text' } & ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" {...p} className={`btn ${kind} ${className}`} />;
 export const Check = ({ on, label, onClick, half }: { on: boolean; half?: boolean; label: string; onClick: () => void }) => (
