@@ -14,7 +14,7 @@
     "node": ">=20.19.0"
   },
   "dependencies": {
-    "@fontsource-variable/cormorant-garamond": "^6.0.2",
+    "@fontsource-variable/bodoni-moda": "^6.0.1",
     "@fontsource-variable/mulish": "^6.0.2",
     "@fontsource/pinyon-script": "^6.0.2",
     "@supabase/supabase-js": "^2.120.0",

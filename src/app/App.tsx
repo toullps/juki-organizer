@@ -1,7 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { addDays, addMonths, longDay, MONTHS, monthStart, range, weekday, WEEKDAYS } from '../core/dates';
-import { deadlinesOn, eventsOn } from '../core/items';
+import { longDay } from '../core/dates';
 import { Agenda } from '../pages/Agenda';
 import { Ajustes, Pontos } from '../pages/Ajustes';
 import { BoasVindas, Login } from '../pages/Entrada';
@@ -10,10 +9,10 @@ import { Hoje } from '../pages/Hoje';
 import { Caixa, Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
 import { Projeto, Projetos } from '../pages/Projetos';
 import { Retorno } from '../pages/Retorno';
-import { Bow, Button, Card, Icon, Spark, Nook } from '../ui/kit';
+import { Bow, Button, Card, Icon, Spark } from '../ui/kit';
 import { PageTitle } from '../pages/parts';
 import { modulesOf } from './modules';
-import { StoreProvider, useAccount, useDb, useNow, useSettings, useSnap, useStore } from './store';
+import { StoreProvider, useAccount, useNow, useSettings, useSnap, useStore } from './store';
 import { UiProvider, useUi } from './ui';
 
 export function App() {
@@ -54,16 +53,13 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const modules = modulesOf(s);
   const home = pathname === '/';
   return (
-    <div className="paper">
-      {home && <header className="hello"><h1>{hello(time)}{s.name ? `, ${s.name}` : ''}</h1><p><Spark />{longDay(today)}<Spark /></p></header>}
-      <div className="body">
-        <aside>
-          <Button kind="main" className="wide-btn" onClick={() => ui.capture()}>+ anotar rápido</Button>
-          <Nook title="navegação"><nav aria-label="Principal">{modules.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><span><Icon name={m.icon} /></span>{m.name}</NavLink>)}<NavLink to="/ajustes"><span><Icon name="ajustes" /></span>Ajustes</NavLink><NavLink to="/mais"><span><Icon name="mais" /></span>O que vem depois</NavLink></nav></Nook>
-          <MiniMonth />
-          {sync === 'offline' && <p className="fine center">Sem conexão. Está tudo salvo aqui.</p>}
-        </aside>
-        <div className="spine" aria-hidden="true"><Bow width={56} /><Bow width={56} /><Bow width={56} /></div>
+    <div className="page">
+      <header className="top">
+        <nav aria-label="Principal">{modules.slice(0, 7).map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}>{m.name === 'Caixa de entrada' ? 'Caixa' : m.name}</NavLink>)}<NavLink to="/mais">Mais</NavLink></nav>
+        <Button kind="main" className="top-add" onClick={() => ui.capture()}>+ anotar</Button>
+      </header>
+      {home && <div className="hello"><h1>{hello(time)}{s.name ? `, ${s.name}` : ''}</h1><p><Spark />{longDay(today)}<Spark /></p></div>}
+      <div className={`body ${home ? 'home' : ''}`}>
         <main id="conteudo">
           <Routes>
             <Route path="/" element={<Hoje />} />
@@ -82,7 +78,9 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="*" element={<Card><p>Essa página não existe. <Link to="/">Voltar para hoje</Link></p></Card>} />
           </Routes>
         </main>
+        {sync === 'offline' && <p className="fine center">Sem conexão. Está tudo salvo aqui.</p>}
       </div>
+      <div className="lace" aria-hidden="true" />
       <nav className="tabs" aria-label="Atalhos">
         <Tab to="/" icon="sol">Hoje</Tab><Tab to="/caixa" icon="caixa">Caixa</Tab>
         <button type="button" onClick={() => ui.capture()}><span className="plus" aria-hidden="true">+</span>Anotar</button>
@@ -93,15 +91,6 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
 }
 const Tab = ({ to, icon, children }: { to: string; icon: Parameters<typeof Icon>[0]['name']; children: ReactNode }) => <NavLink to={to} end><Icon name={icon} />{children}</NavLink>;
 
-function MiniMonth() {
-  const db = useDb();
-  const { today } = useNow();
-  const first = monthStart(today);
-  return (
-    <Nook title={MONTHS[Number(today.slice(5, 7)) - 1]} className="mini"><Link to="/agenda" aria-label="Abrir agenda"><div className="mini-month">{WEEKDAYS.map((w, i) => <span key={i} className="head">{w[0]}</span>)}
-      {range(first, addDays(addMonths(first, 1), -1)).map((d, n) => <span key={d} style={n === 0 ? { gridColumnStart: weekday(d) + 1 } : undefined} className={`${d === today ? 'today' : ''} ${eventsOn(db, d).length || deadlinesOn(db, d).length ? 'has' : ''}`}>{n + 1}</span>)}</div></Link></Nook>
-  );
-}
 function Mais() {
   const s = useSettings();
   return (

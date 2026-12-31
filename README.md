@@ -41,6 +41,10 @@ VITE_SUPABASE_KEY=sb_publishable_xxx
 
 Em Authentication, configure a Site URL e as Redirect URLs com o endereço do app. A chave publishable pode ficar no navegador: quem protege os dados são as políticas de acesso por conta.
 
+## Enfeites
+
+Os arquivos em `src/ui/arte` foram renderizados com Blender (pacote Python `bpy`) a partir de `arte3d/`.
+
 ## Ícone do app
 
 `python3 scripts/pixel_art.py` (com Pillow) gera o ícone do app. Os laços e molduras das telas ficam em `src/ui/kit.tsx`.
