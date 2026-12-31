@@ -107,6 +107,14 @@ export function freeSlots(busy: [string, string][], from: Day, days: number, min
 /** Aceito quando a outra pessoa disse sim para este mesmo horário. */
 export const agreed = (items: UsRow[], p: UsRow) => of(items, 'answer', p.id).some((a) => !!a.data.yes && a.data.start === p.data.start && a.id !== `answer:${p.id}:${p.data.by}`);
 
+/** Os perfis do Last.fm dos dois ficam em um item só. Quem criou escreve em `title`; a outra conta, em `note`. */
+export const LASTFM = 'lastfm';
+export const lastfmUser = (text: string): string | undefined => { const t = text.trim(), u = t.match(/last\.fm\/(?:[a-z]{2}\/)?user\/([\w-]+)/i)?.[1] ?? t.replace(/^@/, ''); return /^[A-Za-z][\w-]{1,14}$/.test(u) ? u : undefined; };
+export function lastfmOf(items: UsRow[]): { row?: UsRow; mine?: string; theirs?: string } {
+  const row = items.find((i) => i.id === LASTFM && i.kind === 'item');
+  const [a, b] = [row?.data.title || undefined, row?.data.note || undefined];
+  return { row, mine: row?.mine ? a : b, theirs: row?.mine ? b : a };
+}
 export const LISTS = ['Filmes', 'Jogos', 'Músicas', 'Para fazer online'];
 /** Onde a pessoa está, em um número só: a temporada vale mais que o episódio. */
 export const epOf = (m: Pick<Media, 'at' | 'season'>) => ((m.season ?? 1) - 1) * 10_000 + (m.at ?? 0);
