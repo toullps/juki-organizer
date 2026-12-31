@@ -28,7 +28,7 @@ function Look() {
   const dark = s.theme === 'dark' || (s.theme === 'auto' && (time >= '18:00' || time < '06:00'));
   useEffect(() => {
     Object.assign(document.documentElement.dataset, { theme: dark ? 'dark' : 'light', text: s.text, contrast: s.contrast, motion: s.motion ? 'on' : 'off', ornaments: s.ornaments ? 'on' : 'off' });
-    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#221f20' : '#ffffff');
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#2b2126' : '#f7dfe5');
   }, [dark, s.text, s.contrast, s.motion, s.ornaments]);
   return null;
 }
@@ -39,6 +39,7 @@ function Toasts() {
   return <div className="toasts" role="status" popover="manual" ref={(el) => { if (!el) return; if (toast) { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } else if (el.matches(':popover-open')) el.hidePopover(); }}>{toast && <div className="toast"><span>{toast.text}</span>{toast.undo && <Button kind="text" onClick={toast.undo}>Desfazer</Button>}<Button kind="text" aria-label="Fechar aviso" onClick={store.dismiss}>×</Button></div>}</div>;
 }
 
+const GROUPS: [string, string[]][] = [['Dia a dia', ['hoje', 'caixa', 'agenda', 'tarefas']], ['Minha vida', ['casa', 'habitos', 'projetos']], ['Guardados', ['notas', 'pontos']]];
 function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const s = useSettings();
   const ui = useUi();
@@ -49,12 +50,14 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
   return (
-    <div className="shell">
+    <div className="shell" data-page={pathname === '/' ? 'hoje' : 'outra'}>
       <aside>
-        <Link to="/" className="brand"><Bow width={46} /><span>Organizador</span></Link>
-        <Button kind="main" className="wide-btn" onClick={() => ui.capture()}>+ Anotar</Button>
-        <nav aria-label="Principal">{modules.slice(0, 7).map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}<NavLink to="/mais"><Icon name="mais" />Mais</NavLink></nav>
-        {sync === 'offline' && <p className="fine">Sem conexão. Está tudo salvo aqui.</p>}
+        <Link to="/" className="brand"><span className="portrait"><Bow width={84} /></span><b>Organizador 2027</b></Link>
+        <nav aria-label="Principal">
+          {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}><small>{name}</small>{list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}</div>; })}
+          <div><small>Sistema</small><NavLink to="/ajustes"><Icon name="ajustes" />Ajustes</NavLink></div>
+        </nav>
+        <div className="aside-foot">{sync === 'offline' && <p className="fine">Sem conexão. Está tudo salvo aqui.</p>}<Button kind="main" className="wide-btn" onClick={() => ui.capture()}>+ Anotar</Button></div>
       </aside>
       <div className="body">
         <main id="conteudo">
@@ -78,7 +81,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
       </div>
       <nav className="tabs" aria-label="Atalhos">
         <Tab to="/" icon="sol">Hoje</Tab><Tab to="/caixa" icon="caixa">Caixa</Tab>
-        <button type="button" onClick={() => ui.capture()}><span className="plus" aria-hidden="true">+</span>Anotar</button>
+        <button type="button" onClick={() => ui.capture()}><span className="plus"><Icon name="soma" /></span>Anotar</button>
         <Tab to="/agenda" icon="agenda">Agenda</Tab><Tab to="/mais" icon="mais">Mais</Tab>
       </nav>
     </div>

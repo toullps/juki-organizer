@@ -41,9 +41,9 @@ VITE_SUPABASE_KEY=sb_publishable_xxx
 
 Em Authentication, configure a Site URL e as Redirect URLs com o endereço do app. A chave publishable pode ficar no navegador: quem protege os dados são as políticas de acesso por conta.
 
-## Laço
+## Imagens
 
-`src/ui/arte/bow.webp` foi renderizado com Blender (pacote Python `bpy`) a partir de `arte3d/`.
+As imagens de `src/ui/arte/` (laço, renda, foto do topo e rosas) foram feitas para o app com Blender (pacote Python `bpy`). Parte das fontes está em `arte3d/`. Os ícones são do Phosphor.
 
 ## Ícone do app
 

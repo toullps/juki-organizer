@@ -1,8 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/mulish';
-import '@fontsource/italiana/400.css';
-import '@fontsource/pinyon-script/400.css';
+import '@fontsource-variable/figtree';
+import '@fontsource-variable/source-serif-4';
+import '@fontsource-variable/source-serif-4/wght-italic.css';
 import './styles.css';
 import { App } from './app/App';
 

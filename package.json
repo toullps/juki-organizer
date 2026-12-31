@@ -14,11 +14,10 @@
     "node": ">=20.19.0"
   },
   "dependencies": {
-    "@fontsource-variable/mulish": "^6.0.2",
-    "@fontsource/italiana": "^6.0.0",
-    "@fontsource/pinyon-script": "^6.0.2",
+    "@fontsource-variable/figtree": "^6.0.1",
+    "@fontsource-variable/source-serif-4": "^6.0.3",
+    "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "^2.120.0",
-    "lucide-react": "^1.97.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
