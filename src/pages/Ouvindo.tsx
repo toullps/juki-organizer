@@ -6,6 +6,7 @@ import { useStore } from '../app/store';
 import { useUs } from '../app/us';
 import { Button, Field, Icon, Sheet } from '../ui/kit';
 import { CardView } from './Mandar';
+import { Relatorio } from './Relatorio';
 import { Face, useWhen } from './Us';
 
 const Out = ({ href, children }: { href: string; children: string }) => <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>;
@@ -51,7 +52,8 @@ export function Musicas() {
   const sent = quiet ? [] : of(items, 'post').filter((p) => p.data.card?.type === 'music' && shownAt(p) <= new Date().toISOString()).sort((a, b) => shownAt(b).localeCompare(shownAt(a))).slice(0, 24);
   return <>
     <div className="actions"><Button onClick={() => setEdit(true)}>{lb.mine ? 'Mudar os perfis' : 'Ligar as suas'}</Button></div>
-    {!quiet && <div className="us-both"><Listens key={`t${lb.theirs}`} who={name} mine={false} user={lb.theirs} lastfm={fm.theirs} /><Listens key={`m${lb.mine}`} who="Você" mine user={lb.mine} lastfm={fm.mine} /></div>}
+    {!quiet && <div className="us-both"><Listens key={`m${lb.mine}`} who="Você" mine user={lb.mine} lastfm={fm.mine} /><Listens key={`t${lb.theirs}`} who={name} mine={false} user={lb.theirs} lastfm={fm.theirs} /></div>}
+    {!quiet && (lb.mine || lb.theirs) && <Relatorio mine={lb.mine} theirs={lb.theirs} />}
     <section><h2 className="part">Mandadas no feed</h2>{sent.length ? <ul className="us-grid">{sent.map((p) => <li key={p.id}><CardView card={p.data.card!} photo={p.data.photo}><small className="us-from"><Face mine={p.mine} />{p.data.text?.slice(0, 80)}</small></CardView></li>)}</ul> : <p className="fine">As músicas e álbuns que vocês mandarem ficam aqui.</p>}</section>
     {edit && <ProfilesSheet onClose={() => setEdit(false)} />}
   </>;
