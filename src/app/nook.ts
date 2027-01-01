@@ -29,7 +29,7 @@ export function useMyNook(p: Project | undefined, goth: boolean): Nook | undefin
     id, shared: false, head: p, steps: p.stages, entries: p.entries ?? [], tone: P.projectTone(db, p, goth),
     setHead: (f, m) => on((x) => ({ ...x, ...f }), m),
     setSteps: (stages) => on((x) => ({ ...x, stages })),
-    toggleStep: (s) => { store.run((d, c) => A.toggleStage(d, c, get(d, 'project', id)!, s), 'Passo atualizado'); },
+    toggleStep: (s) => { store.run((d, c) => A.toggleStage(d, c, get(d, 'project', id)!, s), 'Etapa atualizada'); },
     add: (block, e, photo) => { store.run((d, c) => { const x = get(d, 'project', id); if (!x) return []; const made: Entry = { ...e, id: crypto.randomUUID(), block, ...(photo ? { photo: '1' } : {}) }; return [P.putEntry(x, made), ...(photo ? setPhoto(d, c, `p-${made.id}`, { data: photo }) : [])]; }); },
     edit: (e, f, m) => on((x) => P.setEntry(x, e, f), m),
     drop: (e, m) => { store.run((d, c) => { const x = get(d, 'project', id); return x ? P.dropEntry(d, c, x, e) : []; }, m); },
@@ -49,7 +49,7 @@ export function useOurNook(id: string): Nook | undefined {
   return {
     id, shared: true, head, steps, entries: list.filter((e) => e.block !== P.STAGES), tone: head.tone ?? 4,
     setHead: (f) => { const r = fresh(id); if (r) us.edit(r, P.headData({ ...P.headOf(r), ...f })); },
-    setSteps: (next) => { const d = P.stepsDiff(steps, next); d.add.forEach((s) => put({ block: P.STAGES, title: s.title, done: s.done, pos: s.pos })); d.edit.forEach((e) => edit(e.id, e.f)); d.drop.forEach((x) => gone(fresh(x), 'Passo tirado')); },
+    setSteps: (next) => { const d = P.stepsDiff(steps, next); d.add.forEach((s) => put({ block: P.STAGES, title: s.title, done: s.done, pos: s.pos })); d.edit.forEach((e) => edit(e.id, e.f)); d.drop.forEach((x) => gone(fresh(x), 'Etapa tirada')); },
     toggleStep: (s) => { const r = fresh(s); if (r) edit(s, { done: !P.entryOf(r).done, seen: today }); },
     add: (block, e, photo) => { put({ ...e, block, pos: Date.now() }, photo); },
     edit: (x, f) => edit(x, f),
@@ -61,12 +61,12 @@ export function useEntryPhoto(n: Nook, e?: Entry): string | undefined {
   const db = useDb(), ours = useUsPhoto(n.shared ? e?.photo : undefined);
   return !e ? undefined : n.shared ? ours : photoOf(db, `p-${e.id}`)?.data;
 }
-/** O passo de um projeto aberto pelo timer, a partir do endereço. */
-export function useStep(key: string): { title: string; project: string; to: string; finish: () => void } | undefined {
+/** A etapa, ou a tarefa dos dois, de um projeto aberta pelo timer, a partir do endereço. */
+export function useStep(key: string): { title: string; /** Como chamar no botão de terminar. */ what: string; project: string; to: string; finish: () => void } | undefined {
   const [kind, project, step] = key.split('~'), db = useDb(), store = useStore(), { us, items } = useUs();
-  if (kind === 'p') { const s = get(db, 'project', project)?.stages.find((x) => x.id === step); return s && { title: s.title, project, to: `/projetos/${project}`, finish: () => { store.run((d, c) => P.finishStage(d, c, project, step)); } }; }
+  if (kind === 'p') { const s = get(db, 'project', project)?.stages.find((x) => x.id === step); return s && { title: s.title, what: 'esta etapa', project, to: `/projetos/${project}`, finish: () => { store.run((d, c) => P.finishStage(d, c, project, step)); } }; }
   if (kind !== 'u') return undefined;
   const r = items.find((x) => x.id === step && x.parent === project);
-  return r && { title: r.data.title ?? '', project, to: `/us/projetos/${project}`, finish: () => { const now = us.snapshot().items.find((x) => x.id === step); if (now) us.edit(now, P.entryData({ ...P.entryOf(now), done: true })); } };
+  return r && { title: r.data.title ?? '', what: r.data.entry?.block === P.STAGES ? 'esta etapa' : 'a tarefa', project, to: `/us/projetos/${project}`, finish: () => { const now = us.snapshot().items.find((x) => x.id === step); if (now) us.edit(now, P.entryData({ ...P.entryOf(now), done: true })); } };
 }
 export const notesIn = (db: ReturnType<typeof useDb>, id: string) => all(db, 'note').filter((x) => x.projectId === id && x.status !== 'archived');

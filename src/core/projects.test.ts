@@ -18,6 +18,18 @@ it('agora: a tarefa do projeto vem antes do passo da trilha', () => {
   expect(nextInProject(db, p, c.today)).toBe('Ler 5 sílabas');
   expect(P.nowIn(db, { ...p, id: 'x', stages: [] }, c.today)).toBeUndefined();
 });
+it('tarefas por etapa: nenhuma some, e a de agora vem primeiro', () => {
+  const t = (x: string, stageId?: string, date?: string) => ({ ...A.newTask(c, x, { projectId: p.id, stageId, date }) });
+  const list = [t('depois', 's2'), t('antiga'), t('orfã', 'sumiu'), t('já', 's1'), t('velha', 's0')], names = (x: P.Group<{ title: string }>[]) => x.map((g) => `${g.step?.title ?? '-'}:${g.items.map((i) => i.title)}`);
+  expect(names(P.byStage(p.stages, list, (x) => x.stageId))).toEqual(['Sílabas:já', '-:antiga,orfã', 'Oi:depois', 'Vogais:velha']);
+  expect(names(P.byStage(p.stages.map((x) => ({ ...x, done: true })), list, (x) => x.stageId)).join().split(/[:,]/)).toEqual(expect.arrayContaining(list.map((x) => x.title)));
+  const now = (...r: Rec[]) => P.nowIn(put(new Map(), [p, ...r]), p, c.today);
+  expect(now(list[0])).toMatchObject({ title: 'Sílabas', step: { id: 's1' } });
+  expect(now(list[0], list[1], list[3])).toMatchObject({ title: 'já', stage: 'Sílabas' });
+  expect(now(t('hoje', 's2', c.today), list[3])?.title).toBe('hoje');
+  const e = (id: string, stage?: string): Entry => ({ id, block: P.NEXT, title: id, stage });
+  expect([P.sharedNow(p.stages, [e('a', 's2')]), P.sharedNow(p.stages, [e('a'), e('b', 's1')]), P.sharedNow([], [e('a', 'x')])].map((x) => x?.title)).toEqual(['Sílabas', 'b', 'a']);
+});
 it('terminar pelo timer marca o passo uma vez só', () => {
   const db = put(new Map(), [p]), out = P.finishStage(db, c, p.id, 's1');
   expect((out[0] as Project).stages[1].done).toBe(true);
