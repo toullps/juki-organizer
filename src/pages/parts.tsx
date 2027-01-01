@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import * as A from '../core/actions';
-import { niceTime, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
+import { niceTime, relativeDay, shortDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { counted, blockers, habitCounts, logOf, nextStep, type TaskItem } from '../core/items';
 import { afterText, ago, lastDone } from '../core/daily';
 import { average, clearTimes, clockOf, dropTimer, elapsed, finishTimer, learning, sayTime, startTimer, timesOf, TOO_LONG, withTimer, type Timed } from '../core/timing';
+import { nextOccurrence } from '../core/recurrence';
 import type { Freq, Habit, Remind, Rule, Step } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
@@ -88,16 +89,20 @@ export function HabitRow({ habit, date }: { habit: Habit; date: Day }) {
   );
 }
 const FREQ: [Freq | 'none', string][] = [['none', 'Não repete'], ['day', 'Dias'], ['week', 'Semanas'], ['month', 'Meses'], ['year', 'Anos']];
-export function RuleEditor({ rule, start, onChange, required }: { rule?: Rule; start: Day; onChange: (r: Rule | undefined) => void; required?: boolean }) {
+/** Com `onStart`, também dá para escolher o dia em que a repetição começa, no passado ou no futuro. */
+export function RuleEditor({ rule, start, onChange, onStart, required }: { rule?: Rule; start: Day; onChange: (r: Rule | undefined) => void; onStart?: (d: Day) => void; required?: boolean }) {
   const days = rule?.weekdays ?? [weekday(start)];
+  const first = rule && onStart ? nextOccurrence(rule, start, start) : undefined;
   return (
     <div className="stack">
       <Pick label="Repetir por" value={rule?.freq ?? 'none'} options={required ? FREQ.slice(1) : FREQ} onPick={(f) => onChange(!f || f === 'none' ? undefined : { freq: f, every: 1, weekdays: f === 'week' ? [weekday(start)] : undefined })} />
       {rule?.freq === 'week' && <div className="pick" role="group" aria-label="Dias da semana">{WEEKDAYS.map((n, d) => <button type="button" key={d} aria-pressed={days.includes(d)} aria-label={n} onClick={() => { const next = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort(); if (next.length) onChange({ ...rule, weekdays: next }); }}>{n.slice(0, 3)}</button>)}</div>}
       {rule && <div className="two">
-        <Field label="A cada">{(id) => <input id={id} type="number" min={1} max={99} value={rule.every} onChange={(e) => onChange({ ...rule, every: Math.max(1, Math.min(99, Number(e.target.value) || 1)) })} />}</Field>
+        {onStart && <Field label="Começa em">{(id) => <DateInput id={id} value={start} onPick={(d) => d && onStart(d)} />}</Field>}
         <Field label="Até (opcional)">{(id) => <DateInput id={id} min={start} value={rule.until ?? ''} onPick={(d) => onChange({ ...rule, until: d || undefined })} />}</Field>
+        <Field label="A cada">{(id) => <input id={id} type="number" min={1} max={99} value={rule.every} onChange={(e) => onChange({ ...rule, every: Math.max(1, Math.min(99, Number(e.target.value) || 1)) })} />}</Field>
       </div>}
+      {rule && onStart && first !== start && <p className="fine">{first ? `A primeira vez cai em ${WEEKDAYS[weekday(first)]}, ${shortDay(first)}.` : 'Com essas datas, ela não acontece nenhuma vez.'}</p>}
     </div>
   );
 }
