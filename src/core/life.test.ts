@@ -53,6 +53,18 @@ describe('biblioteca', () => {
     db = put(db, L.setStatus(db, c, media(db, m.id), 'paused'));
     expect(balance(db)).toEqual({ xp: 0, points: 0 });
   });
+  it('calendário: só o que foi mesmo visto, sem toque corrigido nem o que voltou para "quero"', () => {
+    const m = L.newMedia(c, 'show', 'Série', { total: 10 });
+    const days = (db: Db) => [...L.playedDays(db, all(db, 'media')).keys()];
+    let db = put(empty, [m]);
+    db = put(db, L.setAt(db, c, m, 1));
+    expect(days(db)).toEqual([T]);
+    expect(days(put(db, L.setAt(db, c, media(db, m.id), 0)))).toEqual([]);
+    expect(days(put(db, L.setStatus(db, c, media(db, m.id), 'want')))).toEqual([]);
+    db = put(db, L.finish(db, c, media(db, m.id)));
+    expect(days(db)).toEqual([T]);
+    expect(days(put(db, L.setStatus(db, c, media(db, m.id), 'want')))).toEqual([]);
+  });
   it('progresso por episódios ou temporadas', () => {
     expect(L.progress(L.newMedia(c, 'show', 'a', { at: 3, total: 12 }))).toBe(0.25);
     expect(L.progress(L.newMedia(c, 'show', 'a', { season: 3, seasons: 4 }))).toBe(0.5);
