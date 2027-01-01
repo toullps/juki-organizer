@@ -134,16 +134,20 @@ function Inside({ n, b, list }: { n: Nook; b: Block; list: Entry[] }) {
 }
 /** Em que etapa uma tarefa fica. */
 export const StagePick = ({ n, title, value, onPick }: { n: Nook; title: string; value?: string; onPick: (id?: string) => void }) => { const on = n.steps.some((s) => s.id === value); return <select className="stage-pick" aria-label={`Etapa de ${title}`} value={on ? value : ''} onChange={(e) => onPick(e.target.value || undefined)}><option value="">{on ? 'sem etapa' : 'pôr na etapa'}</option>{n.steps.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</select>; };
-/** As tarefas dentro de cada etapa. A de agora fica aberta; as outras, em uma linha cada. Sem etapas, é uma lista só. */
+/** As tarefas dentro de cada etapa. A de agora fica aberta, a próxima em uma linha, e as outras recolhidas. Sem etapas, é uma lista só. */
 export function ByStage<T>({ n, items, stageOf, isDone, list, onAdd, dated }: { n: Nook; items: T[]; stageOf: (t: T) => string | undefined; isDone: (t: T) => boolean; list: (items: T[], loose: boolean) => ReactNode; onAdd: (title: string, stage?: string) => void; dated?: (stage?: string) => ReactNode }) {
   const put = (stage?: Step) => <Quick label={stage ? `Uma tarefa bem pequena em ${stage.title}` : 'Uma tarefa bem pequena'} hint="Uma tarefa bem pequena" onAdd={(t) => onAdd(t, stage?.id)} />;
   if (!n.steps.length) return <>{items.length > 0 && list(items, false)}{put()}{dated?.()}</>;
-  return <>{P.byStage(n.steps, items, stageOf).map((g) => {
-    const left = g.items.filter((t) => !isDone(t)).length, s = g.step;
+  const open = (g: P.Group<T>) => g.items.filter((t) => !isDone(t)).length;
+  const draw = (g: P.Group<T>) => {
+    const left = open(g), s = g.step;
     if (!s) return <div key="sem" className="stage-box">{g.items.length > 0 && <h3>Sem etapa</h3>}{g.items.length > 0 && list(g.items, true)}{n.steps.every((x) => x.done) && <>{put()}{dated?.()}</>}</div>;
     if (g.now) return <div key={s.id} className="stage-box now"><h3><small>etapa de agora</small>{s.title}</h3>{g.items.length > 0 && list(g.items, false)}{g.items.length > 0 && !left && <div className="actions"><Button kind="main" onClick={() => n.toggleStep(s.id)}>Concluir esta etapa</Button></div>}{put(s)}{dated?.(s.id)}</div>;
     return <details key={s.id} className="stage-box" open={s.done && left > 0}><summary><span>{s.title}</span><small>{s.done ? (left ? `etapa feita, ${left === 1 ? 'ficou 1 tarefa' : `ficaram ${left} tarefas`}` : 'feita') : left ? `${left} ${left === 1 ? 'tarefa' : 'tarefas'}` : ''}</small></summary>{g.items.length > 0 && list(g.items, false)}{!s.done && put(s)}</details>;
-  })}</>;
+  };
+  // À vista: a de agora, as sem etapa, a próxima e as feitas que ainda têm tarefa. O resto cabe em uma linha.
+  const all = P.byStage(n.steps, items, stageOf), next = all.find((g) => g.step && !g.now && !g.step.done), front = all.filter((g) => !g.step || g.now || g === next || (g.step.done && open(g) > 0)), rest = all.filter((g) => !front.includes(g)), count = rest.reduce((sum, g) => sum + open(g), 0);
+  return <>{front.map(draw)}{rest.length === 1 ? draw(rest[0]) : rest.length > 1 && <details className="stage-box stage-rest"><summary><span>Outras {rest.length} etapas</span><small>{count > 0 && `${count} ${count === 1 ? 'tarefa' : 'tarefas'}`}</small></summary><div>{rest.map(draw)}</div></details>}</>;
 }
 /** As tarefas do projeto dos dois: cada um pode ficar com uma. Tocar no nome abre para mudar. */
 export function OurNext({ n }: { n: Nook }) {
