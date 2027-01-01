@@ -1,3 +1,4 @@
+import { categoryOf, toneOf } from './category';
 import { completeTask, logFocus, makeCtx, newNote, newWish, setHabit, setHabitAmount, type Change, type Ctx } from './actions';
 import { acceptBank, newBank, pendingBank } from './bank';
 import { addDays, longDay, minutesOf, niceTime, range, relativeDay, toDate, WEEKDAYS, weekday, type Day } from './dates';
@@ -5,7 +6,7 @@ import { eventsOn, habitCounts, habitsOn, isLive, itemByKey, itemsOn, logOf, nex
 import { active, newMedia, where } from './library';
 import { findLink, guessType, restUntil } from './link';
 import { eventOf, kpopItems, labelOf, nameOf, upcoming, whoIn, KNOWN, type Item } from './kpop';
-import { all, get, isApart, settingsOf, type Db, type Energy, type Habit, type Rec } from './model';
+import { all, get, isApart, settingsOf, type CalEvent, type Db, type Energy, type Habit, type Rec, type Task } from './model';
 import { brl, jarBalance, jarOfWish, newMoney, overview, parseMoney } from './money';
 import { daySummary } from './reminders';
 import { kindOf } from './statement';
@@ -152,16 +153,17 @@ export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | nu
   const loved = wishes.filter((w) => w.favorite), pool = loved.length ? loved : wishes, wish = pool[Math.floor(toDate(c.today).getTime() / 86_400_000) % (pool.length || 1)];
   const jar = wish && jarOfWish(db, wish.id), media = all(db, 'media').filter(active).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   const home = homeOf(s, true), memo = home.find((w) => w.type === 'memo' && w.text?.trim())?.text?.trim();
+  const tone = (r: Task | CalEvent) => toneOf(db, categoryOf(db, r));
   const here = hereIn(tz), plan = (us?.plans ?? []).filter((p) => p.kind === 'plan' && !p.data.off && agreed(us!.plans!, p)).flatMap((p) => { const t = nextTime(p, c.now); return t ? [{ title: p.data.title, start: t[0] }] : []; }).sort((a, b) => a.start.localeCompare(b.start))[0];
   return {
     v: 1, goth, at: c.now, today: longDay(c.today),
     busy: busy && (busy === 'trabalho' ? 'Hora do trabalho. O resto pode esperar.' : `Agora: ${busy}`),
     now: now.slice(0, 6).map((x) => ({ key: x.key, title: x.title, step: x.step, minutes: x.minutes, care: x.type === 'habit' })),
     care: careOf(db, c).slice(0, 8),
-    tasks: items.filter((i) => !i.done).slice(0, 5).map((i) => ({ key: i.key, title: i.task.title, time: i.task.time ? niceTime(i.task.time) : undefined })), any: items.length > 0,
-    next: next && { title: next.event.title, when: [relativeDay(next.day, c.today), next.event.time && niceTime(next.event.time)].filter(Boolean).join(', '), short: next.event.time && next.day === c.today ? niceTime(next.event.time) : relativeDay(next.day, c.today) },
-    week: range(c.today, addDays(c.today, 6)).map((day) => ({ day, name: WEEKDAYS[weekday(day)].slice(0, 3), n: Number(day.slice(8)), items: [...eventsOn(db, day).filter((e) => !e.block).map((e) => ({ id: e.id, title: e.title, event: true })), ...itemsOn(db, day).filter((i) => !i.done).map((i) => ({ id: i.key, title: i.task.title, event: false }))].slice(0, 6) })),
-    kpop: upcoming(kpopOf(db, tz), c.today).slice(0, 5).map((i) => kpopLine(i, c.today)),
+    tasks: items.filter((i) => !i.done).slice(0, 8).map((i) => ({ key: i.key, title: i.task.title, time: i.task.time ? niceTime(i.task.time) : undefined, tone: tone(i.task) })), any: items.length > 0,
+    next: next && { title: next.event.title, tone: tone(next.event), when: [relativeDay(next.day, c.today), next.event.time && niceTime(next.event.time)].filter(Boolean).join(', '), short: next.event.time && next.day === c.today ? niceTime(next.event.time) : relativeDay(next.day, c.today) },
+    week: range(c.today, addDays(c.today, 6)).map((day) => ({ day, name: WEEKDAYS[weekday(day)].slice(0, 3), n: Number(day.slice(8)), items: [...eventsOn(db, day).filter((e) => !e.block).map((e) => ({ id: e.id, title: e.title, event: true, time: e.time && niceTime(e.time), tone: tone(e) })), ...itemsOn(db, day).filter((i) => !i.done).map((i) => ({ id: i.key, title: i.task.title, event: false, time: i.task.time && niceTime(i.task.time), tone: tone(i.task) }))].slice(0, 6) })),
+    kpop: upcoming(kpopOf(db, tz), c.today).slice(0, 7).map((i) => kpopLine(i, c.today)),
     money: known ? { label: o.after >= 0 ? 'Deve sobrar' : 'Vai faltar', value: minus(o.after) } : { label: 'Dinheiro', value: 'Falta o saldo' },
     bank: { count: bank.length, first: bank[0] && { id: bank[0].id, title: bank[0].title || 'Aviso do banco', value: brl(bank[0].cents ?? 0), in: bank[0].flow === 'in' } },
     wish: wish && { id: wish.id, title: wish.title, price: wish.cents ? brl(wish.cents) : wish.abroad, saved: jar ? brl(jarBalance(db, jar.id)) : undefined },
