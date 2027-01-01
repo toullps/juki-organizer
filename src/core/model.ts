@@ -349,8 +349,8 @@ export interface Flash extends Base { kind: 'flash'; topicId: string; front: str
 /** Item da coleção de K-pop: o que tem ou o que procura. Sem `member`, é do grupo todo. */
 export interface Piece extends Base { kind: 'piece'; group: string; member?: string; title: string; type: 'album' | 'card' | 'other'; have: boolean; image?: string; wishId?: string }
 export type MealTime = 'morning' | 'lunch' | 'snack' | 'dinner';
-/** Algo que a pessoa comeu, com as palavras dela. */
-export interface Meal extends Base { kind: 'meal'; text: string; date: Day; at: MealTime; image?: string; /** Calorias do que foi anotado, quando a pessoa quis saber. */ kcal?: number; /** Gramas ou mL. */ amount?: number; /** Outros valores em 100 g, na ordem de NUTRI. A conta sai da quantidade. */ per?: (number | null)[]; /** Contorno da comida na foto, em uma folha de 100 por 100. */ cut?: string; /** Pratinho e fundo desenhados. */ plate?: string; scene?: string }
+/** Algo que a pessoa comeu, com as palavras dela. A página saiu a pedido da Júlia: nada mais cria nem mostra, e o que existe fica guardado e vai no backup. */
+export interface Meal extends Base { kind: 'meal'; text: string; date: Day; at: MealTime; image?: string; /** Calorias do que foi anotado, quando a pessoa quis saber. */ kcal?: number; /** Gramas ou mL. */ amount?: number; /** Outros valores em 100 g: proteína, carboidrato, gordura, fibra e sódio. */ per?: (number | null)[]; /** Contorno da comida na foto, em uma folha de 100 por 100. */ cut?: string; /** Pratinho e fundo desenhados. */ plate?: string; scene?: string }
 export interface Win extends Base { kind: 'win'; sphere: Sphere; text: string; date: Day; topicId?: string }
 export type Period = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export interface Review extends Base { kind: 'review'; period: Period; start: Day; text?: string; feel?: number; done?: boolean }
@@ -439,8 +439,6 @@ export interface Settings extends Base {
   noteCats?: { name: string; tone: number }[];
   /** Dias que um desejo novo descansa antes da pergunta. 0 desliga. */
   rest?: number;
-  /** Contar calorias na alimentação. Sem escolha, conta; desligado, nada aparece e o que foi anotado fica guardado. */
-  calories?: boolean;
   /** Cartões da tela Hoje, na ordem. Sem isto, valem os do começo. */
   home?: Widget[];
   /** Os cartões do celular, com ordem e tamanho próprios (1 ou 2 colunas). */

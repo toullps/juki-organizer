@@ -131,7 +131,7 @@ export function markCare(db: Db, c: Ctx, text: string, flip = false): { recs: Ch
 }
 /** O widget só soma depois do primeiro copo anotado no app: a porta não pode criar a água. */
 export function drink(db: Db, c: Ctx, ml: number): { recs: Change; say: string } {
-  if (!get(db, 'habit', WATER)) return { recs: [], say: 'Anote o primeiro copo em Alimentação, no pearl. Depois funciona por aqui.' };
+  if (!get(db, 'habit', WATER)) return { recs: [], say: 'Anote o primeiro copo em Hábitos, no pearl. Depois funciona por aqui.' };
   if (!(ml > 0 && ml <= 5000)) return { recs: [], say: 'Diga quantos mL foram.' };
   const recs = addWater(db, c, c.today, ml), n = recs.find((r) => r.kind === 'habitLog');
   return { recs, say: `Água: ${liters(n?.kind === 'habitLog' ? n.amount ?? 0 : 0)} de ${liters(waterGoal(db))}.` };
@@ -189,7 +189,7 @@ export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | nu
     busy: busy && (busy === 'trabalho' ? 'Hora do trabalho. O resto pode esperar.' : `Agora: ${busy}`),
     now: now.slice(0, 6).map((x) => ({ key: x.key, title: x.title, step: x.step, minutes: x.minutes, care: x.type === 'habit' })),
     care: careOf(db, c, goth).slice(0, 8), meters: metersOf(db, c, goth, marks),
-    water: s.hidden.includes('alimentacao') ? undefined : { ready: !!get(db, 'habit', WATER), ml: waterOn(db, c.today), goal: waterGoal(db), now: liters(waterOn(db, c.today)), of: liters(waterGoal(db)) },
+    water: { ready: !!get(db, 'habit', WATER), ml: waterOn(db, c.today), goal: waterGoal(db), now: liters(waterOn(db, c.today)), of: liters(waterGoal(db)) },
     tasks: items.filter((i) => !i.done).slice(0, 8).map((i) => ({ key: i.key, title: i.task.title, time: i.task.time ? niceTime(i.task.time) : undefined, tone: tone(i.task) })), any: items.length > 0,
     next: next && { title: next.event.title, tone: tone(next.event), when: [relativeDay(next.day, c.today), next.event.time && niceTime(next.event.time)].filter(Boolean).join(', '), short: next.event.time && next.day === c.today ? niceTime(next.event.time) : relativeDay(next.day, c.today) },
     week: range(c.today, addDays(c.today, 6)).map((day) => ({ day, name: WEEKDAYS[weekday(day)].slice(0, 3), n: Number(day.slice(8)), items: [...eventsOn(db, day).filter((e) => !e.block).map((e) => ({ id: e.id, title: e.title, event: true, time: e.time && niceTime(e.time), tone: tone(e) })), ...itemsOn(db, day).filter((i) => !i.done).map((i) => ({ id: i.key, title: i.task.title, event: false, time: i.task.time && niceTime(i.task.time), tone: tone(i.task) }))].slice(0, 6) })),

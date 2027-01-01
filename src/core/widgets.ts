@@ -12,7 +12,7 @@ export const GROUPS: [string, WidgetInfo[]][] = [
     { type: 'start', name: 'Por onde começar', hint: 'Uma sugestão por vez', w: 2, h: 1 },
     { type: 'today', name: 'Tarefas de hoje', hint: 'As três do dia e um campo para anotar', w: 2, h: 2 },
     { type: 'care', name: 'Cuidados', hint: 'Seus hábitos de hoje', w: 4, h: 1, needs: 'habitos' },
-    { type: 'water', name: 'Água', hint: 'Quanto você bebeu hoje', w: 2, h: 1, needs: 'alimentacao' },
+    { type: 'water', name: 'Água', hint: 'Quanto você bebeu hoje', w: 2, h: 1, needs: 'habitos' },
     { type: 'calendar', name: 'Calendário', hint: 'O mês, com pontinhos nos dias marcados', w: 2, h: 3 },
     { type: 'next', name: 'Vem aí', hint: 'Próximos compromissos, contas e prazos', w: 2, h: 1 },
     { type: 'timer', name: 'Timer', hint: 'Um círculo para focar sem escolher tarefa', w: 1, h: 2 },

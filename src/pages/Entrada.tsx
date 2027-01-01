@@ -72,7 +72,7 @@ export function BoasVindas() {
   );
 }
 
-const MENU: [string, string][] = [['agenda', 'Agenda'], ['tarefas', 'Tarefas'], ['habitos', 'Hábitos'], ['alimentacao', 'Alimentação'], ['dinheiro', 'Dinheiro'], ['estudos', 'Estudos'], ['trabalho', 'Trabalho'], ['biblioteca', 'Biblioteca'], ['wishlist', 'Wishlist'], ['casa', 'Casa'], ['projetos', 'Projetos'], ['metas', 'Metas'], ['kpop', 'K-pop'], ['loja', 'Loja']];
+const MENU: [string, string][] = [['agenda', 'Agenda'], ['tarefas', 'Tarefas'], ['habitos', 'Hábitos'], ['dinheiro', 'Dinheiro'], ['estudos', 'Estudos'], ['trabalho', 'Trabalho'], ['biblioteca', 'Biblioteca'], ['wishlist', 'Wishlist'], ['casa', 'Casa'], ['projetos', 'Projetos'], ['metas', 'Metas'], ['kpop', 'K-pop'], ['loja', 'Loja']];
 /** Chegada de quem foi convidado: uma tela, tudo opcional. As cores não são perguntadas. */
 export function Chegada() {
   const store = useStore();
