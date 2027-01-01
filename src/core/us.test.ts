@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as A from './actions';
 import type { Db, Rec } from './model';
-import { blend, heardOf, lastOf, weekOf } from './listens';
+import { blend, fuse, heardOf, lastOf, weekOf } from './listens';
 import { reportOf, together, type Listen } from './listens';
 import * as U from './us';
 
@@ -157,5 +157,11 @@ describe('a música de agora', () => {
     expect(out.map((h) => h.title)).toEqual(['Faixa', 'Outra']); expect(out[0]).toMatchObject({ now: true, cover: 'c' });
     expect(blend([now], [past(60, 'Faixa')])).toHaveLength(2);
     expect(blend([past(90, 'Velha')], [past(5, 'Nova')]).map((h) => h.title)).toEqual(['Nova', 'Velha']);
+  });
+  it('completa o ListenBrainz só dali para a frente', () => {
+    const lb = (at: number, t: string): Listen => ({ listened_at: at, track_metadata: { track_name: t, artist_name: 'Ana' } }), note = (at: number, title: string) => ({ mine: true, at: new Date(at * 1000).toISOString(), title, artist: 'Ana', album: '', link: '' });
+    const names = (l: Listen[]) => l.map((x) => x.track_metadata!.track_name);
+    expect(names(fuse([lb(5000, 'Dois'), lb(4000, 'Um')], [note(9000, 'Três'), note(5060, 'Dois'), note(4010, 'Um')]))).toEqual(['Três', 'Dois', 'Um']);
+    expect(names(fuse([], [note(10, 'Só')]))).toEqual(['Só']);
   });
 });
