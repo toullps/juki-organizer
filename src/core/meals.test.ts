@@ -14,7 +14,7 @@ describe('diário do que comi', () => {
     const d = db(newMeal(c, 'Pão com ovo', '2027-01-02', 'morning'), newMeal(c, 'pão com ovo', '2027-01-03', 'morning'), newMeal(c, 'Iogurte', '2027-01-03', 'morning'), newMeal(c, 'Café', '2027-01-04', 'morning'), newMeal(c, 'Sopa', '2027-01-03', 'dinner'));
     expect(newMeal(c, '  ', '2027-01-04', 'snack')).toEqual([]);
     expect(mealsOn(d, '2027-01-03')).toHaveLength(3);
-    expect(usual(d, 'morning', '2027-01-04').map((t) => t.toLowerCase())).toEqual(['pão com ovo', 'iogurte']);
+    expect(usual(d, 'morning', '2027-01-04').map((m) => m.text.toLowerCase())).toEqual(['pão com ovo', 'iogurte']);
     expect(search(d, 'sopa')[0]).toMatchObject({ kind: 'meal', to: '/alimentacao' });
     expect(readBackup(JSON.stringify(makeBackup(d, c.now)))).toHaveLength(5);
   });

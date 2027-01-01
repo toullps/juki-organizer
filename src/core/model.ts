@@ -328,7 +328,7 @@ export interface Flash extends Base { kind: 'flash'; topicId: string; front: str
 export interface Piece extends Base { kind: 'piece'; group: string; member?: string; title: string; type: 'album' | 'card' | 'other'; have: boolean; image?: string; wishId?: string }
 export type MealTime = 'morning' | 'lunch' | 'snack' | 'dinner';
 /** Algo que a pessoa comeu, com as palavras dela. */
-export interface Meal extends Base { kind: 'meal'; text: string; date: Day; at: MealTime; image?: string }
+export interface Meal extends Base { kind: 'meal'; text: string; date: Day; at: MealTime; image?: string; /** Calorias do que foi anotado, quando a pessoa quis saber. */ kcal?: number; /** Gramas ou mL. */ amount?: number }
 export interface Win extends Base { kind: 'win'; sphere: Sphere; text: string; date: Day; topicId?: string }
 export type Period = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export interface Review extends Base { kind: 'review'; period: Period; start: Day; text?: string; feel?: number; done?: boolean }
