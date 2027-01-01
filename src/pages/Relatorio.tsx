@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { addDays, longDay, shortDay, weekday, WEEKDAYS } from '../core/dates';
 import { reportOf, together, type Count, type Listen, type Report } from '../core/listens';
 import { local } from '../core/us';
@@ -21,7 +21,7 @@ const listen = (c: Count) => (c.link?.startsWith('https://open.spotify.com/') ? 
 const Pic = ({ c, kind }: { c: Count; kind: Kind }) => (kind === 'artists' ? <Capa want={{ kind: 'artist', title: '', artist: c.name }} /> : <Capa cover={c.cover} want={{ kind: kind === 'albums' ? 'album' : 'song', title: c.name, artist: c.artist }} />);
 
 /** O painel das músicas: o destaque, os artistas, os álbuns, o que toca agora e os números de cada um. */
-export function Painel({ lbMine, lbTheirs, fmMine, fmTheirs, post }: { lbMine?: string; lbTheirs?: string; fmMine?: string; fmTheirs?: string; post: (s: Song) => void }) {
+export function Painel({ lbMine, lbTheirs, fmMine, fmTheirs, post, week }: { lbMine?: string; lbTheirs?: string; fmMine?: string; fmTheirs?: string; post: (s: Song) => void; /** A música da semana, logo abaixo do que toca agora. */ week: ReactNode }) {
   const mine = lbMine ?? fmMine, theirs = lbTheirs ?? fmTheirs;
   const { us, name } = useUs();
   const store = useStore();
@@ -51,6 +51,7 @@ export function Painel({ lbMine, lbTheirs, fmMine, fmTheirs, post }: { lbMine?: 
   };
   return <section className="us-report" aria-label="Painel das músicas">
     <Agora post={post} sides={[{ mine: true, who: 'Você', on: !!mine, h: ha }, { mine: false, who: name, on: !!theirs, h: hb }]} />
+    {week}
     <div className="mu-pick">{mine && theirs && <Pick label="De quem" value={who} options={[['both', 'Os dois'], ['mine', 'Você'], ['theirs', name]]} onPick={(w) => setWho(w ?? 'both')} />}<Pick label="Período" value={days} options={[[7, '7 dias'], [30, '30 dias']]} onPick={(d) => setDays((d ?? 7) as 7 | 30)} /></div>
     {star ? <div className="mu-grid">
       <Star key={star.key} c={star} tag={shared ? 'A música de vocês dois' : days === 7 ? 'Mais tocada da semana' : 'Mais tocada do mês'} text={`${times(star.n)} ${period}`} post={post} />
