@@ -3,7 +3,7 @@ import * as A from './actions';
 import { habits, habitsOn } from './items';
 import { all, type Db, type Rec } from './model';
 import * as P from './porta';
-import { addWater, liters, parseWater, setWaterGoal, waterGoal, waterOn } from './water';
+import { addWater, liters, parseWater, setWaterGoal, waterGoal, waterOn, waterSince } from './water';
 import * as W from './widgets';
 
 const c = A.makeCtx(new Date('2027-01-04T15:00:00'), () => 'x');
@@ -17,11 +17,13 @@ describe('água', () => {
     expect(habits(db).map((h) => h.id)).toEqual(['d']); expect(habitsOn(db, c.today).map((h) => h.id)).toEqual(['d']);
     expect(all(db, 'ledger')).toEqual([]);
   });
-  it('o hábito antigo volta se a página for desligada, e a conta convidada não muda sozinha', () => {
+  it('o cartão fica no lugar do hábito antigo, e a conta convidada só muda depois do primeiro copo', () => {
     const db = put(new Map(), [old]);
     expect(habits(db)).toEqual([]);
-    expect(habits(put(db, A.saveSettings(db, c, { hidden: ['alimentacao'] })))).toHaveLength(1);
-    expect(habits(put(db, A.saveSettings(db, c, { kpop: { groups: 'X' } })))).toHaveLength(1);
+    expect(waterSince(put(db, addWater(db, c, '2027-01-02', 250)), c.today)).toBe('2027-01-02');
+    const guest = put(db, A.saveSettings(db, c, { kpop: { groups: 'X' } }));
+    expect(habits(guest)).toHaveLength(1);
+    expect(habits(put(guest, addWater(guest, c, c.today, 250)))).toEqual([]);
   });
   it('lê quantidades', () => { expect(['300', '300 ml', '1,5 L', '1,5', 'oi', '0'].map(parseWater)).toEqual([300, 300, 1500, 1500, undefined, undefined]); expect([liters(750), liters(2400)]).toEqual(['750 mL', '2,4 litros']); });
   it('a porta soma só depois do primeiro copo no app', () => {

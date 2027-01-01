@@ -10,7 +10,7 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
   const keep = (n, v) => { try { fm.writeString(file(n), JSON.stringify(v)); } catch (e) { /* sem espaço: segue sem guardar */ } };
   const state = load('estado', {});
   const NAMES = { agora: 'Uma coisa agora', cuidados: 'Cuidados', habitos: 'Hábitos', agua: 'Água', hoje: 'Hoje', semana: 'Semana', kpop: 'K-pop', dinheiro: 'Dinheiro', conferir: 'Para conferir', desejo: 'Um desejo', continuar: 'Continuar', recado: 'Recado', frase: 'Frase', foto: 'Foto', us: 'us', plano: 'Próximo plano' };
-  const PAGE = { cuidados: '/habitos', habitos: '/habitos', agua: '/alimentacao', hoje: '/', agora: '/', semana: '/agenda', kpop: '/kpop', dinheiro: '/dinheiro', conferir: '/dinheiro', desejo: '/wishlist', continuar: '/biblioteca', us: '/us', plano: '/us/planos' };
+  const PAGE = { cuidados: '/habitos', habitos: '/habitos', agua: '/habitos', hoje: '/', agora: '/', semana: '/agenda', kpop: '/kpop', dinheiro: '/dinheiro', conferir: '/dinheiro', desejo: '/wishlist', continuar: '/biblioteca', us: '/us', plano: '/us/planos' };
 
   /* ---------- conversa com o pearl ---------- */
   const ask = async (body, image) => {
@@ -77,6 +77,31 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
     s.backgroundColor = strong ? k.mark : k.pill; if (sign) icon(s, sign, 12, strong ? k.onMark : k.ink); text(s, title, 12, strong ? k.onMark : k.ink, { bold: strong }); if (a) tap(s, title, a); return s;
   };
   const head = (w, k, sign, title, right) => { const s = row(w, { gap: 5 }); icon(s, sign, 14, k.rose); text(s, title, 12, k.ink, { bold: true }); s.addSpacer(); if (right) text(s, right, 11, k.soft); w.addSpacer(8); };
+  /** A mesma garrafinha do site, desenhada aqui em linhas curtas, com a água na altura certa. */
+  const wet = (b) => new Color(goth(b) ? '#a02836' : '#a9d3ef');
+  const bottle = (part, b) => {
+    const f = Math.min(1, Math.max(0, part || 0)), Z = 3, d = new DrawContext(), g = goth(b), ink = new Color(g ? '#ece5e3' : '#5d4a51'), blush = new Color(g ? '#e0525f' : '#f3aebf');
+    d.size = new Size(64 * Z, 96 * Z); d.opaque = false; d.respectScreenScale = false;
+    const at = ([x, y]) => new Point(x * Z, (y - 6) * Z * 0.92 + 2 * Z), path = (pts, shut) => { const p = new Path(); pts.forEach((q, i) => (i ? p.addLine(at(q)) : p.move(at(q)))); if (shut) p.closeSubpath(); return p; };
+    const fill = (pts, color) => { d.addPath(path(pts, true)); d.setFillColor(color); d.fillPath(); }, line = (pts, n, shut) => { d.addPath(path(pts, shut)); d.setStrokeColor(ink); d.setLineWidth(n * Z); d.strokePath(); };
+    const curve = (a, p, q, z, n = 14) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return [0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * p[k] + 3 * u * t * t * q[k] + t * t * t * z[k]); });
+    const right = [...curve([42, 20], [42, 28], [54, 31], [54, 44]), ...curve([54, 96], [54, 102], [50, 106], [44, 106])], left = right.map(([x, y]) => [64 - x, y]), body = [...right, ...[...left].reverse()];
+    fill(body, new Color(g ? '#1d1315' : '#ffffff'));
+    if (f > 0) {
+      // Largura da garrafa em cada altura, para a água não passar da borda.
+      const level = 104 - 74 * f, half = (y) => { let x = 10; for (let i = 1; i < right.length; i++) if (right[i - 1][1] <= y && right[i][1] >= y) { const [a, c] = right[i - 1], [e, h] = right[i]; x = a + ((e - a) * (y - c)) / (h - c || 1) - 32; break; } return x; };
+      const h = half(level), wave = Array.from({ length: 21 }, (_, i) => { const t = i / 20; return [32 - h + 2 * h * t, level + Math.sin(t * Math.PI * 3) * (h > 14 ? 1.6 : 1) * Math.sin(t * Math.PI)]; });
+      fill([...wave, ...right.filter(([, y]) => y > level), ...left.filter(([, y]) => y > level).reverse()], wet(b));
+    }
+    line(body, 2.4, true);
+    const cap = [[20, 8], [44, 8], [44, 20], [20, 20]]; fill(cap, blush); line(cap, 2.4, true);
+    for (const x of [27, 32, 37]) line([[x, 11], [x, 16]], 1.6);
+    const dot = (x, y, a, c, color) => { d.setFillColor(color); d.fillEllipse(new Rect((x - a) * Z, at([x, y]).y - c * Z, 2 * a * Z, 2 * c * Z)); };
+    dot(19, 75, 3.5, 2, blush); dot(45, 75, 3.5, 2, blush);
+    const arc = (x, y, w, h) => line(Array.from({ length: 9 }, (_, i) => [x + (w * i) / 8, y + h * Math.sin((i / 8) * Math.PI)]), 2.2);
+    if (f >= 1) { arc(21, 69, 6, -2.5); arc(37, 69, 6, -2.5); arc(28, 74, 8, 3); } else if (f > 0) { dot(24, 68, 1.4, 1.7, ink); dot(40, 68, 1.4, 1.7, ink); arc(29, 74, 6, 2); } else { arc(21, 68, 6, 1.5); arc(37, 68, 6, 1.5); line([[31, 75], [33, 75]], 2.2); }
+    return d.getImage();
+  };
   const nothing = (w, k, t, sign) => { w.addSpacer(); if (sign) { icon(w, sign, 24, k.edge); w.addSpacer(6); } text(w, t, 12, k.soft, { lines: 3 }); w.addSpacer(); };
   const rule = (w, k, width) => box(w, width, 1, 0, k.line);
   /** A hora tem lugar reservado: quem encurta é o nome. */
@@ -211,17 +236,20 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
       return undefined;
     },
     agua(w, b, k, f) {
-      const a = b.water, c = k.tone(1), small = f === 'small', width = small ? half : 118;
+      const a = b.water, c = k.tone(1), small = f === 'small';
       head(w, { ...k, rose: c.ink }, 'agua', 'água');
-      if (!a) return nothing(w, k, 'Ligue a página Alimentação no pearl.');
-      if (!a.ready) return nothing(w, k, 'Toque e anote o primeiro copo no pearl. Depois dá para somar por aqui.');
+      if (!a || !a.ready) return nothing(w, k, 'Toque para anotar o primeiro copo no pearl.');
       if (!small) w.addSpacer();
-      const s = small ? w : row(w, { gap: 18 }), l = small ? w : row(s, { down: true, gap: 0 });
-      if (small) w.addSpacer();
-      text(l, a.now, 26, k.ink, { bold: true, fit: true }); text(l, a.ml >= a.goal ? 'meta completa' : `de ${a.of}`, 12, k.soft); l.addSpacer(9);
-      const bar = box(l, width, 10, 5, c.bg), done = Math.min(width, Math.round((a.ml / a.goal) * width)); if (done > 0) box(bar, Math.max(10, done), 10, 5, k.water); bar.addSpacer();
+      // A garrafinha enche junto: à esquerda, com a quantidade ao lado.
+      const top = row(w, { gap: small ? 9 : 14 }), jar = (n) => { const i = top.addImage(bottle(a.ml / a.goal, b)); i.imageSize = new Size(n * 0.667, n); };
+      jar(slim ? (small ? 75 : 78) : 92);
+      const l = row(top, { down: true, gap: 0 }), width = small ? half - (slim ? 59 : 70) : inner - (slim ? 70 : 76);
+      text(l, a.now, small ? 18 : slim ? 21 : 24, k.ink, { bold: true, fit: true }); text(l, a.ml >= a.goal ? (small ? 'completa' : 'meta completa') : `de ${a.of}`, 12, k.soft, { fit: true }); l.addSpacer(small ? 7 : 6);
+      const pale = goth(b) ? k.pill : c.bg, bar = box(l, width, small ? 8 : 9, 5, pale), done = Math.min(width, Math.round((a.ml / a.goal) * width)); if (done > 0) box(bar, Math.max(8, done), small ? 8 : 9, 5, wet(b)); bar.addSpacer();
       if (small) { w.addSpacer(); w.url = runUrl({ o: 'menu', de: 'agua' }); return undefined; }
-      for (const n of [250, 500, 750]) { const p = s.addStack(); p.layoutVertically(); p.size = new Size(46, 76); const r = box(p, 46, 46, 23, c.bg); r.addSpacer(); icon(r, 'agua', n === 250 ? 16 : n === 500 ? 21 : 26, c.ink); r.addSpacer(); p.addSpacer(5); mid(p, 46, (x) => text(x, `+${n}`, 11, k.ink)); tap(p, `Mais ${n} mL`, { o: 'agua', ml: String(n) }); }
+      l.addSpacer(slim ? 6 : 9);
+      const cups = row(l, { gap: 6 }), each = Math.floor((width - 12) / 3);
+      for (const n of [250, 500, 750]) { const p = box(cups, each, 28, 14, pale); p.addSpacer(); text(p, `${n} ml`, 11, goth(b) ? k.ink : c.ink, { bold: true, fit: true }); p.addSpacer(); tap(p, `Mais ${n} mL`, { o: 'agua', ml: String(n) }); }
       w.addSpacer();
       return undefined;
     },

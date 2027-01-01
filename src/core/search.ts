@@ -22,7 +22,6 @@ function* entries(db: Db): Generator<Entry> {
   for (const r of all(db, 'media')) yield { id: r.id, kind: r.kind, type: shelfOf(r.shelf).name.toLowerCase(), title: r.title, text: `${r.creator ?? ''} ${r.genre ?? ''} ${r.platform ?? ''} ${r.fandom ?? ''} ${r.ship ?? ''} ${r.tags ?? ''} ${r.note ?? ''} ${(r.quotes ?? []).map((q) => q.text).join(' ')}` };
   for (const r of all(db, 'wish')) if (r.status !== 'removed') yield { id: r.id, kind: r.kind, type: 'wishlist', title: r.title, text: `${r.store ?? ''} ${r.category ?? ''} ${r.why ?? ''}` };
   for (const r of all(db, 'flash')) yield { id: r.id, kind: r.kind, type: 'cartão de revisão', title: r.front, text: r.back, to: `/estudos/${r.topicId}` };
-  for (const r of all(db, 'meal')) if (r.text) yield { id: r.id, kind: r.kind, type: 'comida', title: r.text, text: '', detail: r.date.split('-').reverse().join('/'), to: '/alimentacao' };
   for (const r of all(db, 'piece')) yield { id: r.id, kind: r.kind, type: 'coleção', title: r.title, text: `${r.group} ${r.member ?? ''}`, detail: [r.group, r.member, r.have ? 'tenho' : 'procuro'].filter(Boolean).join(', '), to: `/kpop?peca=${encodeURIComponent(r.id)}` };
   for (const r of all(db, 'money')) if (!r.adjust) yield { id: r.id, kind: r.kind, type: 'dinheiro', title: r.title, text: `${r.category ?? ''} ${r.note ?? ''}`, detail: r.date.split('-').reverse().join('/') };
 }

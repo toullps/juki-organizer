@@ -29,7 +29,6 @@ import { DrPage, PersonPage } from '../pages/Drs';
 import { UsDot, UsPage } from '../pages/Us';
 import { isDark } from '../core/themes';
 import { ownList } from '../core/kpop';
-import { Alimentacao } from '../pages/Agua';
 import { Doll, faceOf, lastWho, MyDoll, useWho } from '../ui/doll';
 import { Button, Card, Icon } from '../ui/kit';
 import { remember } from '../ui/look';
@@ -114,7 +113,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const shown = (id: string) => modules.some((m) => m.id === id);
   const elsewhere = pathname !== '/' && !(shown('agenda') && pathname === '/agenda') && !(shown('us') ? /^\/us(\/|$)/.test(pathname) : shown('notas') && /^\/notas(\/|$)/.test(pathname));
   return (
-    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : pathname === '/mais' ? 'tudo' : pathname === '/alimentacao' ? 'alimentacao' : pathname === '/biblioteca' ? 'biblioteca' : pathname === '/dinheiro' ? 'dinheiro' : 'outra'}>
+    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : pathname === '/mais' ? 'tudo' : pathname === '/biblioteca' ? 'biblioteca' : pathname === '/dinheiro' ? 'dinheiro' : 'outra'}>
       <aside>
         <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}><img src={face} alt="" /></span><b>{s.title || 'pearl'}</b></Link>
           <button type="button" className="icon-btn" aria-label="+ Anotar" title="Anotar" onClick={() => ui.capture()}><Icon name="nota" /></button></div>
@@ -134,7 +133,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/tarefas" element={<Tarefas />} />
             <Route path="/casa" element={<Casa />} />
             <Route path="/habitos" element={<Habitos />} />
-            <Route path="/alimentacao" element={<Alimentacao />} />
+            <Route path="/alimentacao" element={<Navigate to="/habitos" replace />} />
             <Route path="/projetos" element={<Projetos />} />
             <Route path="/projetos/:id" element={<Projeto />} />
             <Route path="/notas" element={<Notas />} />

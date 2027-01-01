@@ -1,8 +1,8 @@
 import type { Change, Ctx } from './actions';
 import type { Day } from './dates';
-import { get, settingsOf, type Db, type Habit, type HabitLog } from './model';
+import { all, get, settingsOf, type Db, type Habit, type HabitLog } from './model';
 
-/** Água do dia, em mL. Fica guardada no formato dos hábitos, sempre em pausa e sem nível, para os widgets já saberem ler e marcar sem mudar o banco. Nunca conta como hábito nem dá pontos. */
+/** Água do dia, em mL. Fica guardada no formato dos hábitos, sempre em pausa e sem nível, para os widgets já saberem ler e marcar sem mudar o banco. Aparece em Hábitos com um cartão próprio, mas não conta como hábito nem dá pontos. */
 export const WATER = 'agua', CUPS = [250, 500, 750] as const;
 const MOST = 20_000, GOAL = 2000;
 const idOn = (day: Day) => `log:${WATER}:${day}`;
@@ -25,6 +25,8 @@ export function parseWater(text: string): number | undefined {
   return ml > 0 && ml <= MOST ? Math.round(ml) : undefined;
 }
 /** Quem foi convidado monta a própria tela: nada da água aparece ou some sozinho para essa conta. */
-export const waterFirst = (db: Db): boolean => { const s = settingsOf(db); return !s.hidden.includes('alimentacao') && (!!get(db, 'habit', WATER) || (s.kpop?.groups === undefined && s.kpop?.utts === undefined)); };
-/** O hábito antigo de beber água sai das listas, sem ser apagado. Se a página for desligada, ele volta. */
+export const waterFirst = (db: Db): boolean => { const s = settingsOf(db); return !!get(db, 'habit', WATER) || (s.kpop?.groups === undefined && s.kpop?.utts === undefined); };
+/** O primeiro dia com água, para a grade começar junto com a história. */
+export const waterSince = (db: Db, today: Day): Day => all(db, 'habitLog').reduce((a, l) => (l.habitId === WATER && l.amount && l.date < a ? l.date : a), today);
+/** O hábito antigo de beber água sai das listas, sem ser apagado: o cartão da água fica no lugar. */
 export const isWaterHabit = (h: Habit): boolean => /^((beber|tomar) )?[aá]gua$/i.test(h.name.trim().normalize('NFC'));

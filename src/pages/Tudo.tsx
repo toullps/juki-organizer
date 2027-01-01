@@ -6,7 +6,6 @@ import { kpopItems, upcoming } from '../core/kpop';
 import { active } from '../core/library';
 import { brl, overview } from '../core/money';
 import { all, settingsOf, type Db } from '../core/model';
-import { liters, waterOn } from '../core/water';
 import { saveSettings } from '../core/actions';
 import type { Day } from '../core/dates';
 import { canUse, GROUPS, isOn, MODULES, modulesOf, toggleModule, US_PAGES } from '../app/modules';
@@ -24,7 +23,6 @@ function glance(db: Db, today: Day, id: string): string | undefined {
     case 'casa': return many(left.filter((i) => i.task.area === 'Casa').length, 'para hoje', 'para hoje', 'nada para hoje');
     case 'notas': return many(A.notesOf(db).filter(A.isOpenNote).length, 'guardada', 'guardadas', 'nenhuma ainda');
     case 'habitos': { const care = habitsOn(db, today); return care.length ? `${care.filter((h) => habitCounts(logOf(db, h.id, today))).length} de ${care.length} hoje` : 'nenhum para hoje'; }
-    case 'alimentacao': return `${liters(waterOn(db, today))} de água hoje`;
     case 'projetos': return many(all(db, 'project').filter((p) => p.status === 'open').length, 'em andamento', 'em andamento', 'nenhum aberto');
     case 'metas': return many(all(db, 'goal').filter((g) => g.status === 'open').length, 'em andamento', 'em andamento', 'nenhuma aberta');
     case 'dinheiro': return all(db, 'money').length ? `sobra ${brl(overview(db, today).after)}` : undefined;
