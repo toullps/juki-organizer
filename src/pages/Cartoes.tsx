@@ -5,7 +5,7 @@ import { toneOf, categoryOf } from '../core/category';
 import { parseCapture } from '../core/capture';
 import { addDays, addMonths, daysBetween, longDay, MONTHS, monthStart, niceTime, range, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { goalProgress } from '../core/goals';
-import { deadlinesOn, eventsOn, habitCounts, habitsOn, itemsOn, leaveAt, logOf, nextEvent, projectDeadlinesOn, projectProgress } from '../core/items';
+import { counted, deadlinesOn, eventsOn, habitCounts, habitsOn, itemsOn, leaveAt, logOf, nextEvent, projectDeadlinesOn, projectProgress } from '../core/items';
 import { kpopItems, upcoming } from '../core/kpop';
 import { active, where } from '../core/library';
 import { brl, nextDue, overview } from '../core/money';
@@ -58,12 +58,12 @@ function Care({ w, now }: Props) {
       : !shown.length ? <p className="fine">Hoje pode ficar para depois.</p>
         : w.h > 1 ? <HabitWeek list={shown.slice(0, 8)} today={today} />
           : phone ? <ul className="rounds">{shown.slice(0, 8).map((h) => { const { on, amount, tap } = habit(h); return <li key={h.id} className={on ? 'on' : ''}>
-            {h.target ? <button type="button" className="round" aria-label={`Mais ${h.unit ?? ''} em ${h.name}, ${amount} de ${h.target}`} onClick={tap}><Icon name={lookOf(h)} scale={2.6} /></button>
+            {counted(h) ? <button type="button" className="round" aria-label={`Mais ${h.unit ?? ''} em ${h.name}, ${amount} de ${h.target}`} onClick={tap}><Icon name={lookOf(h)} scale={2.6} /></button>
               : <button type="button" className="round" role="checkbox" aria-checked={on} aria-label={`${on ? 'Desmarcar' : 'Marcar'} ${h.name}`} onClick={tap}>{on ? <b aria-hidden="true">✓</b> : <Icon name={lookOf(h)} scale={2.6} />}</button>}
-            <button type="button" className="round-name" onClick={() => ui.habit(h.id)}>{h.name}{h.target && <small>{amount} de {h.target}</small>}</button></li>; })}</ul>
+            <button type="button" className="round-name" onClick={() => ui.habit(h.id)}>{h.name}{counted(h) && <small>{amount} de {h.target}</small>}</button></li>; })}</ul>
           : <ul className="cares">{shown.slice(0, 8).map((h) => { const { on, amount, tap } = habit(h); return <li key={h.id} className={on ? 'on' : ''}>
-            {h.target ? <button type="button" className="check on" aria-label={`Mais ${h.unit ?? ''} em ${h.name}`} onClick={tap}><span aria-hidden="true">+</span></button> : <Check on={on} label={`${on ? 'Desmarcar' : 'Marcar'} ${h.name}`} onClick={tap} />}
-            <button type="button" className="row-main" onClick={() => ui.habit(h.id)}><b>{h.name}</b>{h.target ? <small>{amount} de {h.target} {h.unit}</small> : !on && h.minimum && <small>{h.minimum} já conta</small>}</button></li>; })}</ul>}
+            {counted(h) ? <button type="button" className="check on" aria-label={`Mais ${h.unit ?? ''} em ${h.name}`} onClick={tap}><span aria-hidden="true">+</span></button> : <Check on={on} label={`${on ? 'Desmarcar' : 'Marcar'} ${h.name}`} onClick={tap} />}
+            <button type="button" className="row-main" onClick={() => ui.habit(h.id)}><b>{h.name}</b>{counted(h) ? <small>{amount} de {h.target} {h.unit}</small> : !on && h.minimum && <small>{h.minimum} já conta</small>}</button></li>; })}</ul>}
   </>;
 }
 /** Próximo compromisso, conta e prazos, do mais perto para o mais longe. */
@@ -195,7 +195,7 @@ function useHabit(today: Day) {
   const store = useStore();
   return (h: Habit) => {
     const log = logOf(db, h.id, today), on = habitCounts(log), amount = log?.amount ?? 0;
-    return { on, amount, tap: () => (h.target
+    return { on, amount, tap: () => (counted(h)
       ? store.run((d, c) => A.setHabitAmount(d, c, h, today, amount + 1), 'Anotado, já conta')
       : store.run((d, c) => A.setHabit(d, c, h, today, on ? 'none' : 'full'), on ? 'Desmarcado' : 'Feito! Conta igual')) };
   };
@@ -213,9 +213,9 @@ function HabitWeek({ list, today }: { list: Habit[]; today: Day }) {
         const { on, amount, tap } = habit(h);
         return (
           <div className="hrow" key={h.id}>
-            <button type="button" className="row-main" onClick={() => ui.habit(h.id)}><b>{h.name}</b>{h.target ? <small>{amount} de {h.target} {h.unit}</small> : h.minimum && <small>{h.minimum}</small>}</button>
+            <button type="button" className="row-main" onClick={() => ui.habit(h.id)}><b>{h.name}</b>{counted(h) ? <small>{amount} de {h.target} {h.unit}</small> : h.minimum && <small>{h.minimum}</small>}</button>
             {days.map((d) => d === today
-              ? h.target ? <button type="button" key={d} className={`hday now ${on ? 'on' : ''}`} aria-label={`Mais ${h.unit ?? ''} em ${h.name}`} onClick={tap}><i>{on ? amount : '+'}</i></button>
+              ? counted(h) ? <button type="button" key={d} className={`hday now ${on ? 'on' : ''}`} aria-label={`Mais ${h.unit ?? ''} em ${h.name}`} onClick={tap}><i>{on ? amount : '+'}</i></button>
                 : <button type="button" key={d} className={`hday now ${on ? 'on' : ''}`} role="checkbox" aria-checked={on} aria-label={`${on ? 'Desmarcar' : 'Marcar'} ${h.name}`} onClick={tap}><i>{on ? '✓' : ''}</i></button>
               : <span key={d} className={`hday ${habitCounts(logOf(db, h.id, d)) ? 'on' : ''}`} aria-hidden="true"><i /></span>)}
           </div>);
@@ -260,7 +260,7 @@ function Spot({ energy, minutes }: Now) {
           {options.length > 1 && <Button kind="text" onClick={() => skip(left.length > 1 ? [...skipped, s.key] : [])}>Ver outra</Button>}
           {s.type === 'task'
             ? <Button kind="main" onClick={() => go(`/foco/${encodeURIComponent(s.item.key)}`)}>Começar</Button>
-            : <Button kind="main" onClick={() => store.run((d, c) => A.setHabit(d, c, s.habit, today, s.habit.target ? 'minimum' : 'full', s.habit.target ? (logOf(d, s.habit.id, today)?.amount ?? 0) + 1 : undefined), 'Feito! Conta igual')}>Já fiz</Button>}
+            : <Button kind="main" onClick={() => store.run((d, c) => A.setHabit(d, c, s.habit, today, counted(s.habit) ? 'minimum' : 'full', counted(s.habit) ? (logOf(d, s.habit.id, today)?.amount ?? 0) + 1 : undefined), 'Feito! Conta igual')}>Já fiz</Button>}
         </div>
       </> : <>
         <Icon name="xicara" />

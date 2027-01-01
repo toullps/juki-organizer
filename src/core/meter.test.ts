@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import * as A from './actions';
 import { addDays } from './dates';
-import { fillOf, firstDay, habitFacts, habitTone, monthOf, onDay, weeksOf } from './meter';
+import { families, fillOf, firstDay, habitFacts, habitTone, monthOf, onDay, weeksOf } from './meter';
 import { metersOf } from './porta';
 import type { Db, Habit, Rec } from './model';
 
@@ -43,4 +43,17 @@ it('o widget recebe o medidor a partir dos dias resumidos do banco', () => {
   expect(m.map((x) => x.map)).toEqual(['09r00000009', '00000000050']);
   expect(m[0]).toMatchObject({ done: true, tone: 0, week: 1 }); expect(m[1]).toMatchObject({ tone: 5, amount: 0, target: 20 });
   expect(metersOf(db, c, false)).toBeUndefined();
+});
+
+it('o mesmo hábito em horas diferentes vira um só, da manhã para a noite', () => {
+  const mk = (id: string, name: string, routine?: string): Habit => ({ ...h, id, name, routine, target: 1 });
+  const list = [mk('a', 'Escovar os dentes de manhã', 'manhã'), mk('b', 'Skincare manhã', 'manhã'), mk('c', 'Cuidar do cabelo'), mk('d', 'escovar os dentes depois do almoço', 'tarde'), mk('e', 'skincare da noite', 'noite'), mk('f', 'escovar os dentes à noite', 'noite'), mk('g', 'Ler', 'noite'), mk('h', 'Ler', 'noite'), mk('i', 'Ler à noite'), mk('j', 'Tomar café')];
+  expect(families(list).map((f) => [f.name, f.parts.map((x) => x.id).join(''), f.whens.join()])).toEqual([['Escovar os dentes', 'adf', 'manhã,tarde,noite'], ['Skincare', 'be', 'manhã,noite'], ['Cuidar do cabelo', 'c', ''], ['Ler', 'g', 'noite'], ['Ler', 'h', 'noite'], ['Ler à noite', 'i', 'noite'], ['Tomar café', 'j', 'café']]);
+  expect(families([...list].reverse())[2].whens).toEqual(['noite']);
+  const two = [list[1], list[4]];
+  let db = mark(put(new Map(), two), two[0], c.today);
+  expect([fillOf(db, two, c.today), habitFacts(db, two, c.today).total]).toEqual([0.5, 1]);
+  expect(metersOf(db, c, false, {})).toMatchObject([{ id: 'e', name: 'Skincare', done: false, amount: 1, target: 2 }]);
+  db = mark(db, two[1], c.today);
+  expect(metersOf(db, c, false, {})).toMatchObject([{ id: 'e', done: true, amount: 2 }]);
 });

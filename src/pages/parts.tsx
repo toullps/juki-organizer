@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import * as A from '../core/actions';
 import { niceTime, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
-import { blockers, habitCounts, logOf, nextStep, type TaskItem } from '../core/items';
+import { counted, blockers, habitCounts, logOf, nextStep, type TaskItem } from '../core/items';
 import { afterText, ago, lastDone } from '../core/daily';
 import { average, clearTimes, clockOf, dropTimer, elapsed, finishTimer, learning, sayTime, startTimer, timesOf, TOO_LONG, withTimer, type Timed } from '../core/timing';
 import type { Freq, Habit, Remind, Rule, Step } from '../core/model';
@@ -70,14 +70,14 @@ export function HabitRow({ habit, date }: { habit: Habit; date: Day }) {
   const log = logOf(db, habit.id, date);
   const done = habitCounts(log);
   const amount = log?.amount ?? 0;
-  const base = log?.level === 'rest' ? 'descanso' : habit.target ? `${amount} de ${habit.target} ${habit.unit ?? ''}` : done ? (log?.level === 'minimum' ? 'versão mínima, conta igual' : '') : habit.minimum ? `${habit.minimum} já conta` : '';
+  const base = log?.level === 'rest' ? 'descanso' : counted(habit) ? `${amount} de ${habit.target} ${habit.unit ?? ''}` : done ? (log?.level === 'minimum' ? 'versão mínima, conta igual' : '') : habit.minimum ? `${habit.minimum} já conta` : '';
   const facts = [!done && log?.level !== 'rest' && habit.after && afterText(habit.after), base, !done && timesOf(habit).length > 0 && `costuma levar ${sayTime(average(timesOf(habit))!)}`].filter(Boolean).join(' · ');
-  const set = (level: 'none' | 'minimum' | 'full') => store.run((d, c) => { const out = A.setHabit(d, c, habit, date, level, habit.target && level === 'full' ? habit.target : undefined); return level === 'none' ? out : withTimer(d, c, habit.id, out); }, level === 'none' ? 'Desmarcado' : 'Feito! Conta igual');
+  const set = (level: 'none' | 'minimum' | 'full') => store.run((d, c) => { const out = A.setHabit(d, c, habit, date, level, counted(habit) && level === 'full' ? habit.target : undefined); return level === 'none' ? out : withTimer(d, c, habit.id, out); }, level === 'none' ? 'Desmarcado' : 'Feito! Conta igual');
   return (
     <li className={`row ${done ? 'done' : ''}`}>
-      {!habit.target && <Check on={done} label={done ? `Desmarcar ${habit.name}` : `Marcar ${habit.name}`} onClick={() => set(done ? 'none' : 'full')} />}
+      {!counted(habit) && <Check on={done} label={done ? `Desmarcar ${habit.name}` : `Marcar ${habit.name}`} onClick={() => set(done ? 'none' : 'full')} />}
       <button type="button" className="row-main" onClick={() => ui.habit(habit.id)}><b>{habit.name}</b>{facts && <small>{facts}</small>}</button>
-      {habit.target ? (
+      {counted(habit) ? (
         <span className="count">
           <Button aria-label={`Menos ${habit.unit ?? ''} em ${habit.name}`} disabled={!amount} onClick={() => store.run((d, c) => A.setHabitAmount(d, c, habit, date, amount - 1))}>−</Button>
           <Button aria-label={`Mais ${habit.unit ?? ''} em ${habit.name}`} onClick={() => store.run((d, c) => A.setHabitAmount(d, c, habit, date, amount + 1), 'Anotado, já conta')}>+</Button>
