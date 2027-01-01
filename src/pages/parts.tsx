@@ -57,7 +57,7 @@ export function TaskRow({ item, showDay, star, tag, last, timed }: { item: TaskI
       {!closed && <Check on={item.done} label={item.done ? `Reabrir ${t.title}` : `Concluir ${t.title}`} onClick={() => act.toggle(item)} />}
       <button type="button" className="row-main flat" onClick={() => ui.task(item.key)}><b>{t.title}</b>{(label || facts) && <span>{label && <i className={`tag ${tone(label)}`}>{label}</i>}{facts && <small>{facts}</small>}</span>}</button>
       {timed && !item.done && !closed && <TimeButton of={t} itemKey={item.key} date={today} name={t.title} />}
-      {star && !item.done && <Button kind="text" className="mini" aria-pressed={chosen} onClick={() => store.run((d, c) => A.togglePriority(d, c, item.key))}>{chosen ? 'é prioridade' : 'priorizar'}</Button>}
+      {star && !item.done && <Button kind="text" className="mini" aria-label={`${chosen ? 'Tirar a prioridade de' : 'Priorizar'} ${t.title}`} aria-pressed={chosen} onClick={() => store.run((d, c) => A.togglePriority(d, c, item.key))}><span className="wide-only">{chosen ? 'é prioridade' : 'priorizar'}</span><span className="phone-only"><Icon name="favorito" full={chosen} /></span></Button>}
     </li>
   );
 }

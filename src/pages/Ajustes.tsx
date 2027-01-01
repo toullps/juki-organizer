@@ -60,7 +60,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
   const trash = [...db.values()].filter((r) => r.deletedAt && NAMES[r.kind]).sort((a, b) => b.deletedAt!.localeCompare(a.deletedAt!));
   const download = () => {
     const blob = new Blob([JSON.stringify(makeBackup(store.db, new Date().toISOString()))], { type: 'application/json' });
-    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `organizador-${toDay(new Date())}.json` });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `pearl-${toDay(new Date())}.json` });
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   };
@@ -105,7 +105,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
         <Toggle label="Mostrar o progresso do dia" on={s.showProgress} onChange={(showProgress) => save({ showProgress })} />
       </div></Card>
       <Card title="Você"><div className="stack">
-        <Field label="Nome do app no menu">{(x) => <AutoText id={x} placeholder="Meu 2027" maxLength={24} value={s.title ?? ''} onSave={(v) => save({ title: v.trim() || undefined })} />}</Field>
+        <Field label="Nome do app no menu">{(x) => <AutoText id={x} placeholder="pearl" maxLength={24} value={s.title ?? ''} onSave={(v) => save({ title: v.trim() || undefined })} />}</Field>
         <Field label="Como o app chama você">{(x) => <AutoText id={x} value={s.name} onSave={(v) => save({ name: v.trim() })} />}</Field>
         <Toggle label="Tenho horário fixo de trabalho" hint="O app não sugere tarefas nesse período" on={!!s.work} onChange={(on) => save({ work: on ? { days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' } : undefined })} />
         {s.work && <><div className="pick" role="group" aria-label="Dias de trabalho">{WEEKDAYS.map((n, d) => <button type="button" key={d} aria-label={n} aria-pressed={s.work!.days.includes(d)} onClick={() => save({ work: { ...s.work!, days: s.work!.days.includes(d) ? s.work!.days.filter((x) => x !== d) : [...s.work!.days, d] } })}>{n.slice(0, 3)}</button>)}</div>

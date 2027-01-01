@@ -412,6 +412,8 @@ export interface Settings extends Base {
   rest?: number;
   /** Cartões da tela Hoje, na ordem. Sem isto, valem os do começo. */
   home?: Widget[];
+  /** Os cartões do celular, com ordem e tamanho próprios (1 ou 2 colunas). */
+  phoneHome?: Widget[];
 }
 export type WidgetType = 'start' | 'today' | 'care' | 'calendar' | 'next' | 'projects' | 'memo' | 'timer' | 'photo' | 'quote' | 'clock' | 'count' | 'sticker' | 'media' | 'goals' | 'wish' | 'money' | 'links' | 'kpop';
 export interface Widget {

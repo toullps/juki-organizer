@@ -46,10 +46,10 @@ public abstract class Widgets extends AppWidgetProvider {
             v.removeAllViews(R.id.body);
         }
         RemoteViews build() {
-            if (!s.ready()) { title("Juki", ""); big("Toque para ligar", ""); v.setOnClickPendingIntent(android.R.id.background, screen(Setup.class, "")); return v; }
+            if (!s.ready()) { title("pearl", ""); big("Toque para ligar", ""); v.setOnClickPendingIntent(android.R.id.background, screen(Setup.class, "")); return v; }
             if (w == Quick.class) { quick(); return v; }
             JSONObject b = s.board();
-            if (b == null) { title("Juki", ""); big(s.note().isEmpty() ? "Buscando" : s.note(), s.note().isEmpty() ? "" : "Toque para tentar"); v.setOnClickPendingIntent(android.R.id.background, tap("tela", "", null)); return v; }
+            if (b == null) { title("pearl", ""); big(s.note().isEmpty() ? "Buscando" : s.note(), s.note().isEmpty() ? "" : "Toque para tentar"); v.setOnClickPendingIntent(android.R.id.background, tap("tela", "", null)); return v; }
             if (w == Today.class) today(b); else if (w == Now.class) now(b); else if (w == Care.class) care(b); else if (w == Us.class) us(b);
             else if (w == Plan.class) plan(b); else if (w == Kpop.class) kpop(b); else money(b);
             return v;

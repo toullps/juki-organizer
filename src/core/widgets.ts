@@ -38,29 +38,44 @@ const INFO = new Map(GROUPS.flatMap(([, l]) => l).map((i) => [i.type, i]));
 export const infoOf = (t: WidgetType): WidgetInfo => INFO.get(t)!;
 const card = (type: WidgetType, w: number, h: number): Widget => ({ id: type, type, w, h });
 export const DEFAULT_HOME: Widget[] = [card('start', 2, 1), card('calendar', 2, 3), card('today', 2, 2), card('care', 4, 1)];
-/** No celular a lista vem antes do calendário. */
-export const PHONE_HOME: Widget[] = [DEFAULT_HOME[0], DEFAULT_HOME[2], DEFAULT_HOME[3], DEFAULT_HOME[1]];
+/** No celular são duas colunas: a lista inteira em cima e os menores lado a lado. */
+export const PHONE_HOME: Widget[] = [card('today', 2, 1), card('start', 1, 1), card('next', 1, 1), card('care', 2, 1), card('money', 1, 1), card('media', 1, 1), card('kpop', 2, 1)];
+/** Cartões que só funcionam na largura toda do celular. */
+const WIDE: WidgetType[] = ['today', 'care', 'calendar', 'kpop', 'wish'];
 export const SIZES: [string, string, number, number][] = [['p', 'Pequeno', 1, 1], ['a', 'Alto', 1, 2], ['m', 'Médio', 2, 1], ['g', 'Grande', 2, 2], ['l', 'Largo', 4, 1]];
+export const PHONE_SIZES: typeof SIZES = [['p', 'Pequeno', 1, 1], ['a', 'Alto', 1, 2], ['l', 'Largo', 2, 1], ['g', 'Grande', 2, 2]];
 export const clamp = (n: number) => Math.min(4, Math.max(1, Math.round(n) || 1));
 
 /** Ignora cartões que esta versão não conhece, sem apagá-los. */
-export const homeOf = (s: Settings, phone = false): Widget[] => (s.home ?? (phone ? PHONE_HOME : DEFAULT_HOME)).filter((w) => INFO.has(w.type));
+const rawHome = (s: Settings, phone = false): Widget[] => (phone ? s.phoneHome ?? firstPhone(s.home) : s.home ?? DEFAULT_HOME);
+export const homeOf = (s: Settings, phone = false): Widget[] => rawHome(s, phone).filter((w) => INFO.has(w.type));
+/** Enquanto a pessoa não arruma o celular: os do começo e, depois deles, os que ela pôs no computador. */
+function firstPhone(home: Widget[] = []): Widget[] {
+  const mine = (w: Widget): Widget => ({ ...w, w: WIDE.includes(w.type) || w.w > 2 ? 2 : 1, h: Math.min(2, w.h) });
+  return [...PHONE_HOME, ...home.filter((w) => !PHONE_HOME.some((p) => p.type === w.type)).map((w) => (w.type === 'calendar' ? { ...mine(w), h: 1 } : mine(w)))];
+}
 const HIDE: Record<Mode, WidgetType[] | undefined> = { complete: undefined, essential: ['start', 'today'], light: ['start', 'today', 'care', 'photo', 'quote', 'sticker'] };
 export const shownIn = (list: Widget[], mode: Mode, s: Settings): Widget[] => list.filter((w) => (!HIDE[mode] || HIDE[mode]!.includes(w.type)) && !s.hidden.includes(infoOf(w.type).needs ?? ''));
 
-const raw = (db: Db) => settingsOf(db).home ?? DEFAULT_HOME;
-export const saveHome = (db: Db, c: Ctx, home: Widget[]): Change => saveSettings(db, c, { home });
-export function addWidget(db: Db, c: Ctx, type: WidgetType): Change {
-  const i = infoOf(type), list = raw(db);
+export const saveHome = (db: Db, c: Ctx, home: Widget[], phone = false): Change => saveSettings(db, c, phone ? { phoneHome: home } : { home });
+export function addWidget(db: Db, c: Ctx, type: WidgetType, phone = false): Change {
+  const i = infoOf(type), list = rawHome(settingsOf(db), phone);
   if (!i.many && list.some((w) => w.type === type)) return [];
-  return saveHome(db, c, [...list, { id: i.many ? c.id() : type, type, w: i.w, h: i.h }]);
+  return saveHome(db, c, [...list, { id: i.many ? c.id() : type, type, w: phone ? (WIDE.includes(type) ? 2 : 1) : i.w, h: phone ? (type === 'photo' ? 2 : 1) : i.h }], phone);
 }
-export const setWidget = (db: Db, c: Ctx, id: string, patch: Partial<Omit<Widget, 'id' | 'type'>>): Change =>
-  saveHome(db, c, raw(db).map((w) => (w.id === id ? { ...w, ...patch, w: clamp(patch.w ?? w.w), h: clamp(patch.h ?? w.h) } : w)));
-/** A foto do cartão vai junto, e volta junto se a pessoa desfizer. */
-export function removeWidget(db: Db, c: Ctx, id: string): Change {
-  const photo = get(db, 'photo', photoId(`w-${id}`));
-  return [...saveHome(db, c, raw(db).filter((w) => w.id !== id)), ...(photo ? remove(c, photo) : [])];
+/** Tamanho vale só para a tela em que foi mudado; texto, data e cor valem nas duas. */
+export function setWidget(db: Db, c: Ctx, id: string, { w, h, ...rest }: Partial<Omit<Widget, 'id' | 'type'>>, phone = false): Change {
+  const s = settingsOf(db);
+  const edit = (list: Widget[], size: boolean, most: number) => list.map((x) => (x.id === id ? { ...x, ...rest, ...(size ? { w: Math.min(most, clamp(w ?? x.w)), h: clamp(h ?? x.h) } : {}) } : x));
+  const touch = (list: Widget[] | undefined, mine: boolean) => mine || (!!Object.keys(rest).length && !!list?.some((x) => x.id === id));
+  const big = touch(s.home, !phone), small = touch(s.phoneHome, phone);
+  return saveSettings(db, c, { ...(big ? { home: edit(rawHome(s), !phone, 4) } : {}), ...(small ? { phoneHome: edit(rawHome(s, true), phone, 2) } : {}) });
+}
+/** A foto do cartão vai junto, e volta junto se a pessoa desfizer. Se ela ainda aparece na outra tela, fica. */
+export function removeWidget(db: Db, c: Ctx, id: string, phone = false): Change {
+  const s = settingsOf(db), photo = get(db, 'photo', photoId(`w-${id}`));
+  const used = (phone ? s.home : s.phoneHome)?.some((w) => w.id === id);
+  return [...saveHome(db, c, rawHome(s, phone).filter((w) => w.id !== id), phone), ...(photo && !used ? remove(c, photo) : [])];
 }
 /** Põe um cartão no lugar de outro; os do meio andam. */
 export function reorder<T extends { id: string }>(list: T[], id: string, over: string): T[] {
@@ -70,9 +85,9 @@ export function reorder<T extends { id: string }>(list: T[], id: string, over: s
   out.splice(to, 0, ...out.splice(from, 1));
   return out;
 }
-export function orderWidgets(db: Db, c: Ctx, ids: string[]): Change {
+export function orderWidgets(db: Db, c: Ctx, ids: string[], phone = false): Change {
   const rank = (w: Widget) => { const n = ids.indexOf(w.id); return n < 0 ? 99 : n; };
-  return saveHome(db, c, [...raw(db)].sort((a, b) => rank(a) - rank(b)));
+  return saveHome(db, c, [...rawHome(settingsOf(db), phone)].sort((a, b) => rank(a) - rank(b)), phone);
 }
 
 /** Frases da casa, usadas enquanto a pessoa não escreve as dela. */

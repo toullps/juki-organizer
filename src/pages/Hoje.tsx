@@ -34,13 +34,12 @@ export function Hoje() {
   const [asking, ask] = useState(false);
   const [editing, edit] = useState(false);
   const cover = usePhoto('topo');
-  const dark = isDark(s, today, time);
   const list = itemsOn(db, today), care = habitsOn(db, today);
   const total = list.length + care.length;
   const did = list.filter((i) => i.done).length + care.filter((h) => habitCounts(logOf(db, h.id, today))).length;
   const start = () => {
     // Guarda a ordem que está na tela, para nada pular de lugar ao começar.
-    if (!s.home) store.run((d, c) => W.saveHome(d, c, W.homeOf(s, phone)));
+    if (!(phone ? s.phoneHome : s.home)) store.run((d, c) => W.saveHome(d, c, W.homeOf(s, phone), phone));
     edit(true);
   };
   return (
@@ -56,7 +55,7 @@ export function Hoje() {
         <div className="hero-tools">
           <button type="button" className="icon-btn" aria-label="Como estou agora" title="Como estou agora" aria-expanded={asking} onClick={() => ask(!asking)}><Icon name="energia" /></button>
           <Link to="/busca" className="icon-btn" aria-label="Buscar"><Icon name="busca" /></Link>
-          {!store.guest && <button type="button" className="icon-btn" aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} onClick={() => store.run((d, c) => A.saveSettings(d, c, flipTheme(s, today, time)))}><Icon name={dark ? 'dia' : 'lua'} /></button>}
+          {!phone && <ThemeButton />}
           {!editing && <button type="button" className="icon-btn" aria-label="Arrumar os cartões" title="Arrumar os cartões" onClick={start}><Icon name="arrumar" /></button>}
         </div>
       </header>
@@ -75,6 +74,15 @@ export function Hoje() {
   );
 }
 
+/** Claro ou escuro até a próxima virada do dia. Em telas de celular fica em Tudo. */
+export function ThemeButton() {
+  const store = useStore();
+  const s = useSettings();
+  const { today, time } = useNow();
+  if (store.guest) return null;
+  const dark = isDark(s, today, time);
+  return <button type="button" className="icon-btn" aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'} onClick={() => store.run((d, c) => A.saveSettings(d, c, flipTheme(s, today, time)))}><Icon name={dark ? 'dia' : 'lua'} /></button>;
+}
 /** À noite: o que sobrou vai para amanhã ou fica sem data, em um toque. */
 function Evening() {
   const db = useDb();

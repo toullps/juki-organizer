@@ -1,4 +1,4 @@
-# Juki Widgets (Android)
+# pearl widgets (Android)
 
 App pequeno, só com o que o site instalado não consegue fazer: cartões na tela de início e leitura opcional do aviso do banco.
 Java puro, sem biblioteca nenhuma. Conversa só com `/api/porta`, com a chave criada em Ajustes, Celular.

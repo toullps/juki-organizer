@@ -24,7 +24,7 @@ export function Projetos() {
       <li key={p.id} className="row"><Link className="row-main" to={`/projetos/${p.id}`}><b>{p.name}</b><small>{[n.total ? `${n.done} de ${n.total} partes` : 'sem partes ainda', p.deadline && `prazo ${relativeDay(p.deadline, today)}`].filter(Boolean).join(' · ')}</small>{p.left && p.status !== 'done' && p.status !== 'archived' && <small>parei em: {p.left}</small>}<Bar {...n} /></Link></li>); })}</ul></Card>);
   return (
     <>
-      <PageTitle icon="projetos" title="Projetos"><Button kind="main" onClick={() => ui.capture({ to: 'project' })}>+ Projeto</Button></PageTitle>
+      <PageTitle icon="projetos" title="Projetos"><Button kind="main" className="wide-only" onClick={() => ui.capture({ to: 'project' })}>+ Projeto</Button></PageTitle>
       {!list.length && <Empty icon="projetos">Um projeto pode começar só com o nome.</Empty>}
       {block('Em andamento', list.filter((p) => p.status === 'open'))}
       {block('Em pausa', list.filter((p) => p.status === 'paused'))}
