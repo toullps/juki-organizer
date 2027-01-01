@@ -38,7 +38,9 @@ export function sure(m: Pick<Media, 'title' | 'creator'>, list: Hit[]): Hit | un
   if (!want) return undefined;
   const named = list.filter((h) => plain(h.title) === want || plain(h.title.split(/[:(]/)[0]) === want).sort(famous);
   const by = (h: Hit) => { const b = plain(h.by ?? ''); return !who || !b || b.includes(who) || who.includes(b); };
-  return named.find((h) => by(h) && plain(h.title) === want) ?? named.find(by);
+  const got = named.find((h) => by(h) && plain(h.title) === want) ?? named.find(by);
+  // Sem autor, um livro raro ao lado de um muito conhecido pode ser só um nome parecido com a tradução.
+  return got?.known && !who && list.some((h) => (h.known ?? 0) > got.known! * 10) ? undefined : got;
 }
 /** Um número sempre igual para o mesmo texto, bem espalhado. */
 export const mixed = (t: string) => { let n = 2166136261; for (const c of t) n = Math.imul(n ^ c.codePointAt(0)!, 16777619); n ^= n >>> 15; n = Math.imul(n, 2246822507); return (n ^ (n >>> 13)) >>> 0; };
