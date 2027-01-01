@@ -1,31 +1,19 @@
 <!doctype html>
-<html lang="pt-BR" data-theme="claro" data-accent="rosa" data-motion="on">
+<html lang="pt-BR" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#faf8f9" />
-    <meta name="description" content="Organizador pessoal da vida: tarefas, faculdade, trabalho, cuidados com o Shoyo, finanças e shows." />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="juki" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Organizador</title>
+    <meta name="description" content="Organizador pessoal para o dia a dia de 2027." />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <title>juki · organizador da vida</title>
-    <script>
-      try {
-        var s = JSON.parse(localStorage.getItem('organizador:settings') || '{}');
-        var dark = s.theme === 'escuro' || (s.theme === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset.theme = dark ? 'escuro' : 'claro';
-        if (s.accent) document.documentElement.dataset.accent = s.accent;
-        if (s.fontScale) document.documentElement.style.setProperty('--font-scale', s.fontScale);
-      } catch (e) {}
-    </script>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Organizador" />
   </head>
   <body>
     <div id="root"></div>
-    <noscript>Este aplicativo precisa de JavaScript para funcionar.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

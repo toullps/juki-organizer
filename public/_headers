@@ -1,6 +1,16 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  X-Frame-Options: DENY
 /sw.js
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+/juki.apk
+  Content-Type: application/vnd.android.package-archive
+  Content-Disposition: attachment; filename="juki-widgets.apk"
+  Cache-Control: no-cache
+/widgets/*
+  Cache-Control: no-cache

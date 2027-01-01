@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.juki.widgets">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Só para mostrar a lista de apps na hora de escolher o do banco. -->
+    <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
+    <application android:label="Juki" android:icon="@mipmap/icon" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_backup" android:usesCleartextTraffic="false" android:theme="@style/Juki">
+        <activity android:name=".Setup" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
+        </activity>
+        <activity android:name=".Write" android:exported="false" android:theme="@style/Juki.Dialog" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" android:windowSoftInputMode="stateVisible|adjustResize" />
+        <receiver android:name=".Tap" android:exported="false" />
+        <service android:name=".Sync" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".Bank" android:exported="true" android:label="Juki: avisos do banco" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+            <meta-data android:name="android.service.notification.default_filter_types" android:value="conversations|alerting|silent" />
+        </service>
+        <receiver android:name=".Widgets$Today" android:exported="true" android:label="Hoje">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_today" />
+        </receiver>
+        <receiver android:name=".Widgets$Now" android:exported="true" android:label="Uma coisa agora">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_now" />
+        </receiver>
+        <receiver android:name=".Widgets$Care" android:exported="true" android:label="Hábitos">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_care" />
+        </receiver>
+        <receiver android:name=".Widgets$Us" android:exported="true" android:label="us">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_us" />
+        </receiver>
+        <receiver android:name=".Widgets$Plan" android:exported="true" android:label="Próximo plano">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_plan" />
+        </receiver>
+        <receiver android:name=".Widgets$Kpop" android:exported="true" android:label="K-pop">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_kpop" />
+        </receiver>
+        <receiver android:name=".Widgets$Money" android:exported="true" android:label="Dinheiro">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_money" />
+        </receiver>
+        <receiver android:name=".Widgets$Quick" android:exported="true" android:label="Anotar">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_quick" />
+        </receiver>
+    </application>
+</manifest>

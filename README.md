@@ -1,75 +1,60 @@
-# juki · organizador da vida
+# Organizador 2027
 
-App pessoal em português do Brasil para organizar tarefas, faculdade, trabalho, o Shoyo, finanças, notas e shows/viagens. Funciona no celular, no iPad e no computador, com tema claro e escuro.
+App pessoal em português do Brasil para computador, celular e iPad. A complexidade fica no funcionamento interno, nunca no uso do dia a dia.
 
-> **Conta e nuvem:** o app usa o Supabase para login (e-mail e senha) e para guardar os dados e arquivos de cada conta. Tudo também fica salvo no aparelho (IndexedDB), então o app abre e funciona sem internet e sincroniza quando a conexão volta.
+## O que já funciona
+
+Hoje, Caixa de entrada, Agenda, Tarefas (com repetição, etapas e dependências), Casa, Hábitos com versão mínima, Dinheiro (gastos, contas, cartões com parcelas, dívidas e reservas), Wishlist, Loja de recompensas, Biblioteca (jogos, séries, fanfics, livros, K-pop, criativo e coleções próprias, com sorteio), Metas de seis tipos, Áreas da vida, Estudos, Trabalho, Evolução (níveis, conquistas), Revisões do dia ao ano, Projetos (lista, quadro, calendário e cronograma), Anotações com pastas, etiquetas e imagem, busca em tudo, Lembretes, temas que abrem por nível, Foco, Rever com calma, XP e pontos com extrato, preferências de conforto, backup e recuperação de apagados.
+
+## Limites conhecidos
+
+- Anexos são só imagens, uma por anotação, reduzidas no aparelho. Outros arquivos não são guardados.
+- Avisos exigem conta. São preparados para 30 dias a cada sincronização. No iPhone e no iPad, só com o app na Tela de Início (iOS 16.4 ou mais novo).
+- Avisos podem atrasar um ou dois minutos e dependem do sistema do aparelho. Não servem para o que não pode falhar.
 
 ## Como rodar
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm test           # testes de medicamentos, faturas, acertos, recorrência e eventos
-npm run build      # gera a pasta dist/
-npm run zip        # gera organizador-cloudflare-pages.zip a partir de dist/
+npm run dev
+npm test
+npm run build   # gera dist/
 ```
 
-Requer Node 20 ou mais novo.
+Requer Node 20.19 ou mais novo.
 
-## Publicar no Cloudflare Pages (envio direto, sem GitHub)
+## Como os módulos conversam
 
-1. Rode `npm run build` e depois `npm run zip`, ou use o ZIP já entregue.
-2. Entre em dash.cloudflare.com → **Workers & Pages** → **Create** → aba **Pages** → **Upload assets**.
-3. Dê um nome ao projeto e arraste o ZIP (ou a pasta `dist/`). Clique em **Deploy site**.
-4. Para atualizar depois: abra o projeto → **Create deployment** → envie o novo ZIP.
+- `src/core`: regras puras e testadas. Cada tarefa, hábito, projeto ou compromisso é um registro com id único. Nenhum módulo guarda cópias: agenda, painel e projetos leem os mesmos registros.
+- `src/data`: banco do aparelho (IndexedDB), fila de envio e sincronização. Em cada registro vale a edição mais recente.
+- `src/app`: a única porta de escrita (`Store.run`), que salva e permite desfazer.
+- `src/pages` e `src/ui`: telas e peças visuais.
 
-Não há `404.html` de propósito: assim o Cloudflare Pages trata o site como SPA e qualquer endereço (ex.: `/shoyo`) abre o app. O arquivo `_headers` impede cache antigo do `sw.js` e do `index.html`.
+Dinheiro: o saldo, a fatura e o que falta de uma dívida são sempre calculados a partir dos lançamentos. Compra no cartão conta como gasto no dia da compra e sai da conta quando a fatura é paga. Um desejo pode ter uma reserva e um custo em pontos; resgatar na loja gasta só pontos, e o gasto em dinheiro só é criado com confirmação.
 
-## Dados de exemplo
+Wishlist pelo link: o desejo é guardado na hora e `functions/api/link.ts` (Cloudflare Pages Functions, publicada junto com o app) lê a página da loja e devolve nome, foto, preço e loja. A leitura fica em `src/core/link.ts`. Só preenche campos vazios, e preço em outra moeda não é convertido. Loja que bloqueia fica com o nome que estiver no endereço. No iPhone, um atalho abre `/wishlist?link=ENDEREÇO`. No computador, um botão de favoritos manda também as etiquetas do produto da página aberta (`#pagina=`), para lojas que bloqueiam a leitura. `npm run dev` não roda a função; para testar, `npm run build` e `npx wrangler pages dev dist`.
 
-Na primeira abertura o app carrega dados **fictícios** (marcados com a etiqueta "exemplo fictício"): tarefas, matérias, medicamentos do Shoyo, contas, cartões e shows. Para começar do zero: **Configurações → Apagar tudo e começar do zero**.
+Biblioteca: cada avanço guarda só a diferença do dia, e metas de leitura somam essas linhas. Um item da biblioteca e o mesmo item na wishlist são ligados, e nome e capa mudam juntos. Metas, níveis, conquistas e revisões são sempre calculados dos registros.
 
-## Arquitetura
+Lembretes: `src/core/reminders.ts` calcula os avisos a partir dos registros. Depois de cada sincronização, a lista pronta vai para `push_queue`; a cada minuto o banco chama a função `avisos`, que envia por Web Push. Concluir, adiar ou mudar um item refaz a lista.
+
+O extrato de XP e pontos só recebe acréscimos. Desfazer uma ação cria uma linha contrária, e o id de cada linha impede contar a mesma conclusão duas vezes. A contagem começa em 01/01/2027.
+
+## Nuvem
+
+Sem configuração, os dados ficam só no aparelho. Para ter login e sincronização, aplique `supabase/migrations` em um projeto Supabase e defina no build:
 
 ```
-src/
-  types/        tipos de todas as entidades (AppData)
-  domain/       regras puras e testadas: datas, recorrência, medicamentos,
-                faturas, acertos, eventos, notificações
-  services/     camada de dados: repository.ts (interfaces),
-                localRepository.ts (IndexedDB), files.ts, backup.ts, notifier.ts
-  state/        store (React context), ações, seletores
-  components/   UI compartilhada, layout, tarefas, calendário, arquivos, notas
-  features/     uma pasta por área (dashboard, tasks, school, work, pet,
-                finance, shows, notifications, settings...)
+VITE_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+VITE_SUPABASE_KEY=sb_publishable_xxx
 ```
 
-- Valores em dinheiro são **centavos inteiros** (sem erros de arredondamento).
-- Datas em `AAAA-MM-DD` e horários `HH:mm` locais; a tela mostra DD/MM/AAAA e 24 h.
-- Tarefas recorrentes guardam o histórico de cada ocorrência (concluída, cancelada, movida); nada é apagado automaticamente.
-- Medicamentos: a programação nunca é deslocada por atraso; dose esquecida vira "precisa de revisão", sem dobrar dose e sem orientação médica.
-- Faturas: compra antes do dia de fechamento entra na fatura do mês; no dia do fechamento ou depois, na seguinte. Parcelas dividem os centavos (o resto vai na 1ª).
-- Gastos de shows/viagens viram conta a pagar ou compra no cartão **vinculada** ao evento, sem duplicar valores.
+Em Authentication, configure a Site URL e as Redirect URLs com o endereço do app. A chave publishable pode ficar no navegador: quem protege os dados são as políticas de acesso por conta.
 
-### Supabase
+Para os avisos, publique `supabase/functions/avisos` sem verificação de JWT (ela confere a chave do agendador ou o login por conta própria) e grave o endereço dela: `update private.push_config set url = 'https://SEU-PROJETO.supabase.co/functions/v1/avisos';`. As chaves de envio são criadas na primeira chamada e nunca saem do banco.
 
-- SQL: `supabase/migrations/001_juki_inicial.sql` (rode uma vez no SQL Editor; pode rodar de novo sem apagar dados). Cria a tabela `app_state` (um documento JSON por pessoa, com RLS), a função `save_app_state` e o bucket privado `arquivos` (cada pessoa só acessa a pasta `<user_id>/`).
-- Em **Authentication → URL Configuration**, Site URL `https://juki-organizer.pages.dev` e Redirect URLs `https://juki-organizer.pages.dev/**` e `https://*.juki-organizer.pages.dev/**`.
-- URL e chave publishable ficam em `src/services/supabase.ts` (ou nas variáveis de `.env.example`). A chave publishable é pública por natureza; quem protege os dados são as políticas RLS.
-- Depois de criar sua conta, dá para desligar novos cadastros em **Authentication → Sign In / Providers → Allow new users to sign up**.
-- `save_app_state` só grava se a versão na nuvem for a mesma que o aparelho leu por último. Se outro aparelho gravou antes, o app pergunta qual versão manter, em vez de sobrescrever.
-- **Wishlist (foto, nome e preço do link):** a Edge Function `supabase/functions/link-preview/index.ts` lê a página da loja (JSON-LD, Open Graph, meta de preço) e devolve a foto para ser guardada no Storage. Crie em **Edge Functions → Deploy a new function → Via Editor**, com o nome `link-preview`, cole o arquivo e mantenha **Verify JWT** ligado. Sem ela, a wishlist funciona normalmente, só sem o preenchimento automático. Algumas lojas bloqueiam leitura automática; aí é só preencher à mão.
-- `VITE_CLOUD=off npm run build` gera uma versão só local, sem login.
-- A pasta `supabase/antigo/` guarda SQL da versão anterior do app e não é usada.
+## Imagens e ícones
 
-## Notificações — o que funciona e o que não
+A tela Hoje é um quadro de cartões: `src/core/widgets.ts` tem os tipos, tamanhos e a ordem (guardada nas preferências), `src/pages/Cartoes.tsx` o conteúdo de cada um e `src/pages/Quadro.tsx` o modo de arrumar. As cores da agenda saem de `src/core/category.ts`.
 
-- Com o app aberto (ou instalado e em segundo plano recente), os lembretes aparecem como notificação do sistema, depois de você permitir em **Notificações → Permitir notificações**.
-- Antecedência, repetição (no máximo 3 vezes) e horário silencioso são configuráveis.
-- Medicamentos **nunca** são marcados sozinhos: a notificação abre a dose para você confirmar com o horário real.
-- **iPhone/iPad:** o Safari só permite notificações se o app for adicionado à Tela de Início (Compartilhar → Adicionar à Tela de Início, iOS 16.4+), e mesmo assim o iOS pode atrasar ou não entregar avisos com o app fechado.
-- Avisos com o app totalmente fechado exigem **Web Push**, que precisa de um servidor. O service worker já está preparado (`public/sw.js`, evento `push`), mas o envio só vai existir quando houver backend.
-
-## Arquivos
-
-Anexos (PDF, imagens, documentos, até 20 MB cada) vão para o Storage do Supabase e ficam com uma cópia no aparelho. Sem internet, o envio fica na fila e é refeito quando a conexão volta. O backup JSON pode incluir os arquivos.
+Os ícones são do Phosphor. Os desenhos em traço ficam em `src/ui/kit.tsx`. A capa de Hoje e a fotinha do menu são escolhidas pela pessoa em Ajustes, reduzidas no aparelho e guardadas como registros comuns (`src/core/photo.ts`), nunca no repositório.

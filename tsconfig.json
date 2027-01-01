@@ -13,8 +13,7 @@
     "isolatedModules": true,
     "allowImportingTsExtensions": false,
     "resolveJsonModule": true,
-    "types": ["vite/client"],
-    "paths": { "@/*": ["./src/*"] }
+    "types": ["vite/client"]
   },
-  "include": ["src"]
+  "include": ["src", "functions"]
 }
