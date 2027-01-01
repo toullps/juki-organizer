@@ -16,7 +16,7 @@ function* entries(db: Db): Generator<Entry> {
   for (const r of notesOf(db)) { const [title, ...rest] = r.text.trim().split('\n'); yield { id: r.id, kind: r.kind, type: 'anotação', title: title || 'Anotação', text: `${rest.join(' ')} ${r.tags ?? ''} ${r.folder ?? ''}`, detail: r.folder, closed: !isOpenNote(r) }; }
   for (const r of all(db, 'project')) yield { id: r.id, kind: r.kind, type: 'projeto', title: r.name, text: `${r.description ?? ''} ${r.stages.map((s) => s.title).join(' ')}`, closed: r.status === 'done' || r.status === 'archived' };
   for (const r of all(db, 'goal')) yield { id: r.id, kind: r.kind, type: 'meta', title: r.name, text: `${r.why ?? ''} ${r.success ?? ''}`, closed: r.status === 'done' || r.status === 'dropped' };
-  for (const r of all(db, 'habit')) yield { id: r.id, kind: r.kind, type: 'hábito', title: r.name, text: `${r.minimum ?? ''} ${r.routine ?? ''}` };
+  for (const r of all(db, 'habit')) if (r.id !== 'agua') yield { id: r.id, kind: r.kind, type: 'hábito', title: r.name, text: `${r.minimum ?? ''} ${r.routine ?? ''}` };
   for (const r of all(db, 'topic')) yield { id: r.id, kind: r.kind, type: r.sphere === 'study' ? 'estudo' : 'trabalho', title: r.name, text: `${r.place ?? ''} ${r.note ?? ''}`, closed: r.status === 'done' };
   for (const r of all(db, 'media')) yield { id: r.id, kind: r.kind, type: shelfOf(r.shelf).name.toLowerCase(), title: r.title, text: `${r.creator ?? ''} ${r.genre ?? ''} ${r.platform ?? ''} ${r.fandom ?? ''} ${r.ship ?? ''} ${r.tags ?? ''} ${r.note ?? ''} ${(r.quotes ?? []).map((q) => q.text).join(' ')}` };
   for (const r of all(db, 'wish')) if (r.status !== 'removed') yield { id: r.id, kind: r.kind, type: 'wishlist', title: r.title, text: `${r.store ?? ''} ${r.category ?? ''} ${r.why ?? ''}` };

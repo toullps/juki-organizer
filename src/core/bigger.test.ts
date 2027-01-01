@@ -35,7 +35,7 @@ it('o fim do foco entra na fila uma vez e não toca depois', () => {
 });
 it('na viagem, hábitos e rotinas da casa esperam e o resto continua', () => {
   const db = put(on({ trips: [{ from: T, to: addDays(T, 2) }] }), [
-    { ...c.base('h'), kind: 'habit', name: 'Água', rule: { freq: 'day', every: 1 }, start: T, order: 0 } as Habit,
+    { ...c.base('h'), kind: 'habit', name: 'Água morna', rule: { freq: 'day', every: 1 }, start: T, order: 0 } as Habit,
     A.newTask(c, 'Louça', { area: 'Casa', date: T, rule: { freq: 'day', every: 1 } }), A.newTask(c, 'Chamar o encanador', { area: 'Casa', date: T }), A.newTask(c, 'Diário', { date: T, rule: { freq: 'day', every: 1 } })]);
   expect(habitsOn(db, T)).toHaveLength(0);
   expect(itemsOn(db, T).map((i) => i.task.title).sort()).toEqual(['Chamar o encanador', 'Diário']);

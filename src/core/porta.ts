@@ -12,6 +12,7 @@ import { daySummary } from './reminders';
 import { kindOf } from './statement';
 import { busyNow, suggest, type Suggestion } from './suggest';
 import { agreed, type UsRow, nextTime } from './us';
+import { addWater, liters, WATER, waterGoal, waterOn } from './water';
 import { homeOf, phraseOf } from './widgets';
 
 /** O que atalhos, widgets e perguntas à Siri podem pedir. Aqui só há regras; quem fala com o banco é functions/api/porta.ts. */
@@ -109,11 +110,12 @@ export interface Care { id: string; name: string; done: boolean; amount?: number
 export const careOf = (db: Db, c: Ctx): Care[] => habitsOn(db, c.today).map((h) => { const l = logOf(db, h.id, c.today); return { id: h.id, name: h.name, done: (h.target ?? 1) > 1 ? l?.level === 'full' : habitCounts(l), ...((h.target ?? 1) > 1 ? { amount: l?.amount ?? 0, target: h.target } : {}) }; });
 /** Pelo id ou pelo nome, sem ligar para acento: "agua" acha "Beber água". */
 export function habitBy(db: Db, text: string): Habit | undefined {
-  const t = flat(text), list = all(db, 'habit').filter((h) => !h.paused);
+  const t = flat(text), list = all(db, 'habit').filter((h) => !h.paused && h.id !== WATER);
   return get(db, 'habit', text) ?? list.find((h) => flat(h.name) === t) ?? (t.length > 2 ? list.find((h) => flat(h.name).includes(t) || t.includes(flat(h.name))) : undefined);
 }
 /** Um toque soma um. Tocar em algo já completo só desmarca quando `flip` pede. */
 export function markCare(db: Db, c: Ctx, text: string, flip = false): { recs: Change; say: string } {
+  if (/^((beber|tomar) )?agua$/.test(flat(text)) && (get(db, 'habit', WATER) || !habitBy(db, text))) return drink(db, c, 250);
   const h = habitBy(db, text);
   if (!h) return { recs: [], say: `Não achei o cuidado "${text}" no pearl.` };
   const log = logOf(db, h.id, c.today);
@@ -124,6 +126,13 @@ export function markCare(db: Db, c: Ctx, text: string, flip = false): { recs: Ch
   }
   if (habitCounts(log)) return { recs: flip ? setHabit(db, c, h, c.today, 'none') : [], say: flip ? `${h.name} desmarcado.` : `${h.name} já estava feito.` };
   return { recs: setHabit(db, c, h, c.today, 'full', h.target), say: `${h.name}, feito.` };
+}
+/** O widget só soma depois do primeiro copo anotado no app: a porta não pode criar a água. */
+export function drink(db: Db, c: Ctx, ml: number): { recs: Change; say: string } {
+  if (!get(db, 'habit', WATER)) return { recs: [], say: 'Anote o primeiro copo em Alimentação, no pearl. Depois funciona por aqui.' };
+  if (!(ml > 0 && ml <= 5000)) return { recs: [], say: 'Diga quantos mL foram.' };
+  const recs = addWater(db, c, c.today, ml), n = recs.find((r) => r.kind === 'habitLog');
+  return { recs, say: `Água: ${liters(n?.kind === 'habitLog' ? n.amount ?? 0 : 0)} de ${liters(waterGoal(db))}.` };
 }
 export function markDone(db: Db, c: Ctx, key: string): { recs: Change; say: string } {
   const i = itemByKey(db, key);
@@ -160,6 +169,7 @@ export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | nu
     busy: busy && (busy === 'trabalho' ? 'Hora do trabalho. O resto pode esperar.' : `Agora: ${busy}`),
     now: now.slice(0, 6).map((x) => ({ key: x.key, title: x.title, step: x.step, minutes: x.minutes, care: x.type === 'habit' })),
     care: careOf(db, c).slice(0, 8),
+    water: s.hidden.includes('alimentacao') ? undefined : { ready: !!get(db, 'habit', WATER), ml: waterOn(db, c.today), goal: waterGoal(db), now: liters(waterOn(db, c.today)), of: liters(waterGoal(db)) },
     tasks: items.filter((i) => !i.done).slice(0, 8).map((i) => ({ key: i.key, title: i.task.title, time: i.task.time ? niceTime(i.task.time) : undefined, tone: tone(i.task) })), any: items.length > 0,
     next: next && { title: next.event.title, tone: tone(next.event), when: [relativeDay(next.day, c.today), next.event.time && niceTime(next.event.time)].filter(Boolean).join(', '), short: next.event.time && next.day === c.today ? niceTime(next.event.time) : relativeDay(next.day, c.today) },
     week: range(c.today, addDays(c.today, 6)).map((day) => ({ day, name: WEEKDAYS[weekday(day)].slice(0, 3), n: Number(day.slice(8)), items: [...eventsOn(db, day).filter((e) => !e.block).map((e) => ({ id: e.id, title: e.title, event: true, time: e.time && niceTime(e.time), tone: tone(e) })), ...itemsOn(db, day).filter((i) => !i.done).map((i) => ({ id: i.key, title: i.task.title, event: false, time: i.task.time && niceTime(i.task.time), tone: tone(i.task) }))].slice(0, 6) })),

@@ -12,6 +12,7 @@ export const GROUPS: [string, WidgetInfo[]][] = [
     { type: 'start', name: 'Por onde começar', hint: 'Uma sugestão por vez', w: 2, h: 1 },
     { type: 'today', name: 'Tarefas de hoje', hint: 'As três do dia e um campo para anotar', w: 2, h: 2 },
     { type: 'care', name: 'Cuidados', hint: 'Seus hábitos de hoje', w: 4, h: 1, needs: 'habitos' },
+    { type: 'water', name: 'Água', hint: 'Quanto você bebeu hoje', w: 2, h: 1, needs: 'alimentacao' },
     { type: 'calendar', name: 'Calendário', hint: 'O mês, com pontinhos nos dias marcados', w: 2, h: 3 },
     { type: 'next', name: 'Vem aí', hint: 'Próximos compromissos, contas e prazos', w: 2, h: 1 },
     { type: 'timer', name: 'Timer', hint: 'Um círculo para focar sem escolher tarefa', w: 1, h: 2 },
@@ -37,24 +38,33 @@ export const GROUPS: [string, WidgetInfo[]][] = [
 const INFO = new Map(GROUPS.flatMap(([, l]) => l).map((i) => [i.type, i]));
 export const infoOf = (t: WidgetType): WidgetInfo => INFO.get(t)!;
 const card = (type: WidgetType, w: number, h: number): Widget => ({ id: type, type, w, h });
-export const DEFAULT_HOME: Widget[] = [card('start', 2, 1), card('calendar', 2, 3), card('today', 2, 2), card('care', 4, 1)];
+export const DEFAULT_HOME: Widget[] = [card('start', 2, 1), card('calendar', 2, 3), card('today', 2, 2), card('care', 4, 1), card('water', 2, 1)];
 /** No celular são duas colunas: a lista inteira em cima e os menores lado a lado. */
-export const PHONE_HOME: Widget[] = [card('today', 2, 1), card('start', 1, 1), card('next', 1, 1), card('care', 2, 1), card('money', 1, 1), card('media', 1, 1), card('kpop', 2, 1)];
+export const PHONE_HOME: Widget[] = [card('today', 2, 1), card('start', 1, 1), card('next', 1, 1), card('care', 2, 1), card('water', 2, 1), card('money', 1, 1), card('media', 1, 1), card('kpop', 2, 1)];
 /** Cartões que só funcionam na largura toda do celular. */
-const WIDE: WidgetType[] = ['today', 'care', 'calendar', 'kpop', 'wish'];
+const WIDE: WidgetType[] = ['today', 'care', 'water', 'calendar', 'kpop', 'wish'];
 export const SIZES: [string, string, number, number][] = [['p', 'Pequeno', 1, 1], ['a', 'Alto', 1, 2], ['m', 'Médio', 2, 1], ['g', 'Grande', 2, 2], ['l', 'Largo', 4, 1]];
 export const PHONE_SIZES: typeof SIZES = [['p', 'Pequeno', 1, 1], ['a', 'Alto', 1, 2], ['l', 'Largo', 2, 1], ['g', 'Grande', 2, 2]];
 export const clamp = (n: number) => Math.min(4, Math.max(1, Math.round(n) || 1));
 
 /** Ignora cartões que esta versão não conhece, sem apagá-los. */
-const rawHome = (s: Settings, phone = false): Widget[] => (phone ? s.phoneHome ?? firstPhone(s.home) : s.home ?? DEFAULT_HOME);
+const rawHome = (s: Settings, phone = false): Widget[] => withWater(phone ? s.phoneHome ?? firstPhone(s.home) : s.home ?? DEFAULT_HOME, s, phone);
+/** A água deixou de ser hábito: quem já tinha arrumado a tela recebe o cartão ao lado dos cuidados, até tirar. Contas convidadas escolhem. */
+function withWater(list: Widget[], s: Settings, phone: boolean): Widget[] {
+  const invited = s.kpop?.groups !== undefined || s.kpop?.utts !== undefined, saved = phone ? s.phoneHome : s.home;
+  if (saved?.some((w) => w.type === 'water')) return list;
+  const rest = list.filter((w) => w.type !== 'water');
+  if (s.noWater || invited) return rest;
+  const at = rest.findIndex((w) => w.type === 'care') + 1 || rest.length;
+  return [...rest.slice(0, at), card('water', 2, 1), ...rest.slice(at)];
+}
 export const homeOf = (s: Settings, phone = false): Widget[] => rawHome(s, phone).filter((w) => INFO.has(w.type));
 /** Enquanto a pessoa não arruma o celular: os do começo e, depois deles, os que ela pôs no computador. */
 function firstPhone(home: Widget[] = []): Widget[] {
   const mine = (w: Widget): Widget => ({ ...w, w: WIDE.includes(w.type) || w.w > 2 ? 2 : 1, h: Math.min(2, w.h) });
   return [...PHONE_HOME, ...home.filter((w) => !PHONE_HOME.some((p) => p.type === w.type)).map((w) => (w.type === 'calendar' ? { ...mine(w), h: 1 } : mine(w)))];
 }
-const HIDE: Record<Mode, WidgetType[] | undefined> = { complete: undefined, essential: ['start', 'today'], light: ['start', 'today', 'care', 'photo', 'quote', 'sticker'] };
+const HIDE: Record<Mode, WidgetType[] | undefined> = { complete: undefined, essential: ['start', 'today'], light: ['start', 'today', 'care', 'water', 'photo', 'quote', 'sticker'] };
 export const shownIn = (list: Widget[], mode: Mode, s: Settings): Widget[] => list.filter((w) => (!HIDE[mode] || HIDE[mode]!.includes(w.type)) && !s.hidden.includes(infoOf(w.type).needs ?? ''));
 
 export const saveHome = (db: Db, c: Ctx, home: Widget[], phone = false): Change => saveSettings(db, c, phone ? { phoneHome: home } : { home });
@@ -75,7 +85,8 @@ export function setWidget(db: Db, c: Ctx, id: string, { w, h, ...rest }: Partial
 export function removeWidget(db: Db, c: Ctx, id: string, phone = false): Change {
   const s = settingsOf(db), photo = get(db, 'photo', photoId(`w-${id}`));
   const used = (phone ? s.home : s.phoneHome)?.some((w) => w.id === id);
-  return [...saveHome(db, c, rawHome(s, phone).filter((w) => w.id !== id), phone), ...(photo && !used ? remove(c, photo) : [])];
+  const left = rawHome(s, phone).filter((w) => w.id !== id);
+  return [...saveSettings(db, c, { ...(phone ? { phoneHome: left } : { home: left }), ...(id === 'water' ? { noWater: true } : {}) }), ...(photo && !used ? remove(c, photo) : [])];
 }
 /** Põe um cartão no lugar de outro; os do meio andam. */
 export function reorder<T extends { id: string }>(list: T[], id: string, over: string): T[] {

@@ -19,6 +19,7 @@ import { usePhoto } from '../ui/photos';
 import { Pixel } from '../ui/pixel';
 import { Chooser, Cover } from './Biblioteca';
 import { KpopRow } from './Kpop';
+import { Water } from './Agua';
 import { TaskList } from './parts';
 import { WishPic } from './Wishlist';
 
@@ -186,7 +187,7 @@ function Timer() {
 }
 
 const VIEWS: Record<WidgetType, (p: Props) => ReactNode> = {
-  start: ({ now }) => <Spot key={now.minutes ?? 0} {...now} />, today: Today, care: Care, calendar: Calendar, next: Next, projects: Projects, goals: Goals, media: Library, wish: Wishes, money: MoneyLeft, kpop: KpopNext,
+  start: ({ now }) => <Spot key={now.minutes ?? 0} {...now} />, today: Today, care: Care, water: () => <Water home />, calendar: Calendar, next: Next, projects: Projects, goals: Goals, media: Library, wish: Wishes, money: MoneyLeft, kpop: KpopNext,
   memo: Memo, photo: Photo, quote: Quote, clock: Clock, count: Count, links: Links, timer: Timer, sticker: ({ w }) => <Pixel name={w.sticker} />,
 };
 export function Body(p: Props) { const View = VIEWS[p.w.type]; return <View {...p} />; }

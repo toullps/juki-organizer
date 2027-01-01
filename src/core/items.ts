@@ -1,6 +1,7 @@
 import { addDays, type Day } from './dates';
 import { all, get, isApart, settingsOf, type CalEvent, type Db, type Habit, type HabitLog, type Occurrence, type Task } from './model';
 import { nextOccurrence, occursOn } from './recurrence';
+import { isWaterHabit, WATER, waterFirst } from './water';
 
 /** Uma tarefa em um dia. Tarefas que se repetem viram um item por ocorrência, sem duplicar o registro. */
 export interface TaskItem {
@@ -125,7 +126,7 @@ export const logId = (habitId: string, date: Day) => `log:${habitId}:${date}`;
 export const logOf = (db: Db, habitId: string, date: Day): HabitLog | undefined => get(db, 'habitLog', logId(habitId, date));
 export const habitDue = (h: Habit, day: Day) => !h.paused && occursOn(h.rule, h.start, day);
 export const habitCounts = (l?: HabitLog) => l?.level === 'minimum' || l?.level === 'full';
-export const habits = (db: Db): Habit[] => all(db, 'habit').sort((a, b) => a.order - b.order);
+export const habits = (db: Db): Habit[] => { const apart = waterFirst(db); return all(db, 'habit').filter((h) => h.id !== WATER && !(apart && isWaterHabit(h))).sort((a, b) => a.order - b.order); };
 export const habitsOn = (db: Db, day: Day): Habit[] => habits(db).filter((h) => (habitDue(h, day) && !tripOn(db, day)) || habitCounts(logOf(db, h.id, day)));
 
 export const blockers = (db: Db, t: Task): Task[] => (t.dependsOn ?? []).map((id) => get(db, 'task', id)).filter((x): x is Task => !!x && isLive(x));

@@ -8,7 +8,7 @@ import { PhotoPicker } from '../ui/photos';
 import { Pixel, STICKERS } from '../ui/pixel';
 import { Body, type Now } from './Cartoes';
 
-const ICON: Record<WidgetType, IconName> = { start: 'seta', today: 'tarefas', care: 'habitos', calendar: 'agenda', next: 'relogio', projects: 'projetos', memo: 'nota', timer: 'timer', photo: 'foto', quote: 'frase', clock: 'relogio', count: 'falta', sticker: 'enfeite', media: 'biblioteca', goals: 'meta', wish: 'desejo', kpop: 'musica', money: 'moeda', links: 'link' };
+const ICON: Record<WidgetType, IconName> = { start: 'seta', today: 'tarefas', care: 'habitos', water: 'agua', calendar: 'agenda', next: 'relogio', projects: 'projetos', memo: 'nota', timer: 'timer', photo: 'foto', quote: 'frase', clock: 'relogio', count: 'falta', sticker: 'enfeite', media: 'biblioteca', goals: 'meta', wish: 'desejo', kpop: 'musica', money: 'moeda', links: 'link' };
 /** Estes precisam de alguma coisa da pessoa: ao chegar, já abrem as opções. */
 const ASKS: WidgetType[] = ['photo', 'quote', 'count', 'links', 'sticker'];
 const GAP = 14, ROW = 100;
