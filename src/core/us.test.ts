@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as A from './actions';
 import type { Db, Rec } from './model';
-import { heardOf, weekOf } from './listens';
+import { blend, heardOf, lastOf, weekOf } from './listens';
 import { reportOf, together, type Listen } from './listens';
 import * as U from './us';
 
@@ -141,5 +141,21 @@ describe('relatório das músicas', () => {
     const r = reportOf(list, 'u', '2027-01-10', 7), none = reportOf([], 'v', '2027-01-10', 7);
     expect(together(r, r).match).toBe(100); expect(together(r, none)).toEqual({ artists: [], songs: [], match: 0 });
     expect(together(r, reportOf([l('2027-01-09', '10:00', 'Outra', 'B')], 'v', '2027-01-10', 7))).toMatchObject({ match: 25, artists: [{ name: 'B', n: 2 }], songs: [] });
+  });
+});
+
+describe('a música de agora', () => {
+  const now = lastOf({ name: 'Faixa', artist: { '#text': 'Ana' }, url: 'https://www.last.fm/music/Ana/_/Faixa', '@attr': { nowplaying: 'true' } }, 'x')!;
+  const past = (min: number, title: string) => ({ title, artist: 'Ana', link: 'https://open.spotify.com/track/a', cover: 'c', at: new Date(Date.now() - min * 60_000).toISOString() });
+  it('lê a última música e recusa link de fora', () => {
+    expect(now).toMatchObject({ title: 'Faixa', artist: 'Ana', now: true, at: undefined });
+    expect(lastOf({ name: 'B', date: { uts: '10' }, url: 'javascript:alert(1)' }, 'x')).toMatchObject({ link: 'https://www.last.fm/user/x', at: '1970-01-01T00:00:10.000Z', now: undefined });
+    expect(lastOf(undefined, 'x')).toBeUndefined(); expect(lastOf({ name: 'B' }, 'x')).toBeUndefined();
+  });
+  it('não repete a mesma audição e guarda a capa que chegou depois', () => {
+    const out = blend([now], [past(2, 'Faixa'), past(6, 'Outra')]);
+    expect(out.map((h) => h.title)).toEqual(['Faixa', 'Outra']); expect(out[0]).toMatchObject({ now: true, cover: 'c' });
+    expect(blend([now], [past(60, 'Faixa')])).toHaveLength(2);
+    expect(blend([past(90, 'Velha')], [past(5, 'Nova')]).map((h) => h.title)).toEqual(['Nova', 'Velha']);
   });
 });
