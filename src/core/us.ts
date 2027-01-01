@@ -1,10 +1,10 @@
 import type { Change, Ctx } from './actions';
 import { remove } from './actions';
-import { addDays, clock, toDate, toDay, type Day } from './dates';
+import { addDays, clock, daysBetween, toDate, toDay, weekday, type Day } from './dates';
 import { worksOn } from './folgas';
 import { eventsOn } from './items';
 import { newMedia } from './library';
-import { settingsOf, topicArea, type CalEvent, type Db, type Media, type Rec, type Wish } from './model';
+import { settingsOf, topicArea, type CalEvent, type Db, type Media, type Rec, type Rule, type Wish } from './model';
 
 /** "us": o que duas contas mandam uma para a outra. Fica fora dos registros pessoais; aqui só chegam cópias do que alguém quis mandar. */
 export type UsKind = 'post' | 'reply' | 'react' | 'plan' | 'answer' | 'item' | 'watch' | 'progress' | 'note' | 'wish' | 'gift' | 'busy' | 'focus' | 'goal' | 'voucher';
@@ -15,6 +15,7 @@ export interface Data {
   text?: string; photo?: string; card?: UsCard; pin?: boolean; important?: boolean; emoji?: string;
   title?: string; link?: string; note?: string; list?: string; done?: boolean; shelf?: string; unit?: string; target?: number; price?: string; used?: boolean;
   start?: string; end?: string; yes?: boolean; /** Quem propôs o horário atual: é a outra pessoa que aceita. */ by?: string; off?: boolean; spans?: [string, string][]; until?: string; minutes?: number;
+  /** Plano que acontece toda semana, e as vezes que ficaram de fora. */ weekly?: boolean; skips?: string[]; /** Ocasião do desejo. */ occasion?: string;
 }
 export interface UsRow { id: string; kind: UsKind; mine: boolean; data: Data; openAt?: string | null; parent?: string | null; ep?: number | null; total?: number; at: string; updatedAt: string; deleted?: boolean }
 export interface Person { id: string; name: string; symbol: string; groups: string; utts: string }
@@ -127,8 +128,25 @@ export function freeSpans(busy: [string, string][], day: Day, hours: [number, nu
 /** Aceito quando a outra pessoa disse sim para este mesmo horário. */
 export const agreed = (items: UsRow[], p: UsRow) => of(items, 'answer', p.id).some((a) => !!a.data.yes && a.data.start === p.data.start && a.id !== `answer:${p.id}:${p.data.by}`);
 
+/** As vezes em que um plano acontece entre dois instantes. Toda semana segue o dia e a hora daqui. */
+export function timesIn(p: UsRow, from: string, to: string, max = 60): [string, string][] {
+  const { start, end, weekly, skips, until } = p.data;
+  if (!start) return [];
+  const last = end ?? new Date(Date.parse(start) + 7_200_000).toISOString(), size = Date.parse(last) - Date.parse(start);
+  if (!weekly) return start < to && last > from ? [[start, last]] : [];
+  const at = local(start), out: [string, string][] = [];
+  const jump = Math.max(0, Math.floor((Date.parse(from) - Date.parse(last)) / 604_800_000) - 1);
+  for (let i = jump; out.length < max; i++) {
+    const a = i ? instant(addDays(at.day, i * 7), at.time) : start, b = new Date(Date.parse(a) + size).toISOString();
+    if (a >= to || (until && a > until)) break;
+    if (b > from && !skips?.includes(a)) out.push([a, b]);
+  }
+  return out;
+}
+/** A próxima vez, contando a que está acontecendo agora. */
+export const nextTime = (p: UsRow, now: string): [string, string] | undefined => timesIn(p, now, new Date(Date.parse(now) + 400 * 86_400_000).toISOString(), 1)[0];
 /** Propostas da outra conta que ainda esperam a minha resposta. */
-export const waiting = (items: UsRow[], me: string, now: string) => of(items, 'plan').filter((p) => !p.data.off && !!p.data.start && p.data.start > now && p.data.by !== me && !of(items, 'answer', p.id).some((a) => a.id === `answer:${p.id}:${me}` && a.data.start === p.data.start));
+export const waiting = (items: UsRow[], me: string, now: string) => of(items, 'plan').filter((p) => !p.data.off && !!p.data.start && (p.data.weekly ? !!nextTime(p, now) : p.data.start > now) && p.data.by !== me && !of(items, 'answer', p.id).some((a) => a.id === `answer:${p.id}:${me}` && a.data.start === p.data.start));
 
 /** Os perfis de música dos dois, um item para cada serviço. Quem criou escreve em `title`; a outra conta, em `note`. */
 export const LASTFM = 'lastfm', LISTENBRAINZ = 'listenbrainz';
@@ -156,7 +174,6 @@ export const shownAt = (p: UsRow) => (p.openAt && p.openAt > p.at ? p.openAt : p
 /** O que esta conta escolheu manter aberto, conferido a cada sincronização. Devolve o que gravar e o que tirar. */
 export function upkeep(db: Db, items: UsRow[], me: string, opts: { busy?: boolean }, today: Day, price: (w: Wish) => string | undefined): { put: { id: string; kind: UsKind; data: Data; parent?: string; ep?: number }[]; drop: UsRow[] } {
   const put: { id: string; kind: UsKind; data: Data; parent?: string; ep?: number }[] = [], drop: UsRow[] = [];
-  const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
   const busy = items.find((i) => i.id === `busy:${me}`);
   if (opts.busy) { const data = { spans: busySpans(db, today, AHEAD), until: addDays(today, AHEAD) }; if (!busy || !same(busy.data, data)) put.push({ id: `busy:${me}`, kind: 'busy', data }); } else if (busy) drop.push(busy);
   // Partes que saíram do us: o que era desta conta para de aparecer do outro lado.
@@ -170,8 +187,12 @@ export function upkeep(db: Db, items: UsRow[], me: string, opts: { busy?: boolea
   }
   return { put, drop };
 }
+const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 const sorted = (v: unknown): unknown => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a.localeCompare(b))) : v);
-export const wishData = (w: Wish, price?: string): Data => ({ title: w.title, link: web(w.link), price, note: w.store });
+export const wishData = (w: Wish, price?: string): Data => ({ title: w.title, link: web(w.link), price, note: w.store, occasion: w.occasion });
+export const OCCASIONS = ['Aniversário', 'Natal', 'Dia da Amizade', 'Qualquer dia'];
+/** "Para o aniversário", do jeito que se fala. */
+export const forWhen = (o?: string) => (!o ? undefined : o === 'Aniversário' ? 'para o aniversário' : o === 'Natal' ? 'para o Natal' : o === 'Dia da Amizade' ? 'para o Dia da Amizade' : o === 'Qualquer dia' ? 'para qualquer dia' : `para ${o}`);
 
 /** O plano entra na agenda de cada um quando os dois aceitam, já no horário de quem lê. Repetir não duplica. */
 export function planEvents(db: Db, c: Ctx, items: UsRow[]): Change {
@@ -181,10 +202,39 @@ export function planEvents(db: Db, c: Ctx, items: UsRow[]): Change {
     if (p.data.off) { if (old?.kind === 'event' && !old.deletedAt) out.push(...remove(c, { ...old, usOff: true })); continue; }
     if (!yes || !p.data.start || !p.data.title) continue;
     const at = local(p.data.start), end = p.data.end ? local(p.data.end) : undefined;
-    const next = { title: p.data.title, date: at.day, time: at.time, endTime: end?.day === at.day ? end.time : undefined, note: [p.data.link, p.data.note].filter(Boolean).join('\n') || undefined };
+    const end2 = p.data.until ? local(p.data.until) : undefined, rule: Rule | undefined = p.data.weekly ? { freq: 'week', every: 1, weekdays: [weekday(at.day)], ...(end2 ? { until: end2.time >= at.time ? end2.day : addDays(end2.day, -1) } : {}) } : undefined;
+    const skip = p.data.weekly && p.data.skips?.length ? p.data.skips.map((x) => local(x).day) : undefined;
+    const next = { rule, skip, title: p.data.title, date: at.day, time: at.time, endTime: end?.day === at.day ? end.time : undefined, note: [p.data.link, p.data.note].filter(Boolean).join('\n') || undefined };
     // Quem apagou da própria agenda não vê voltar, a menos que o horário mude.
-    if (old?.kind === 'event' && !old.usOff && old.date === next.date && old.time === next.time) continue;
+    if (old?.kind === 'event' && !old.usOff && old.date === next.date && old.time === next.time && (!!old.deletedAt || (same(old.rule, rule) && same(old.skip, skip)))) continue;
     out.push({ ...(old?.kind === 'event' ? { ...old, deletedAt: undefined, usOff: undefined } : { ...c.base(id), kind: 'event' as const }), ...next });
   }
   return out;
 }
+
+/* ---------- toda semana ---------- */
+/** Uma pergunta boba por semana, igual para os dois. */
+export const QUESTIONS = [
+  'Qual foi a última coisa que fez você rir sozinho?', 'Se a gente abrisse uma loja, o que ela venderia?', 'Qual comida você comeria todo dia sem enjoar?', 'Que superpoder inútil você queria ter?', 'Qual música gruda na sua cabeça e não sai?',
+  'Se você virasse um bicho por um dia, qual seria?', 'Qual palavra você acha engraçada?', 'O que você compraria com dez reais agora?', 'Qual filme você finge que já viu?', 'Qual seria o nome da nossa banda?',
+  'Qual é a pior combinação de comida que você gosta?', 'Em que jogo você moraria?', 'Que barulho resume a sua semana?', 'Qual foi a compra mais inútil que você já fez?', 'O que você faria com uma terça-feira inteira livre?',
+  'Que personagem seria um péssimo vizinho?', 'Qual emoji você usa demais?', 'Doce ou salgado, para sempre?', 'Qual moda antiga deveria voltar?', 'Qual é o seu talento secreto?',
+  'Que cheiro lembra a sua infância?', 'Se chover três dias seguidos, qual é o plano?', 'Qual show você veria de novo amanhã?', 'O que nunca falta na sua geladeira?', 'Qual apelido você nunca contou?',
+  'Que coisa simples deixa o seu dia melhor?', 'Qual foi o seu sonho mais estranho?', 'Você prefere acordar cedo ou dormir tarde?', 'Que idioma você aprenderia em um estalo?', 'Qual lugar você quer conhecer primeiro?',
+  'O que você faria se fosse invisível por uma hora?', 'Qual desenho você assistia todo dia?', 'Que lanche salva qualquer tarde?', 'Qual frase você fala sem perceber?', 'Se a sua vida tivesse uma abertura de anime, qual música seria?',
+  'Que objeto seu tem a melhor história?', 'Qual é a sua opinião mais boba e mais firme?', 'O que você levaria para uma ilha com internet?', 'Qual foi a última coisa que você pesquisou?', 'Que estação do ano é a sua cara?',
+  'Qual feriado você inventaria?', 'Qual coreografia você ainda vai aprender?', 'Que pergunta você queria que alguém fizesse?', 'Qual é o seu lugar preferido da casa?', 'Que coisa todo mundo ama e você não entende?',
+  'Se tivesse que trocar de nome, qual seria?', 'Qual foi o melhor presente que você já deu?', 'O que você colecionaria se coubesse?', 'Qual pizza vence todas?', 'Que conselho você daria para o seu eu de ontem?',
+  'Qual foi a melhor parte do seu ano até aqui?', 'O que você quer contar e ainda não contou?',
+];
+const weekNo = (week: Day) => Math.round(daysBetween('2027-01-03', week) / 7);
+export const questionOf = (week: Day): string => { const n = QUESTIONS.length; return QUESTIONS[((weekNo(week) % n) + n) % n]; };
+export type Weekly = 'ask' | 'song';
+export const weeklyId = (list: Weekly, week: Day, user: string) => `${list}:${week}:${user}`;
+/** O que cada um pôs em uma semana. */
+export function weekOf(items: UsRow[], list: Weekly, week: Day): { mine?: UsRow; theirs?: UsRow } {
+  const all = of(items, 'item').filter((i) => i.data.list === list && i.id.startsWith(`${list}:${week}:`));
+  return { mine: all.find((i) => i.mine), theirs: all.find((i) => !i.mine) };
+}
+/** Semanas que já têm algo, da mais nova para a mais antiga. */
+export const weeksWith = (items: UsRow[], list: Weekly): Day[] => [...new Set(of(items, 'item').filter((i) => i.data.list === list).map((i) => i.id.split(':')[1]))].sort().reverse();

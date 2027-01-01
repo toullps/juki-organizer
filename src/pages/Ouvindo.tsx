@@ -1,14 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { hear, profileOf, type Heard, type Listener } from '../core/listens';
-import { LASTFM, LISTENBRAINZ, of, profileName, profiles, shownAt } from '../core/us';
-import { useStore } from '../app/store';
+import { LASTFM, LISTENBRAINZ, of, profileName, profiles, shownAt, weeklyId, weekOf, weeksWith, type UsRow } from '../core/us';
+import { shortDay, weekStart } from '../core/dates';
+import { useNow, useStore } from '../app/store';
 import { useUs } from '../app/us';
 import { Button, Field, Sheet } from '../ui/kit';
 import { Capa } from './Capa';
-import { CardView } from './Mandar';
+import { CardView, Keep, MusicPicker, songCard } from './Mandar';
 import { Relatorio } from './Relatorio';
-import { Face, useWhen } from './Us';
+import { Face, useMe, useWhen } from './Us';
 
 const Out = ({ href, children }: { href: string; children: string }) => <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>;
 
@@ -53,11 +54,26 @@ export function Musicas() {
   const sent = quiet ? [] : of(items, 'post').filter((p) => p.data.card?.type === 'music' && shownAt(p) <= new Date().toISOString()).sort((a, b) => shownAt(b).localeCompare(shownAt(a))).slice(0, 24);
   return <>
     <div className="actions"><Button onClick={() => setEdit(true)}>{lb.mine ? 'Mudar os perfis' : 'Ligar as suas'}</Button></div>
+    {!quiet && <SongWeek />}
     {!quiet && <div className="us-both"><Listens key={`m${lb.mine}`} who="Você" mine user={lb.mine} lastfm={fm.mine} /><Listens key={`t${lb.theirs}`} who={name} mine={false} user={lb.theirs} lastfm={fm.theirs} /></div>}
     {!quiet && (lb.mine || lb.theirs) && <Relatorio mine={lb.mine} theirs={lb.theirs} />}
     <section><h2 className="part">Mandadas no feed</h2>{sent.length ? <ul className="us-grid">{sent.map((p) => <li key={p.id}><CardView card={p.data.card!} photo={p.data.photo}><small className="us-from"><Face mine={p.mine} />{p.data.text?.slice(0, 80)}</small></CardView></li>)}</ul> : <p className="fine">As músicas e álbuns que vocês mandarem ficam aqui.</p>}</section>
     {edit && <ProfilesSheet onClose={() => setEdit(false)} />}
   </>;
+}
+/** Cada um escolhe uma música por semana. As anteriores viram a lista dos dois. */
+function SongWeek() {
+  const { items, us, name } = useUs();
+  const me = useMe();
+  const { today } = useNow();
+  const [open, set] = useState(false);
+  const week = weekStart(today), now = weekOf(items, 'song', week);
+  const old = weeksWith(items, 'song').filter((w) => w < week).flatMap((w) => { const x = weekOf(items, 'song', w); return [x.theirs, x.mine].filter((r) => !!r?.data.card).map((r) => ({ w, r: r! })); }).slice(0, 104);
+  const side = (r: UsRow | undefined, mine: boolean) => <div><small className="us-from"><Face mine={mine} />{mine ? 'Você' : name}</small>{r?.data.card ? <CardView card={r.data.card}>{mine ? <button type="button" className="linkish" onClick={() => set(true)}>Trocar</button> : <Keep id={r.id} card={r.data.card} />}</CardView> : mine ? <Button onClick={() => set(true)}>Escolher a minha</Button> : <p className="fine">Ainda não escolheu.</p>}</div>;
+  return <section className="card us-song-week"><header><h2>Música da semana</h2></header><div className="us-both">{side(now.mine, true)}{side(now.theirs, false)}</div>
+    {old.length > 0 && <details><summary>Das outras semanas ({old.length})</summary><ul className="us-grid">{old.map(({ w, r }) => <li key={r.id}><CardView card={r.data.card!}><small className="us-from"><Face mine={r.mine} />semana de {shortDay(w)}</small></CardView></li>)}</ul></details>}
+    {open && <MusicPicker onClose={() => set(false)} onPick={(s) => { us.put('item', { list: 'song', title: s.title, card: songCard(s) }, {}, weeklyId('song', week, me)); set(false); }} />}
+  </section>;
 }
 function Listens({ who, mine, user, lastfm }: { who: string; mine: boolean; user?: string; lastfm?: string }) {
   const when = useWhen();

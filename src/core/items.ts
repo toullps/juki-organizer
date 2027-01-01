@@ -98,7 +98,7 @@ export const doneDay = (db: Db, i: TaskItem): Day | undefined => (i.occ ? occurr
 
 /** Compromissos do dia. Os de K-pop só vêm quando pedidos: na agenda eles tomariam o lugar dos outros. */
 export const eventsOn = (db: Db, day: Day, kpop = false): CalEvent[] =>
-  all(db, 'event').filter((e) => (kpop || !isApart(e.area)) && (covers(e, day) || (e.rule && occursOn(e.rule, e.date, day)))).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+  all(db, 'event').filter((e) => (kpop || !isApart(e.area)) && !e.skip?.includes(day) && (covers(e, day) || (e.rule && occursOn(e.rule, e.date, day)))).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
 export const deadlinesOn = (db: Db, day: Day): Task[] => all(db, 'task').filter((t) => isLive(t) && t.deadline === day && t.date !== day);
 export const projectDeadlinesOn = (db: Db, day: Day) => all(db, 'project').filter((p) => (p.status === 'open' || p.status === 'paused') && p.deadline === day);
 export function nextEvent(db: Db, today: Day, time: string, horizon = 60): { event: CalEvent; day: Day } | undefined {

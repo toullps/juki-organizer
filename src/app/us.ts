@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { makeCtx, saveSettings } from '../core/actions';
 import { settingsOf } from '../core/model';
+import { artistsOf, ownList } from '../core/kpop';
 import { brl } from '../core/money';
 import { photoOk } from '../core/photo';
 import { EMPTY, merge, planEvents, upkeep, type Data, type Person, type UsKind, type UsRow, type UsSnap } from '../core/us';
@@ -107,7 +108,7 @@ export class Us {
   /** Nome, símbolo, listas de K-pop e horário de silêncio desta conta. Só vai quando muda. */
   private async tellMe() {
     const s = settingsOf(this.store.db);
-    const person = { name: s.name.slice(0, 60), symbol: s.charm, ...(this.store.guest ? { groups: s.kpop?.groups ?? '', utts: s.kpop?.utts ?? '' } : {}), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hush: s.remind.quiet, from: s.remind.from, to: s.remind.to };
+    const person = { name: s.name.slice(0, 60), symbol: s.charm, ...(ownList(s) || this.store.guest ? { groups: s.kpop?.groups ?? '', utts: s.kpop?.utts ?? '' } : { groups: artistsOf(s).filter((a) => !s.kpop?.off?.includes(a)).join(', ').slice(0, 2000), utts: '' }), tz: Intl.DateTimeFormat().resolvedOptions().timeZone, hush: s.remind.quiet, from: s.remind.from, to: s.remind.to };
     const key = JSON.stringify(person);
     if (key === (await this.store.local.meta<string>('us:me'))) return;
     await rpc('us_me', { person });
