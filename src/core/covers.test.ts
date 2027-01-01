@@ -17,5 +17,6 @@ it('capas: sozinho, só aceita o nome certo', () => {
   expect(sure({ title: 'Lua', creator: 'Ana' }, [h('Lua', 'Bia')])).toBeUndefined();
   const dune = fromOpenLibrary({ docs: [{ title: 'Duna', cover_i: 1, author_name: ['Outra'], edition_count: 1 }, { title: 'Dune', cover_i: 2, author_name: ['Frank'], edition_count: 90, editions: { docs: [{ title: 'Duna', cover_i: 3 }] } }] });
   expect(sure({ title: 'duna' }, dune)).toMatchObject({ by: 'Frank', image: 'https://covers.openlibrary.org/b/id/3-L.jpg' });
+  expect(sure({ title: 'duna' }, [{ ...h('Duna', 'Outra'), known: 1 }, { ...h('Dune', 'Frank'), known: 90 }])).toBeUndefined();
   expect(blend('mar', [h('Maré'), h('Mar')], [h('Maré')]).map((x) => x.title)).toEqual(['Mar', 'Maré']);
 });
