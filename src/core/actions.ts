@@ -55,6 +55,14 @@ export function moveItem(db: Db, c: Ctx, i: TaskItem, to: Day | undefined): Chan
   const o = occurrenceOf(db, i.task.id, i.occ);
   return [{ ...(o ?? { ...c.base(occId(i.task.id, i.occ)), kind: 'occurrence' as const, taskId: i.task.id, date: i.occ, status: 'open' as const }), movedTo: to === i.occ ? undefined : to }];
 }
+/** Outro horário só nesta vez. Sem horário, ou com o de sempre, volta a seguir a tarefa. */
+export function retimeItem(db: Db, c: Ctx, i: TaskItem, time: string | undefined): Change {
+  if (!i.occ) return [];
+  const o = occurrenceOf(db, i.task.id, i.occ);
+  return [{ ...(o ?? { ...c.base(occId(i.task.id, i.occ)), kind: 'occurrence' as const, taskId: i.task.id, date: i.occ, status: 'open' as const }), time: !time || time === i.task.time ? undefined : time }];
+}
+/** Desfaz o que foi mudado só nesta vez. */
+export const resetOccurrence = (o: Occurrence): Change => [{ ...o, status: 'open', movedTo: undefined, time: undefined, doneOn: undefined }];
 export function skipItem(db: Db, c: Ctx, i: TaskItem): Change {
   if (!i.occ) return [];
   const o = occurrenceOf(db, i.task.id, i.occ);

@@ -20,6 +20,8 @@ export function nextOccurrence(rule: Rule, start: Day, from: Day, limit = 800): 
   for (let i = 0, d = from < start ? start : from; i < limit; i++, d = addDays(d, 1)) if (occursOn(rule, start, d)) return d;
   return undefined;
 }
+/** Nome curto do ritmo de uma repetição frequente, para a linha do mês. */
+export const rhythm = (rule: Rule): string => (rule.freq === 'day' || rule.weekdays?.length === 7 ? 'todo dia' : describeRule(rule).replace('toda semana, ', ''));
 export function describeRule(rule: Rule): string {
   const n = rule.every;
   if (rule.freq === 'day') return n === 1 ? 'todo dia' : `a cada ${n} dias`;

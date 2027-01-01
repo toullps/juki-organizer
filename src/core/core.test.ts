@@ -258,3 +258,33 @@ describe('vários dias seguidos', () => {
     expect(categoryOf(db, A.newTask(c, 'Coisa qualquer'))).toBe('Outros');
   });
 });
+
+describe('uma vez só de uma repetição', () => {
+  const t = A.newTask(c, 'Estudar', { date: '2027-01-04', time: '16:55', rule: { freq: 'day', every: 1 } });
+  const db = put(empty, [t]), on = (d: Db, day: string) => I.itemsOn(d, day);
+  it('muda o horário só naquele dia, e volta ao normal', () => {
+    const d = put(db, A.retimeItem(db, c, on(db, '2027-01-06')[0], '19:00'));
+    expect(['2027-01-05', '2027-01-06', '2027-01-07'].map((x) => on(d, x)[0].time)).toEqual(['16:55', '19:00', '16:55']);
+    expect([I.usual(on(d, '2027-01-05')[0]), I.usual(on(d, '2027-01-06')[0])]).toEqual([true, false]);
+    expect(get(d, 'task', t.id)!.time).toBe('16:55');
+    const [o] = I.changedTimes(d, t, '2027-01-04');
+    expect(I.changedTimes(put(d, A.resetOccurrence(o)), t, '2027-01-04')).toEqual([]);
+  });
+  it('guarda o horário ao passar para outro dia e ao concluir', () => {
+    let d = put(db, A.retimeItem(db, c, on(db, '2027-01-06')[0], '19:00'));
+    d = put(d, A.moveItem(d, c, on(d, '2027-01-06')[0], '2027-01-08'));
+    const moved = on(d, '2027-01-08').find((i) => i.occ === '2027-01-06')!;
+    expect(moved.time).toBe('19:00');
+    d = put(d, A.completeTask(d, c, moved));
+    expect(on(d, '2027-01-08').filter((i) => i.done).map((i) => i.time)).toEqual(['19:00']);
+  });
+  it('mostra o dia pulado ou que saiu do lugar', () => {
+    let d = put(db, A.skipItem(db, c, on(db, '2027-01-06')[0]));
+    d = put(d, A.moveItem(d, c, on(d, '2027-01-07')[0], '2027-01-08'));
+    expect(['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08'].map((x) => I.missedOn(d, x).length)).toEqual([0, 1, 1, 0]);
+  });
+  it('só junta o que acontece quase todo dia', () => {
+    const f = (freq: 'day' | 'week' | 'month', every = 1, weekdays?: number[]) => I.frequent({ rule: { freq, every, weekdays } });
+    expect([f('day'), f('week', 1, [1, 2, 3, 4, 5]), f('day', 2), f('week', 1, [1, 3, 5]), f('week', 2, [1, 2, 3, 4]), f('month'), I.frequent({})]).toEqual([true, true, false, false, false, false, false]);
+  });
+});

@@ -102,7 +102,7 @@ export function sayKpop(db: Db, c: Ctx, tz: string): string {
 }
 /** Ao pôr para carregar à noite: um cuidado que falta e a primeira coisa de amanhã. */
 export function sayNight(db: Db, c: Ctx): string {
-  const care = careOf(db, c).find((h) => !h.done), day = addDays(c.today, c.time < '05:00' ? 0 : 1), first = [...eventsOn(db, day).filter((e) => !e.block).map((e) => ({ title: e.title, time: e.time })), ...itemsOn(db, day).filter((i) => !i.done).map((i) => ({ title: i.task.title, time: i.task.time }))].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'))[0];
+  const care = careOf(db, c).find((h) => !h.done), day = addDays(c.today, c.time < '05:00' ? 0 : 1), first = [...eventsOn(db, day).filter((e) => !e.block).map((e) => ({ title: e.title, time: e.time })), ...itemsOn(db, day).filter((i) => !i.done).map((i) => ({ title: i.task.title, time: i.time }))].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'))[0];
   return [care && `Antes de dormir: ${care.name}.`, first ? `Amanhã começa com ${first.title}${first.time ? ` às ${niceTime(first.time)}` : ''}.` : 'Amanhã está livre.', 'Boa noite.'].filter(Boolean).join(' ');
 }
 
@@ -190,9 +190,9 @@ export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | nu
     now: now.slice(0, 6).map((x) => ({ key: x.key, title: x.title, step: x.step, minutes: x.minutes, care: x.type === 'habit' })),
     care: careOf(db, c, goth).slice(0, 8), meters: metersOf(db, c, goth, marks),
     water: { ready: !!get(db, 'habit', WATER), ml: waterOn(db, c.today), goal: waterGoal(db), now: liters(waterOn(db, c.today)), of: liters(waterGoal(db)) },
-    tasks: items.filter((i) => !i.done).slice(0, 8).map((i) => ({ key: i.key, title: i.task.title, time: i.task.time ? niceTime(i.task.time) : undefined, tone: tone(i.task) })), any: items.length > 0,
+    tasks: items.filter((i) => !i.done).slice(0, 8).map((i) => ({ key: i.key, title: i.task.title, time: i.time ? niceTime(i.time) : undefined, tone: tone(i.task) })), any: items.length > 0,
     next: next && { title: next.event.title, tone: tone(next.event), when: [relativeDay(next.day, c.today), next.event.time && niceTime(next.event.time)].filter(Boolean).join(', '), short: next.event.time && next.day === c.today ? niceTime(next.event.time) : relativeDay(next.day, c.today) },
-    week: range(c.today, addDays(c.today, 6)).map((day) => ({ day, name: WEEKDAYS[weekday(day)].slice(0, 3), n: Number(day.slice(8)), items: [...eventsOn(db, day).filter((e) => !e.block).map((e) => ({ id: e.id, title: e.title, event: true, time: e.time && niceTime(e.time), tone: tone(e) })), ...itemsOn(db, day).filter((i) => !i.done).map((i) => ({ id: i.key, title: i.task.title, event: false, time: i.task.time && niceTime(i.task.time), tone: tone(i.task) }))].slice(0, 6) })),
+    week: range(c.today, addDays(c.today, 6)).map((day) => ({ day, name: WEEKDAYS[weekday(day)].slice(0, 3), n: Number(day.slice(8)), items: [...eventsOn(db, day).filter((e) => !e.block).map((e) => ({ id: e.id, title: e.title, event: true, time: e.time && niceTime(e.time), tone: tone(e) })), ...itemsOn(db, day).filter((i) => !i.done).map((i) => ({ id: i.key, title: i.task.title, event: false, time: i.time && niceTime(i.time), tone: tone(i.task) }))].slice(0, 6) })),
     kpop: upcoming(kpopOf(db, tz), c.today).slice(0, 7).map((i) => kpopLine(i, c.today)),
     money: known ? { label: o.after >= 0 ? 'Deve sobrar' : 'Vai faltar', value: minus(o.after) } : { label: 'Dinheiro', value: 'Falta o saldo' },
     bank: { count: bank.length, first: bank[0] && { id: bank[0].id, title: bank[0].title || 'Aviso do banco', value: brl(bank[0].cents ?? 0), in: bank[0].flow === 'in' } },

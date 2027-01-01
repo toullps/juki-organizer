@@ -71,8 +71,8 @@ export function notices(db: Db, from: Day, to: Day): Notice[] {
     }
     if (r.tasks) for (const i of itemsOn(db, day)) {
       const before = i.task.remind ?? 0;
-      if (i.done || !i.task.time || before === 'off' || (!i.occ && i.task.date !== day)) continue;
-      add({ ref: `task|${i.key}|${day}|${i.task.time}`, kind: 'task', at: plus(when(day, i.task.time), -before), title: i.task.title, body: i.task.firstStep ? `Primeiro, ${i.task.firstStep}` : `Marcada para ${niceTime(i.task.time)}` }, true);
+      if (i.done || !i.time || before === 'off' || (!i.occ && i.task.date !== day)) continue;
+      add({ ref: `task|${i.key}|${day}|${i.time}`, kind: 'task', at: plus(when(day, i.time), -before), title: i.task.title, body: i.task.firstStep ? `Primeiro, ${i.task.firstStep}` : `Marcada para ${niceTime(i.time)}` }, true);
     }
     if (r.habits) for (const h of habitsOn(db, day)) {
       const log = logOf(db, h.id, day);
