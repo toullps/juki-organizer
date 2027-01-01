@@ -75,8 +75,10 @@ type Clock = (at: string) => { day: Day; time: string };
 const local: Clock = (at) => { const d = new Date(at); return { day: toDay(d), time: clock(d) }; };
 const build = (here: Clock) => (data.events as Raw[]).map(({ at, ...r }): Item => ({ ...r, type: r.type as KpopType, day: r.day ?? '', ...(at ? here(at) : {}) }));
 const device = build(local);
+/** Uma data do catálogo, mesmo de quem a pessoa não acompanha. */
+export const catalogItem = (id: string): Item | undefined => device.find((i) => i.id === id);
 export const followId = (id: string) => `kp:${id}`;
-const laterId = (id: string) => `kpv:${id}`;
+export const laterId = (id: string) => `kpv:${id}`;
 
 /** Catálogo dos artistas escolhidos mais o que a pessoa anotou, em ordem de data. */
 export function kpopItems(db: Db, here?: Clock): Item[] {

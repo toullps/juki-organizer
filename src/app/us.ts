@@ -5,6 +5,7 @@ import { artistsOf, ownList } from '../core/kpop';
 import type { Play } from '../core/listens';
 import { brl } from '../core/money';
 import { photoOk } from '../core/photo';
+import { linked, pairing, rowUpkeep, type Pairs } from '../core/lists';
 import { EMPTY, merge, planEvents, upkeep, type Data, type Person, type UsKind, type UsRow, type UsSnap } from '../core/us';
 import { cloud } from '../data/cloud';
 import { useStore, type Store } from './store';
@@ -30,6 +31,7 @@ export class Us {
   private remote: UsSnap = EMPTY;
   private queue: UsRow[] = [];
   private pics: Pic[] = [];
+  private pairs: Pairs = {};
   private view: UsView = { ...EMPTY, offline: false };
   private listeners = new Set<() => void>();
   private running?: Promise<void>;
@@ -53,6 +55,7 @@ export class Us {
     this.remote = (await this.store.local.meta<UsSnap>('us:snap')) ?? EMPTY;
     this.queue = (await this.store.local.meta<UsRow[]>('us:queue')) ?? [];
     this.pics = (await this.store.local.meta<Pic[]>('us:pics')) ?? [];
+    this.pairs = (await this.store.local.meta<Pairs>('us:pairs')) ?? {};
     this.show();
   }
   private write(rows: UsRow[]) {
@@ -73,6 +76,15 @@ export class Us {
   remove(row: UsRow, message?: string) {
     this.write([{ ...row, updatedAt: this.stamp(row), deleted: true }]);
     if (message) this.store.say(message, () => { this.write([{ ...row, updatedAt: new Date(Date.now() + 1).toISOString(), deleted: false }]); this.store.dismiss(); });
+  }
+  /** Marca nas listas, e na biblioteca quando é a mesma coisa. */
+  mark(row: UsRow, done: boolean) { this.edit(row, { done }); this.match(); }
+  /** O que foi marcado em um lugar passa para o outro. */
+  match() {
+    const { db } = this.store, was = this.pairs, { next, rows } = pairing(db, this.view.items, this.store.local.scope, was);
+    if (JSON.stringify(next) !== JSON.stringify(was)) { this.pairs = next; void this.store.local.setMeta('us:pairs', next).catch(() => undefined); }
+    for (const r of rows) this.edit(r.row, { done: r.done });
+    this.store.run((d, c) => pairing(d, this.view.items, this.store.local.scope, was).change(c));
   }
   addPhoto(data: string): string {
     const pic = { id: crypto.randomUUID(), data };
@@ -125,7 +137,8 @@ export class Us {
     await this.store.local.setMeta('us:me', key);
   }
   private async forget() {
-    this.queue = []; this.pics = []; this.photos.clear();
+    this.queue = []; this.pics = []; this.pairs = {}; this.photos.clear();
+    await this.store.local.setMeta('us:pairs', {});
     await this.change('us:queue', () => []); await this.change('us:pics', () => []);
     await this.store.local.dropMeta('us:pic:');
     await this.store.local.dropMeta('us:ouvi:');
@@ -174,12 +187,13 @@ export class Us {
     })();
     return this.running;
   };
-  /** A foto do desejo aberto acompanha a da Wishlist, mesmo posta ou trocada depois de abrir. */
-  private async wishPhotos() {
-    const { db } = this.store, me = this.view.items.filter((i) => i.kind === 'wish' && i.mine);
-    for (const { id } of me) {
-      const w = db.get(id.slice(5)), had = this.view.items.find((i) => i.id === id)?.data.photo;
-      if (w?.kind !== 'wish' || w.deletedAt || !photoOk(w.image)) continue;
+  /** A foto do que está aberto acompanha a da Wishlist e a da biblioteca, mesmo posta ou trocada depois. */
+  private async freshPhotos() {
+    const { db } = this.store, me = this.store.local.scope, mine = this.view.items.filter((i) => i.mine);
+    const list = [...mine.filter((i) => i.kind === 'wish').map((i) => [i.id, db.get(i.id.slice(5))] as const), ...linked(db, mine, me).map((x) => [x.row.id, x.media] as const)];
+    for (const [id, w] of list) {
+      const had = this.view.items.find((i) => i.id === id)?.data.photo;
+      if ((w?.kind !== 'wish' && w?.kind !== 'media') || w.deletedAt || !photoOk(w.image)) continue;
       const old = had && await this.photo(had);
       if (had && (!old || old === w.image)) continue; // sem a foto antiga para comparar, não mexe
       const row = this.view.items.find((i) => i.id === id);
@@ -193,7 +207,11 @@ export class Us {
     const { put, drop } = upkeep(this.store.db, this.view.items, this.store.local.scope, settingsOf(this.store.db).us ?? {}, makeCtx().today, (w) => (w.cents ? brl(w.cents) : w.abroad));
     for (const p of put) this.put(p.kind, p.data, { parent: p.parent, ep: p.ep }, p.id);
     for (const d of drop) this.remove(d);
-    void this.wishPhotos();
+    const lists = rowUpkeep(this.store.db, this.view.items, this.store.local.scope);
+    for (const p of lists.put) this.edit(p.row, p.data);
+    for (const d of lists.drop) this.remove(d);
+    this.match();
+    void this.freshPhotos();
     if (planEvents(this.store.db, makeCtx(), this.view.items).length) this.store.run((d, c) => planEvents(d, c, this.view.items));
   }
 }

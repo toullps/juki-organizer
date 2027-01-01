@@ -15,6 +15,7 @@ import { plain } from '../core/search';
 import { cloud } from '../data/cloud';
 import { AddMedia, CoverPicker, FindCovers, Jacket, Numbers, Shelves, Stars } from './Estante';
 import { keepCard, Mandar, MusicPicker, songCard } from './Mandar';
+import { MediaTogether, WithThem } from './Listas';
 import { Bar } from './moneyparts';
 import { NumberInput, PageTitle } from './parts';
 
@@ -91,7 +92,7 @@ function Item({ m }: { m: Media }) {
   const ui = useUi();
   const going = L.active(m), u = L.unitOf(m), p = L.progress(m), total = L.totalOf(m);
   const end = total !== undefined && m.at === total, step = u === '%' || u === 'páginas' ? 10 : 1;
-  return <li><button type="button" className="lib-item" onClick={() => ui.media(m.id)}><Jacket m={m} /><b>{m.favorite && <><Icon name="favorito" scale={1.2} full /><span className="sr">Favorito: </span></>}{m.title}</b>
+  return <li><button type="button" className="lib-item" onClick={() => ui.media(m.id)}><span className="with-box"><Jacket m={m} /><WithThem m={m} /></span><b>{m.favorite && <><Icon name="favorito" scale={1.2} full /><span className="sr">Favorito: </span></>}{m.title}</b>
     {m.status === 'done' && m.rating ? <Stars n={m.rating} /> : going && <small>{L.where(m) || L.statusName(m)}</small>}{going && p !== undefined && <Bar value={p} total={1} label={`${Math.round(p * 100)}% de ${m.title}`} />}</button>
     {going && (end ? <Button className="mini" kind="main" onClick={() => store.run((d, c) => L.finish(d, c, m), 'Terminado!')}>Terminei</Button>
       : m.shelf !== 'make' && <Button className="mini" aria-label={`Mais ${step} ${u === '%' ? 'por cento' : u} em ${m.title}`} onClick={() => store.run((d, c) => L.setAt(d, c, m, (m.at ?? 0) + step), 'Anotado')}>+{step}{u === '%' ? '%' : ` ${step === 1 ? u.replace(/s$/, '') : u}`}</Button>)}</li>;
@@ -186,6 +187,7 @@ export function MediaSheet({ id, onClose }: { id: string; onClose: () => void })
           <input ref={file} type="file" accept="image/*" hidden data-slot="media" onChange={(e) => { void image(e.target.files?.[0]); e.target.value = ''; }} /></div>
         {covers && <CoverPicker m={m} onClose={() => setCovers(false)} />}
         <Pick label="Situação" value={m.status} options={(simple.includes(m.status) ? [...simple, ...(m.status === 'done' ? ['again' as const] : [])] : [...simple, m.status]).map((k) => [k, shelf.status[k]] as const)} onPick={(v) => v && status(v)} />
+        <MediaTogether m={m} />
         {m.shelf !== 'make' && <div className="two">
           {(m.shelf === 'show') && <Field label="Temporada">{(x) => <NumberInput id={x} max={99} value={m.season} onSave={(season) => save({ season })} />}</Field>}
           <Field label={u === '%' ? 'Quanto já jogou (%)' : `Parei em (${u})`}>{(x) => <NumberInput id={x} max={u === '%' ? 100 : 99999} value={m.at} onSave={(v) => (v === undefined ? save({ at: undefined }) : store.run((d, c) => L.setAt(d, c, get(d, 'media', id)!, v), 'Anotado'))} />}</Field>

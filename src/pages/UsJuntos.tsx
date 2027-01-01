@@ -4,11 +4,11 @@ import { safeUrl } from '../core/widgets';
 import * as U from '../core/us';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUs } from '../app/us';
-import { Button, Card, Check, DateInput, Field, Pick, Sheet, Toggle } from '../ui/kit';
+import { Button, DateInput, Field, Pick, Sheet, Toggle } from '../ui/kit';
 import { CardView } from './Mandar';
 import { useMe, usePatchUs } from './Us';
 
-export interface PlanDraft { title?: string; start?: string; /** Só o dia, quando ainda não há hora. */ day?: string; minutes?: number; link?: string; note?: string }
+export interface PlanDraft { title?: string; start?: string; /** Só o dia, quando ainda não há hora. */ day?: string; minutes?: number; link?: string; note?: string; /** A linha das listas de onde isto vem. Se ainda não existe, entra junto com a proposta. */ row?: { id: string; data: U.Data } }
 
 /** Combinar algo online. A outra pessoa aceita, e aí entra na agenda das duas contas. */
 export function PlanSheet({ draft, plan, onClose }: { draft?: PlanDraft; plan?: U.UsRow; onClose: () => void }) {
@@ -41,7 +41,7 @@ export function PlanSheet({ draft, plan, onClose }: { draft?: PlanDraft; plan?: 
     if (!title.trim() || !day || !time || late) return;
     const picked = U.instant(day, time), still = !!plan && picked === first && weekly === !!plan.data.weekly, start = still ? plan.data.start! : picked, moved = !still;
     const data: U.Data = { title: title.trim(), start, end: new Date(Date.parse(start) + minutes * 60_000).toISOString(), minutes, link: safeUrl(link), note: note.trim() || undefined, weekly: weekly || undefined, ...(moved ? { skips: undefined, until: undefined } : {}), by: moved ? me : plan!.data.by, off: undefined };
-    if (plan) us.edit(plan, data); else us.put('plan', data);
+    if (plan) us.edit(plan, data); else { const from = draft?.row; if (from && !items.some((i) => i.id === from.id)) us.put('item', from.data, {}, from.id); us.put('plan', data, from ? { parent: from.id } : {}); }
     store.say(moved ? `${name} vai poder aceitar` : 'Plano atualizado');
     onClose();
   };
@@ -70,25 +70,6 @@ export function VerJunto({ draft }: { draft: PlanDraft }) {
   const { state } = useUs();
   const [open, set] = useState(false);
   return state === 'on' ? <><Button onClick={() => set(true)}>Vamos ver juntos?</Button>{open && <PlanSheet draft={draft} onClose={() => set(false)} />}</> : null;
-}
-
-export function Listas() { return <div className="us-lists">{U.LISTS.map((l) => <Lista key={l} list={l} />)}</div>; }
-function Lista({ list }: { list: string }) {
-  const { items, us } = useUs();
-  const [text, set] = useState('');
-  const [drawn, setDrawn] = useState<string>();
-  const [plan, setPlan] = useState(false);
-  const every = U.of(items, 'item').filter((i) => i.data.list === list), open = every.filter((i) => !i.data.done), done = every.filter((i) => i.data.done), won = open.find((i) => i.id === drawn);
-  const add = (e: FormEvent) => { e.preventDefault(); if (!text.trim()) return; us.put('item', { list, title: text.trim().slice(0, 200) }); set(''); };
-  const draw = () => { const pool = open.length > 1 ? open.filter((i) => i.id !== drawn) : open; setDrawn(pool[Math.floor(Math.random() * pool.length)]?.id); };
-  const row = (i: U.UsRow) => <li key={i.id} className={`row ${i.data.done ? 'done' : ''}`}><Check on={!!i.data.done} label={`Marcar ${i.data.title}`} onClick={() => us.edit(i, { done: !i.data.done })} /><b className="grow">{i.data.title}</b><Button kind="text" className="mini" aria-label={`Tirar ${i.data.title}`} onClick={() => us.remove(i, 'Tirado da lista')}>×</Button></li>;
-  return <Card title={list} action={open.length > 1 && <Button kind="text" className="mini" aria-label={`Sortear em ${list}`} onClick={draw}>{won ? 'sortear outro' : 'sortear um'}</Button>}>
-    <p aria-live="polite" className="us-won">{won && <><span>Saiu: <b>{won.data.title}</b></span><Button onClick={() => setPlan(true)}>Combinar</Button></>}</p>
-    {plan && won && <PlanSheet draft={{ title: won.data.title }} onClose={() => setPlan(false)} />}
-    <ul className="rows">{open.map(row)}</ul>
-    <form className="quick solo" onSubmit={add}><span aria-hidden="true">+</span><input aria-label={`Novo em ${list}`} placeholder="Novo" enterKeyHint="done" value={text} onChange={(e) => set(e.target.value)} />{text.trim() && <Button kind="main" type="submit">Pôr</Button>}</form>
-    {done.length > 0 && <details><summary>Já fizemos ({done.length})</summary><ul className="rows">{done.map(row)}</ul></details>}
-  </Card>;
 }
 
 /** Desejos abertos. Quem escolhe dar vê a escolha; quem fez o desejo não recebe nada sobre isso. */

@@ -9,7 +9,10 @@ import * as K from '../core/kpop';
 import { settingsOf } from '../core/model';
 import { eventCard, instant } from '../core/us';
 import { Mandar } from './Mandar';
+import { useMe } from './Us';
 import { VerJunto } from './UsJuntos';
+import { KpopTogether } from './Listas';
+import { kpopRow } from '../core/lists';
 import { useUs } from '../app/us';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
@@ -34,13 +37,13 @@ export function KpopRow({ item: i }: { item: K.Item }) {
   const [open, set] = useState(false);
   return <li className="row kp-row"><Pixel name={i.type} /><button type="button" className="row-main" onClick={() => set(true)}><b>{i.title}</b><small>{[whenOf(i, today), i.place].filter(Boolean).join(' · ')}</small></button>{open && <Details item={i} onClose={() => set(false)} />}</li>;
 }
-function Details({ item, onClose }: { item: K.Item; onClose: () => void }) {
+export function Details({ item, onClose }: { item: K.Item; onClose: () => void }) {
   const db = useDb();
   const [cur, go] = useState(item.id);
   const store = useStore();
   const ui = useUi();
   const { today } = useNow();
-  const all = K.kpopItems(db), i = (item.id === cur ? undefined : all.find((x) => x.id === cur)) ?? item, others = K.stopsOf(all, i, today).filter((x) => x.id !== i.id);
+  const me = useMe(), all = K.kpopItems(db), i = (item.id === cur ? undefined : all.find((x) => x.id === cur)) ?? item, others = K.stopsOf(all, i, today).filter((x) => x.id !== i.id);
   const later = K.isLater(db, i), past = !i.month && (i.end ?? i.day) < today;
   return (
     <Sheet title={typeName(i.type)} onClose={onClose}>
@@ -49,7 +52,8 @@ function Details({ item, onClose }: { item: K.Item; onClose: () => void }) {
         {i.who.length > 0 && <p className="kp-who">{i.who.map((w) => <span key={w}><Face name={w} />{K.nameOf(w)}</span>)}</p>}
         {!i.own && !i.month && !past && <Toggle label="Me lembrar" hint="Entra no resumo da manhã e nos avisos com horário, se eles estiverem ligados" on={!!i.event} onChange={() => store.run((d, c) => K.toggleFollow(d, c, i), i.event ? 'Lembrete tirado' : 'Vou lembrar você')} />}
         {!i.own && i.type !== 'bday' && <Toggle label="Ver depois" hint="Guarda na biblioteca, sem prazo" on={later} onChange={() => store.run((d, c) => K.toggleLater(d, c, i), later ? 'Tirado da biblioteca' : 'Guardado na biblioteca')} />}
-        <div className="actions">{i.src && <a className="btn plain" href={i.src} target="_blank" rel="noopener noreferrer">{i.own ? 'Abrir o link' : 'Ver a fonte'}</a>}{!i.own && <Mandar card={() => eventCard({ title: i.title, date: i.day, endDate: i.end, time: i.time }, [whenOf(i, today), i.place].filter(Boolean).join(' · '), false, i.src, true)} />}{!past && !i.month && i.time && <VerJunto draft={{ title: i.title, start: instant(i.day, i.time), link: i.src }} />}{i.own && <Button onClick={() => { onClose(); ui.event(i.event!.id); }}>Mudar ou apagar</Button>}</div>
+        {i.type !== 'bday' && <KpopTogether item={i} />}
+        <div className="actions">{i.src && <a className="btn plain" href={i.src} target="_blank" rel="noopener noreferrer">{i.own ? 'Abrir o link' : 'Ver a fonte'}</a>}{!i.own && <Mandar card={() => eventCard({ title: i.title, date: i.day, endDate: i.end, time: i.time }, [whenOf(i, today), i.place].filter(Boolean).join(' · '), false, i.src, true)} />}{!past && !i.month && i.time && <VerJunto draft={{ title: i.title, start: instant(i.day, i.time), link: i.src, ...(i.type !== 'bday' ? { row: kpopRow(me, i) } : {}) }} />}{i.own && <Button onClick={() => { onClose(); ui.event(i.event!.id); }}>Mudar ou apagar</Button>}</div>
         {others.length > 0 && <section><h3>Outras datas</h3><Stops list={others} open={(x) => go(x.id)} /></section>}
       </div>
     </Sheet>
@@ -87,13 +91,14 @@ function Mural({ list, open }: { list: K.Item[]; open: (i: K.Item) => void }) {
 }
 /** O que os dois acompanham, com o convite para ver junto em cada data. */
 function Both({ list, open }: { list: K.Item[]; open: (i: K.Item) => void }) {
+  const me = useMe();
   const { other, name } = useUs();
   const { today } = useNow();
   const [many, setMany] = useState(15);
   const names = K.namesIn([other?.groups, other?.utts].filter(Boolean).join(',')), next = K.upcoming(K.shared(list, names), today);
   if (!names.length) return <Empty icon="musica">A lista de {name} ainda não chegou aqui. Ela vem quando {name} abrir o app.</Empty>;
   if (!next.length) return <Empty icon="musica">Nenhuma data em comum por enquanto.</Empty>;
-  return <section><p className="fine">Artistas que você e {name} acompanham.</p><ul className="rows kp-both">{next.slice(0, many).map((i) => <li key={i.id} className="row kp-row"><Pixel name={i.type} /><button type="button" className="row-main" onClick={() => open(i)}><b>{K.labelOf(i)}</b><small>{whenOf(i, today)}</small></button>{i.type !== 'bday' && <VerJunto draft={{ title: K.labelOf(i), day: i.day >= today ? i.day : today, ...(i.time && !i.end ? { start: instant(i.day, i.time) } : {}), link: i.src }} />}</li>)}</ul>{next.length > many && <Button kind="text" className="start" onClick={() => setMany(many + 15)}>ver mais</Button>}</section>;
+  return <section><p className="fine">Artistas que você e {name} acompanham.</p><ul className="rows kp-both">{next.slice(0, many).map((i) => <li key={i.id} className="row kp-row"><Pixel name={i.type} /><button type="button" className="row-main" onClick={() => open(i)}><b>{K.labelOf(i)}</b><small>{whenOf(i, today)}</small></button>{i.type !== 'bday' && <VerJunto draft={{ title: K.labelOf(i), day: i.day >= today ? i.day : today, ...(i.time && !i.end ? { start: instant(i.day, i.time) } : {}), link: i.src, row: kpopRow(me, i) }} />}</li>)}</ul>{next.length > many && <Button kind="text" className="start" onClick={() => setMany(many + 15)}>ver mais</Button>}</section>;
 }
 const Months = ({ first, set }: { first: Day; set: (d: Day) => void }) => <div className="agenda-nav kp-nav"><button type="button" className="icon-btn" aria-label="Mês anterior" onClick={() => set(addMonths(first, -1))}>‹</button><button type="button" className="icon-btn" aria-label="Próximo mês" onClick={() => set(addMonths(first, 1))}>›</button><h2 aria-live="polite">{MONTHS[Number(first.slice(5, 7)) - 1]} de {first.slice(0, 4)}</h2></div>;
 function Month({ list, first, open }: { list: K.Item[]; first: Day; open: (i: K.Item) => void }) {
@@ -125,7 +130,7 @@ function Body({ name }: { name: string }) {
   return doll ? <img className="kp-body" src={doll} alt="" /> : photo['data-photo'] ? <i className="kp-body" aria-hidden="true" {...photo} /> : <svg className={`kp-body m${K.lookOf(name).tone}`} viewBox="0 0 14 21" shapeRendering="crispEdges" aria-hidden="true"><path d={SHADE} /></svg>;
 }
 const Tag = ({ name }: { name: string }) => { const g = K.groupOf(name); return g ? <span className={`kp-tag t${K.lookOf(name).tone}`}>{g}</span> : null; };
-const shortWhen = (i: K.Item) => { const day = (d: Day) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}`; return i.month ? 'este mês' : !i.end ? day(i.day) : i.end.slice(0, 7) === i.day.slice(0, 7) ? `${Number(i.day.slice(8))} a ${day(i.end)}` : `${day(i.day)} a ${day(i.end)}`; };
+export const shortWhen = (i: K.Item) => { const day = (d: Day) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}`; return i.month ? 'este mês' : !i.end ? day(i.day) : i.end.slice(0, 7) === i.day.slice(0, 7) ? `${Number(i.day.slice(8))} a ${day(i.end)}` : `${day(i.day)} a ${day(i.end)}`; };
 const Stops = ({ list, open }: { list: K.Item[]; open: (i: K.Item) => void }) => {
   const [all, setAll] = useState(false), shown = all || list.length < 10 ? list : list.slice(0, 7);
   return <><ol className={`kp-stops m${K.lookOf(list[0]?.who[0]).tone}`}>{shown.map((i) => <li key={i.id}><button type="button" onClick={() => open(i)}><b>{shortWhen(i)}</b><span>{i.city ?? i.place ?? K.eventOf(i)}</span>{i.event && <small>vou lembrar</small>}</button></li>)}</ol>{shown.length < list.length && <Button kind="text" className="start" onClick={() => setAll(true)}>Ver as outras {list.length - shown.length}</Button>}</>;
