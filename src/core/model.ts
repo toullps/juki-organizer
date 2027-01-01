@@ -75,6 +75,9 @@ export interface Habit extends Base {
   times?: number[];
   time?: string;
   paused?: boolean;
+  /** Cor (tom das etiquetas) e desenho escolhidos. Sem isto, o app dá um de cada. */
+  tone?: number;
+  icon?: string;
   routine?: string;
   area?: string;
   goalId?: string;

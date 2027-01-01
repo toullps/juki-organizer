@@ -1,14 +1,16 @@
 import * as A from '../core/actions';
+import { TONE_NAMES } from '../core/category';
 import { addDays, longDay, range, weekStart, WEEKDAYS, weekday } from '../core/dates';
-import { habitCounts, habitDue, logOf, tripOn } from '../core/items';
+import { habitCounts, habitDue, logOf } from '../core/items';
 import { get, type Habit } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch } from '../app/ui';
-import { AutoText, Button, Field, Pick, Sheet } from '../ui/kit';
+import { habitFacts, habitTone } from '../core/meter';
+import { AutoText, Button, Field, Icon, Pick, Sheet } from '../ui/kit';
+import { HABIT_ICONS, lookOf } from '../ui/look-habit';
 import { RuleEditor, TimesBox } from './parts';
 import { canTime } from '../core/timing';
-import { streak } from '../core/us';
 import { Mandar } from './Mandar';
 
 export function HabitSheet({ id, onClose }: { id: string; onClose: () => void }) {
@@ -23,17 +25,19 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   const from = addDays(weekStart(today), -21);
   const days = range(from, addDays(weekStart(today), 6));
   const done = days.filter((d) => habitCounts(logOf(db, id, d))).length;
-  const row = streak((d) => habitDue(h, d), (d) => habitCounts(logOf(db, id, d)), (d) => logOf(db, id, d)?.level === 'rest' || !!tripOn(db, d), today);
+  const facts = habitFacts(db, h, today), row = facts.row;
+  const numbers: [string, string][] = [[String(facts.month), 'neste mês'], [String(facts.total), 'ao todo'], [String(row), 'em sequência'], [String(facts.best), 'maior sequência']];
   const resting = logOf(db, id, today)?.level === 'rest';
   return (
     <Sheet title="Hábito" onClose={onClose}>
       <div className="stack">
         <AutoText className="big" aria-label="Nome" required value={h.name} onSave={(name) => save({ name })} />
+        <div className="meter-facts">{numbers.map(([n, t]) => <p key={t}><b>{n}</b><small>{t}</small></p>)}</div>
         <Field label="Versão mínima" hint="O menor jeito de fazer. Conta igual.">{(x) => <AutoText id={x} placeholder="Ex.: 30 segundos" value={h.minimum ?? ''} onSave={(v) => save({ minimum: v.trim() || undefined })} />}</Field>
         <Field label="Depois de quê" hint="Junta com algo que você já faz">{(x) => <AutoText id={x} placeholder="Ex.: do café" value={h.after ?? ''} onSave={(v) => save({ after: v.trim() || undefined })} />}</Field>
         <div>
           <h3>{done === 0 ? 'Últimas 4 semanas' : done === 1 ? '1 vez nas últimas 4 semanas' : `${done} vezes nas últimas 4 semanas`}</h3>
-          <div className="dots">
+          <div className={`dots m${habitTone(h)}`}>
             {WEEKDAYS.map((w) => <span key={w} aria-hidden="true">{w[0]}</span>)}
             {days.map((d) => {
               const log = logOf(db, id, d);
@@ -48,6 +52,8 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
           <Button onClick={() => save({ paused: !h.paused }, h.paused ? 'Hábito retomado' : 'Hábito em pausa. O histórico fica.')}>{h.paused ? 'Retomar' : 'Pausar'}</Button>
           {row > 1 && <Mandar label="Mandar conquista" card={() => ({ type: 'win', title: h.name, sub: `${row} ${h.rule.freq === 'day' && h.rule.every === 1 ? 'dias seguidos' : 'vezes seguidas'}` })} />}
         </div>
+        <Field label="Cor">{() => <div className="paints start">{TONE_NAMES.map((n, t) => <button type="button" key={t} className={`t${t}`} aria-label={n} aria-pressed={habitTone(h) === t} onClick={() => save({ tone: t })} />)}</div>}</Field>
+        <Field label="Desenho">{() => <div className={`habit-icons m${habitTone(h)}`} role="group" aria-label="Desenho">{HABIT_ICONS.map(([id, n]) => <button type="button" key={id} aria-label={n} title={n} aria-pressed={lookOf(h) === id} onClick={() => save({ icon: id })}><Icon name={id} /></button>)}</div>}</Field>
         {canTime(h) && <TimesBox of={h} itemKey={h.id} name={h.name} />}
         <details>
           <summary>Mais opções</summary>
