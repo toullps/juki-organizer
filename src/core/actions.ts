@@ -6,8 +6,9 @@ import { findLink, restUntil } from './link';
 import { lastShelf, newMedia } from './library';
 import {
   all, DEFAULT_SETTINGS, get, SETTINGS_ID, settingsOf,
-  type Base, type CalEvent, type DayState, type Db, type Focus, type Habit, type HabitLog, type Inbox, type Note, type Occurrence, type Project, type Rec, type Settings, type Step, type Task, type Wish,
+  type Base, type CalEvent, type DayState, type Db, type Focus, type Habit, type HabitLog, type Inbox, type Note, type Occurrence, type Project, type Rec, type Rule, type Settings, type Step, type Task, type Wish,
 } from './model';
+import { nextOccurrence } from './recurrence';
 
 /** Regras de negócio puras: recebem os dados e devolvem os registros que mudam. Quem salva é a loja. */
 export interface Ctx { now: string; today: Day; time: string; id: () => string; base: (id?: string) => Base }
@@ -67,6 +68,26 @@ export function skipItem(db: Db, c: Ctx, i: TaskItem): Change {
   if (!i.occ) return [];
   const o = occurrenceOf(db, i.task.id, i.occ);
   return [{ ...(o ?? { ...c.base(occId(i.task.id, i.occ)), kind: 'occurrence' as const, taskId: i.task.id, date: i.occ }), status: 'skipped' }];
+}
+/** Cópia aberta da tarefa, com tudo o que foi preenchido. O que já passou recomeça hoje; repetição continua da vez que estava aberta. */
+export function duplicateTask(c: Ctx, i: TaskItem): Task {
+  const { doneOn: _, ...t } = i.task;
+  const copy: Task = { ...t, ...c.base(), status: 'open', steps: t.steps?.map((s) => step(c, s.title)) };
+  if (copy.deadline && copy.deadline < c.today) copy.deadline = undefined;
+  if (!t.date) return copy;
+  if (t.rule) {
+    const from = i.occ && i.occ > c.today ? i.occ : c.today;
+    const next = nextOccurrence(t.rule, t.date, from);
+    // Dia 31 cai antes nos meses curtos: a cópia começa na próxima vez que tem o dia certo.
+    const exact = next && (t.rule.freq === 'month' || t.rule.freq === 'year') ? nextExact(t.rule, t.date, next) : next;
+    return exact ? { ...copy, date: exact } : { ...copy, date: c.today, rule: undefined };
+  }
+  const date = t.date < c.today ? c.today : t.date;
+  return { ...copy, date, endDate: t.endDate && addDays(date, daysBetween(t.date, t.endDate)) };
+}
+function nextExact(rule: Rule, start: Day, next: Day): Day {
+  for (let d: Day | undefined = next, n = 0; d && n < 12; n++, d = nextOccurrence(rule, start, addDays(d, 1))) if (d.slice(8) === start.slice(8)) return d;
+  return next;
 }
 export const setTaskStatus = (t: Task, status: 'open' | 'doing' | 'archived' | 'cancelled'): Change => [{ ...t, status, doneOn: undefined }];
 

@@ -2,11 +2,11 @@ import { useNavigate } from 'react-router-dom';
 import * as A from '../core/actions';
 import { roomOf, ROOMS } from '../core/house';
 import { addDays, niceTime, relativeDay, shortDay, weekday, WEEKDAYS, type Day } from '../core/dates';
-import { blockers, changedTimes, doneDay, isLive, itemByKey, occurrenceOf } from '../core/items';
+import { blockers, changedTimes, doneDay, isLive, itemByKey, nextItem, occurrenceOf } from '../core/items';
 import { all, get, type Occurrence, type Task } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
-import { usePatch } from '../app/ui';
+import { usePatch, useUi } from '../app/ui';
 import { AutoText, Button, DateInput, Field, Pick, Sheet } from '../ui/kit';
 import { PackField } from './Prontas';
 import { RemindField, RuleEditor, StepsEditor, useTaskActions, TimesBox } from './parts';
@@ -19,6 +19,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
   const store = useStore();
   const patch = usePatch();
   const go = useNavigate();
+  const ui = useUi();
   const act = useTaskActions();
   const { today } = useNow();
   const { areas } = useSettings();
@@ -36,6 +37,10 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
   const occ = item.occ ? occurrenceOf(db, t.id, item.occ) : undefined, skipped = occ?.status === 'skipped';
   const changed = live && t.rule ? changedTimes(db, t, today) : [];
   const reset = (o: Occurrence) => store.run(() => A.resetOccurrence(o), 'De volta ao normal');
+  const duplicate = () => {
+    const [copy] = store.run((_, c) => [A.duplicateTask(c, item)], 'Tarefa duplicada. Esta é a cópia');
+    if (copy?.kind === 'task') ui.task(nextItem(db, copy, today)?.key ?? copy.id);
+  };
   const chosenArea = areas.includes(t.area ?? '') || !t.area ? areas : [...areas, t.area];
   return (
     <Sheet title={item.done ? 'Tarefa feita' : t.what ? { work: 'Entrega', exam: 'Prova', reading: 'Leitura' }[t.what] : 'Tarefa'} onClose={onClose}>
@@ -47,6 +52,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
           {(live || item.done) && !skipped && <Button kind="main" onClick={() => { act.toggle(item); if (!item.done) onClose(); }}>{item.done ? 'Reabrir' : 'Concluir'}</Button>}
           {live && !item.done && !skipped && <Button onClick={() => { onClose(); go(`/foco/${encodeURIComponent(item.key)}`); }}>Começar com foco</Button>}
           {!live && !item.done && <Button kind="main" onClick={() => store.run(() => A.setTaskStatus(t, 'open'), 'Tarefa de volta')}>Trazer de volta</Button>}
+          {!skipped && <Button onClick={duplicate}>Duplicar</Button>}
         </div>
         {skipped && <p className="note">Pulada só em {dayName(item.occ!)}. As outras vezes continuam iguais.</p>}
         {live && !item.done && item.occ && !skipped && (
