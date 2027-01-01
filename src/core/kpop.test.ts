@@ -44,6 +44,32 @@ describe('agenda de K-pop', () => {
     for (const a of bars) for (const b of bars) if (a !== b && a.lane === b.lane) expect(a.from + a.size <= b.from || b.from + b.size <= a.from).toBe(true);
     expect(K.bars(list, '2027-01-10', '2027-01-16').find((b) => b.item.id === 'jxj-01-08')).toMatchObject({ from: 0, size: 1, came: true, goes: false });
   });
+  it('separa utts de grupos e liga cada um ao seu grupo', () => {
+    const s = (kpop?: object) => settingsOf(kpop ? put(new Map(), A.saveSettings(new Map(), c, { kpop })) : new Map());
+    const f = K.following(s());
+    expect(f.utts).toHaveLength(21); expect(f.groups).toHaveLength(17);
+    expect([...f.utts, ...f.groups].sort()).toEqual([...K.ARTISTS].sort());
+    expect(f.utts).toEqual(expect.arrayContaining(['V', 'G-Dragon', 'Changmin (Q)'])); expect(f.groups).toEqual(expect.arrayContaining(['EXO-CBX', 'NCT WISH']));
+    expect([K.groupOf('V'), K.groupOf('G-Dragon'), K.groupOf('Jake'), K.groupOf('ENHYPEN'), K.groupOf('EVAN'), K.groupOf('Xiumin')]).toEqual(['BTS', 'solo', 'ENHYPEN', undefined, 'solo', 'EXO-CBX']);
+    expect(K.following(s({ off: ['Jake'] })).utts).not.toContain('Jake');
+    expect(K.following(s({ groups: 'ikon, evan', utts: 'jinhwan, Alguém' }))).toEqual({ groups: ['iKON', 'EVAN'], utts: ['Jinhwan', 'Alguém'] });
+  });
+  it('a data do grupo vale para o utt, a de outro integrante não', () => {
+    const list = K.kpopItems(new Map()), of = (a: string) => list.filter((i) => K.isOf(i, a)).map((i) => i.id);
+    const jay = K.nearest(list, 'Jay', T)!;
+    expect(jay).toMatchObject({ act: 'ENHYPEN', city: 'Jacarta' }); expect(K.withGroup(jay, 'Jay')).toBe(true);
+    expect(of('Mingyu').some((id) => id.startsWith('jxj'))).toBe(false); expect(of('SEVENTEEN')).toContain('jxj-01-08');
+    expect(K.nearest(list, 'Changmin (Q)', T)).toMatchObject({ act: 'Q', day: '2027-01-16' });
+    expect(K.nearest(list, 'V', T)).toMatchObject({ act: 'BTS' });
+    expect(list.filter((i) => i.type === 'bday' && K.isOf(i, 'Jay')).every((i) => i.who[0] === 'Jay')).toBe(true);
+    expect(K.sideOf(list.find((i) => i.act === 'Minho')!)).toBe('SHINee'); expect(K.sideOf(jay)).toBeUndefined();
+  });
+  it('junta as cidades de uma turnê em uma coisa só', () => {
+    const list = K.upcoming(K.kpopItems(new Map()), T), all = K.tours(list), atz = all.filter((t) => t.item.name === 'ZERO TO ALL');
+    expect(atz).toHaveLength(1); expect(atz[0].item.city).toBe('Incheon'); expect(atz[0].stops.length).toBeGreaterThan(5);
+    expect(all.flatMap((t) => t.stops)).toHaveLength(list.length);
+    expect(K.stopsOf(list, atz[0].item, T)).toEqual(atz[0].stops);
+  });
   it('esconde só quando nenhum artista da data interessa', () => {
     const ids = (off: string[]) => K.kpopItems(put(new Map(), A.saveSettings(new Map(), c, { kpop: { off } }))).map((i) => i.id);
     expect(ids(['Hyunjin'])).toContain('mag-hyunjin-esquire');
