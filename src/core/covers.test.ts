@@ -3,7 +3,7 @@ import { blend, fromOpenLibrary, fromSteam, fromTvmaze, fromWiki, sure } from '.
 
 it('capas: lê cada fonte e ignora o que veio sem imagem', () => {
   expect(fromOpenLibrary({ docs: [{ title: 'Lua', cover_i: 7, author_name: ['Ana'] }, { title: 'Sem capa' }] })).toMatchObject([{ title: 'Lua', by: 'Ana', image: 'https://covers.openlibrary.org/b/id/7-L.jpg' }]);
-  expect(fromWiki({ query: { pages: { 1: { title: 'Atriz', index: 1, thumbnail: { source: 'https://a.example/a.jpg' } }, 2: { title: 'Lua (filme)', index: 2, thumbnail: { source: 'https://a.example/l.jpg' } }, 3: { title: 'Lua', index: 3 } } } }, 'lua').map((h) => h.title)).toEqual(['Lua']);
+  expect(fromWiki({ query: { pages: { 1: { title: 'Atriz', index: 1, thumbnail: { source: 'https://a.example/a.jpg' } }, 2: { title: 'Lua (filme)', index: 2, thumbnail: { source: 'https://a.example/l.jpg' } }, 3: { title: 'Lua', index: 3 }, 4: { title: 'Moon', index: 4, thumbnail: { source: 'https://u.example/wikipedia/pt/m.jpg', width: 200, height: 300 } } } } }, 'lua').map((h) => h.title)).toEqual(['Lua', 'Moon']);
   expect(fromTvmaze([{ show: { name: 'Mar', image: { original: 'http://b.example/m.jpg' } } }, { show: { name: 'Nada', image: null } }])).toMatchObject([{ title: 'Mar', image: 'https://b.example/m.jpg' }]);
   expect(fromSteam({ items: [{ id: 3, name: 'Sol' }, { name: 'x' }] })).toEqual([{ id: 3, title: 'Sol' }]);
   expect([fromWiki(undefined, 'x'), fromTvmaze({}), fromOpenLibrary({ docs: 'x' })]).toEqual([[], [], []]);
