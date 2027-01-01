@@ -1,6 +1,7 @@
 import type { Change, Ctx } from './actions';
 import { addDays, addMonths, type Day } from './dates';
 import { all, get, type CreditCard, type Db, type Invoice, type Money } from './model';
+import { sameBuy } from './bank';
 import { account, dueOn, guessCategory, invoiceId, newMoney, parseCents, shiftMonth } from './money';
 
 /** Faturas em CSV do Nubank: colunas date, title e amount, com o vencimento no nome do arquivo. */
@@ -79,6 +80,8 @@ export function planStatements(db: Db, c: Ctx, card: CreditCard, files: Statemen
   for (const m of all(db, 'money')) if (m.cardId === card.id && m.src) pool.set(m.src.key, [...(pool.get(m.src.key) ?? []), m]);
   const changed = new Map<string, Money>();
   const fresh = new Set<string>();
+  // Compras que chegaram antes pelo aviso do banco: a fatura as completa, sem criar outra.
+  const early = all(db, 'money').filter((m) => m.cardId === card.id && m.notice && !m.src);
   const bills = list.map((f): PlanBill => {
     const month = monthOf(card, f.due);
     const used = new Set<string>();
@@ -103,6 +106,13 @@ export function planStatements(db: Db, c: Ctx, card: CreditCard, files: Statemen
         if (next.skip !== old.skip || next.cents !== old.cents) { pool.set(key, group.map((m) => (m.id === old.id ? next : m))); changed.set(old.id, next); }
         continue;
       }
+      const bought = addMonths(r.date, 1 - r.n), known = sameBuy(early, r.cents < 0 ? 'in' : 'out', Math.abs(r.cents), r.of, bought);
+      if (known) {
+        early.splice(early.indexOf(known), 1);
+        const next: Money = { ...known, times: r.of > 1 ? r.of : undefined, bill: start, skip: r.n - 1 || undefined, src: { key, cents: r.cents }, category: known.category ?? kindOf(r.title) };
+        used.add(known.id); changed.set(known.id, next); pool.set(key, [...group, next]);
+        continue;
+      }
       const title = niceTitle(r.title);
       const m: Money = {
         ...newMoney(c, { title, cents: Math.abs(r.cents) * r.of, flow: r.cents < 0 ? 'in' : 'out', date: addMonths(r.date, 1 - r.n), cardId: card.id, times: r.of > 1 ? r.of : undefined, category: r.cents < 0 ? undefined : guessCategory(db, title) ?? kindOf(r.title) }),
@@ -113,8 +123,8 @@ export function planStatements(db: Db, c: Ctx, card: CreditCard, files: Statemen
     }
     // Pagamento até o vencimento anterior é da fatura anterior. Depois disso, foi adiantado para esta.
     const before = dueOn(card, shiftMonth(month, -1));
-    const early = f.payments.filter((p) => p.date > before);
-    return { month, due: f.due, total: f.rows.reduce((n, r) => n + r.cents, 0), count: f.rows.length, fresh: count, early: early.reduce((n, p) => n + p.cents, 0), earlyOn: early.map((p) => p.date).sort().at(-1), past: f.due < c.today };
+    const paidEarly = f.payments.filter((p) => p.date > before);
+    return { month, due: f.due, total: f.rows.reduce((n, r) => n + r.cents, 0), count: f.rows.length, fresh: count, early: paidEarly.reduce((n, p) => n + p.cents, 0), earlyOn: paidEarly.map((p) => p.date).sort().at(-1), past: f.due < c.today };
   });
   return { recs: [...changed.values()], bills, fresh: fresh.size };
 }

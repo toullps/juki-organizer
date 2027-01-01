@@ -138,6 +138,7 @@ function Compose() {
   const { us, name } = useUs();
   const store = useStore();
   const [text, set] = useState('');
+  const quick = useLocation().search === '?novo=1';
   const [photo, setPhoto] = useState<string>();
   const [card, setCard] = useState<UsCard>();
   const [music, setMusic] = useState(false);
@@ -155,7 +156,7 @@ function Compose() {
     set(''); setPhoto(undefined); setCard(undefined); setPin(false); setImportant(false); setMore(false); setDay('');
   };
   return <form className="card us-compose" onSubmit={send}>
-    <div className="us-write"><Face mine /><textarea aria-label="Deixar algo aqui" placeholder={name === 'a outra conta' ? 'Deixar algo aqui' : `Mostre algo para ${name}`} rows={ready ? 3 : 1} maxLength={4000} value={text} onChange={(e) => set(e.target.value)} />{!ready && <><ImageButton label="Foto" icon="foto" onPick={setPhoto} /><button type="button" className="icon-btn" aria-label="Música" title="Música" onClick={() => setMusic(true)}><Icon name="musica" /></button></>}</div>
+    <div className="us-write"><Face mine /><textarea autoFocus={quick} aria-label="Deixar algo aqui" placeholder={name === 'a outra conta' ? 'Deixar algo aqui' : `Mostre algo para ${name}`} rows={ready ? 3 : 1} maxLength={4000} value={text} onChange={(e) => set(e.target.value)} />{!ready && <><ImageButton label="Foto" icon="foto" onPick={setPhoto} /><button type="button" className="icon-btn" aria-label="Música" title="Música" onClick={() => setMusic(true)}><Icon name="musica" /></button></>}</div>
     {photo && <p className="us-shot"><img src={photo} alt="Foto escolhida" /><Button kind="text" onClick={() => setPhoto(undefined)}>tirar</Button></p>}
     {card && <CardView card={card}><button type="button" className="linkish" onClick={() => setCard(undefined)}>Tirar</button></CardView>}
     {more && <><Extras pin={pin} setPin={setPin} important={important} setImportant={setImportant} /><Field label="Abrir só no dia" hint="Até lá, a outra conta sabe que existe, mas não o que é">{(x) => <DateInput id={x} min={addDays(today, 1)} value={day} onPick={setDay} />}</Field></>}

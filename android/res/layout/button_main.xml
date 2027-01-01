@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row" android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1" android:padding="3dp"><TextView android:id="@+id/text" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/chip_on" android:maxLines="1" android:textColor="@color/white" android:textSize="13sp" /></FrameLayout>

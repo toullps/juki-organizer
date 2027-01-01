@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ground">#120D0E</color><color name="raised">#2A1D1F</color><color name="ink">#F1E9E9</color><color name="soft">#A99698</color><color name="red">#B3202F</color><color name="white">#FFFFFF</color>
+    <style name="Juki" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item><item name="android:colorAccent">#E0515F</item><item name="android:statusBarColor">@color/ground</item><item name="android:navigationBarColor">@color/ground</item>
+    </style>
+    <style name="Juki.Dialog" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/card</item><item name="android:colorAccent">#E0515F</item><item name="android:windowMinWidthMinor">92%</item><item name="android:windowMinWidthMajor">70%</item>
+    </style>
+</resources>
