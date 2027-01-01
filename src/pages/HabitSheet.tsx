@@ -1,12 +1,12 @@
 import * as A from '../core/actions';
 import { TONE_NAMES } from '../core/category';
 import { addDays, longDay, range, weekStart, WEEKDAYS, weekday } from '../core/dates';
-import { habitCounts, habitDue, logOf } from '../core/items';
+import { habitCounts, habitDue, habits, logOf } from '../core/items';
 import { get, type Habit } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
-import { usePatch } from '../app/ui';
-import { GOTH_NAMES, habitFacts, habitTone } from '../core/meter';
+import { usePatch, useUi } from '../app/ui';
+import { faceOf, families, GOTH_NAMES, habitFacts, habitTone } from '../core/meter';
 import { AutoText, Button, Field, Icon, Pick, Sheet } from '../ui/kit';
 import { HABIT_ICONS, lookOf } from '../ui/look-habit';
 import { RuleEditor, TimesBox } from './parts';
@@ -17,21 +17,26 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   const db = useDb();
   const store = useStore();
   const patch = usePatch();
+  const ui = useUi();
   const { today } = useNow();
   const { areas, palette } = useSettings(), goth = palette === 'gotico';
   const h = get(db, 'habit', id);
   if (!h) return null;
   const save = (f: Partial<Habit>, m?: string) => patch('habit', id, f, m);
+  const fam = families(habits(db).filter((x) => !x.paused)).find((f) => f.parts.length > 1 && f.parts.some((x) => x.id === id)), face = fam ? faceOf(fam) : h;
+  /** Cor e desenho valem para todas as horas do mesmo hábito. */
+  const paint = (f: Partial<Habit>) => store.run((d) => (fam?.parts ?? [h]).flatMap((x) => { const r = get(d, 'habit', x.id); return r ? [{ ...r, ...f }] : []; }));
   const from = addDays(weekStart(today), -21);
   const days = range(from, addDays(weekStart(today), 6));
   const done = days.filter((d) => habitCounts(logOf(db, id, d))).length;
-  const tone = habitTone(h, goth);
+  const tone = habitTone(face, goth);
   const facts = habitFacts(db, h, today), row = facts.row;
   const numbers: [string, string][] = [[String(facts.month), 'neste mês'], [String(facts.total), 'ao todo'], [String(row), 'em sequência'], [String(facts.best), 'maior sequência']];
   const resting = logOf(db, id, today)?.level === 'rest';
   return (
     <Sheet title="Hábito" onClose={onClose}>
       <div className="stack">
+        {fam && <Pick label="Hora do dia" value={id} options={fam.parts.map((x, i) => [x.id, fam.whens[i]] as const)} onPick={(to) => to && ui.habit(to)} />}
         <AutoText className="big" aria-label="Nome" required value={h.name} onSave={(name) => save({ name })} />
         <div className="meter-facts">{numbers.map(([n, t]) => <p key={t}><b>{n}</b><small>{t}</small></p>)}</div>
         <Field label="Versão mínima" hint="O menor jeito de fazer. Conta igual.">{(x) => <AutoText id={x} placeholder="Ex.: 30 segundos" value={h.minimum ?? ''} onSave={(v) => save({ minimum: v.trim() || undefined })} />}</Field>
@@ -53,8 +58,8 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
           <Button onClick={() => save({ paused: !h.paused }, h.paused ? 'Hábito retomado' : 'Hábito em pausa. O histórico fica.')}>{h.paused ? 'Retomar' : 'Pausar'}</Button>
           {row > 1 && <Mandar label="Mandar conquista" card={() => ({ type: 'win', title: h.name, sub: `${row} ${h.rule.freq === 'day' && h.rule.every === 1 ? 'dias seguidos' : 'vezes seguidas'}` })} />}
         </div>
-        <Field label="Cor">{() => <div className="paints start tones">{(goth ? GOTH_NAMES : TONE_NAMES).map((n, t) => <button type="button" key={t} className={`m${t}`} aria-label={n} aria-pressed={tone === t} onClick={() => save({ tone: t })} />)}</div>}</Field>
-        <Field label="Desenho">{() => <div className={`habit-icons m${tone}`} role="group" aria-label="Desenho">{HABIT_ICONS.map(([id, n]) => <button type="button" key={id} aria-label={n} title={n} aria-pressed={lookOf(h) === id} onClick={() => save({ icon: id })}><Icon name={id} /></button>)}</div>}</Field>
+        <Field label="Cor">{() => <div className="paints start tones">{(goth ? GOTH_NAMES : TONE_NAMES).map((n, t) => <button type="button" key={t} className={`m${t}`} aria-label={n} aria-pressed={tone === t} onClick={() => paint({ tone: t })} />)}</div>}</Field>
+        <Field label="Desenho">{() => <div className={`habit-icons m${tone}`} role="group" aria-label="Desenho">{HABIT_ICONS.map(([id, n]) => <button type="button" key={id} aria-label={n} title={n} aria-pressed={lookOf(face) === id} onClick={() => paint({ icon: id })}><Icon name={id} /></button>)}</div>}</Field>
         {canTime(h) && <TimesBox of={h} itemKey={h.id} name={h.name} />}
         <details>
           <summary>Mais opções</summary>

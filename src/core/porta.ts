@@ -4,7 +4,7 @@ import { acceptBank, newBank, pendingBank } from './bank';
 import { addDays, longDay, minutesOf, niceTime, range, relativeDay, toDate, WEEKDAYS, weekday, type Day } from './dates';
 import { eventsOn, habitCounts, habits, habitsOn, isLive, itemByKey, itemsOn, logOf, nextEvent } from './items';
 import { active, newMedia, where } from './library';
-import { firstDay, habitFacts, habitTone, meterText } from './meter';
+import { faceOf, facesOf, families, firstDay, habitFacts, habitTone, meterText, onDay } from './meter';
 import { findLink, guessType, restUntil } from './link';
 import { eventOf, kpopItems, labelOf, nameOf, upcoming, whoIn, KNOWN, type Item } from './kpop';
 import { all, get, isApart, settingsOf, type CalEvent, type Db, type Energy, type Habit, type HabitLog, type Rec, type Task } from './model';
@@ -109,7 +109,7 @@ export function sayNight(db: Db, c: Ctx): string {
 /* ---------- marcar ---------- */
 export interface Care { id: string; name: string; done: boolean; amount?: number; target?: number; tone: number; icon?: string }
 const careFrom = (db: Db, c: Ctx, h: Habit, goth: boolean): Care => { const l = logOf(db, h.id, c.today); return { id: h.id, name: h.name, tone: habitTone(h, goth), icon: h.icon, done: (h.target ?? 1) > 1 ? l?.level === 'full' : habitCounts(l), ...((h.target ?? 1) > 1 ? { amount: l?.amount ?? 0, target: h.target } : {}) }; };
-export const careOf = (db: Db, c: Ctx, goth = false): Care[] => habitsOn(db, c.today).map((h) => careFrom(db, c, h, goth));
+export const careOf = (db: Db, c: Ctx, goth = false): Care[] => { const face = facesOf(habits(db).filter((h) => !h.paused)); return habitsOn(db, c.today).map((h) => careFrom(db, c, face.get(h.id) ?? h, goth)); };
 /** Pelo id ou pelo nome, sem ligar para acento: "agua" acha "Beber água". */
 export function habitBy(db: Db, text: string): Habit | undefined {
   const t = flat(text), list = all(db, 'habit').filter((h) => !h.paused && h.id !== WATER);
@@ -162,11 +162,15 @@ export function withMarks(db: Db, marks: Marks): Db {
   for (const [habitId, days] of Object.entries(marks)) for (const [date, level, amount] of days) { const id = `log:${habitId}:${date}`; if (!out.has(id)) out.set(id, { id, kind: 'habitLog', habitId, date, level, amount: amount ?? undefined, createdAt: date, updatedAt: date }); }
   return out;
 }
-/** Um medidor por hábito, com a mesma cor da página. Sem o histórico do banco, não há o que desenhar. */
+/** Um medidor por hábito, com a mesma cor da página. Em várias horas no dia, o toque marca a próxima que falta. Sem o histórico do banco, não há o que desenhar. */
 export function metersOf(db: Db, c: Ctx, goth: boolean, marks?: Marks) {
   if (!marks) return undefined;
   const full = withMarks(db, marks), list = habits(full).filter((h) => !h.paused).slice(0, 12), first = firstDay(full, list, c.today);
-  return list.map((h) => { const f = habitFacts(full, h, c.today); return { ...careFrom(full, c, h, goth), unit: h.unit, map: meterText(full, h, c.today, first), week: f.week, due: f.weekDue, row: f.row }; });
+  return families(list).map((fam) => {
+    const f = habitFacts(full, fam.parts, c.today), face = faceOf(fam), mine = onDay(full, fam.parts, c.today), cares = mine.map((h) => careFrom(full, c, h, goth)), n = cares.filter((x) => x.done).length;
+    const one = fam.parts.length < 2 ? careFrom(full, c, fam.parts[0], goth) : { id: (cares.find((x) => !x.done) ?? cares[cares.length - 1])?.id ?? fam.id, name: fam.name, tone: habitTone(face, goth), icon: face.icon, done: n > 0 && n === cares.length, ...(cares.length > 1 ? { amount: n, target: cares.length } : {}) };
+    return { ...one, unit: fam.parts.length < 2 ? face.unit : 'hoje', map: meterText(full, fam.parts, c.today, first), week: f.week, due: f.weekDue, row: f.row };
+  });
 }
 export interface UsRaw { name?: string; post?: { id: string; text?: string; photo?: string; card?: string; at: string }; plans?: UsRow[] }
 const kpopLine = (i: Item, today: Day) => ({ who: i.act ?? (i.who[0] ? nameOf(i.who[0]) : ''), name: i.own ? i.title : eventOf(i), when: relativeDay(i.day < today ? today : i.day, today), time: i.time ? niceTime(i.time) : undefined, day: i.day });

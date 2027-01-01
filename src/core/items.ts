@@ -125,6 +125,8 @@ export function nextEvent(db: Db, today: Day, time: string, horizon = 60): { eve
 export const logId = (habitId: string, date: Day) => `log:${habitId}:${date}`;
 export const logOf = (db: Db, habitId: string, date: Day): HabitLog | undefined => get(db, 'habitLog', logId(habitId, date));
 export const habitDue = (h: Habit, day: Day) => !h.paused && occursOn(h.rule, h.start, day);
+/** Com botões de mais e menos. "1 vez por dia" é só marcar. */
+export const counted = (h: Habit) => (h.target ?? 1) > 1;
 export const habitCounts = (l?: HabitLog) => l?.level === 'minimum' || l?.level === 'full';
 export const habits = (db: Db): Habit[] => { const apart = waterFirst(db); return all(db, 'habit').filter((h) => h.id !== WATER && !(apart && isWaterHabit(h))).sort((a, b) => a.order - b.order); };
 export const habitsOn = (db: Db, day: Day): Habit[] => habits(db).filter((h) => (habitDue(h, day) && !tripOn(db, day)) || habitCounts(logOf(db, h.id, day)));
