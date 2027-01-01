@@ -2,7 +2,7 @@ import * as A from '../core/actions';
 import { guessArea, usedAreas } from '../core/category';
 import { addDays, daysBetween, niceTime, relativeDay } from '../core/dates';
 import { eventCard, instant } from '../core/us';
-import { lastDay } from '../core/items';
+import { lastDay, leaveAt } from '../core/items';
 import { get, isApart, type CalEvent } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
@@ -12,6 +12,7 @@ import { RemindField, RuleEditor } from './parts';
 import { Mandar } from './Mandar';
 import { VerJunto } from './UsJuntos';
 
+const TRAVEL = [10, 15, 20, 30, 45, 60, 75, 90, 120, 180];
 export function EventSheet({ id, onClose }: { id: string; onClose: () => void }) {
   const store = useStore();
   const patch = usePatch();
@@ -20,6 +21,7 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
   const { remind } = useSettings();
   const { today } = useNow();
   if (!e) return null;
+  const leave = leaveAt(e);
   const save = (f: Partial<CalEvent>) => patch('event', id, f);
   return (
     <Sheet title={e.block ? 'Período reservado' : 'Compromisso'} onClose={onClose}>
@@ -33,7 +35,9 @@ export function EventSheet({ id, onClose }: { id: string; onClose: () => void })
           <Field label="Começa">{(x) => <input id={x} type="time" value={e.time ?? ''} onChange={(v) => save({ time: v.target.value || undefined })} />}</Field>
           <Field label="Termina">{(x) => <input id={x} type="time" min={e.time} value={e.endTime ?? ''} onChange={(v) => save({ endTime: v.target.value || undefined })} />}</Field>
         </div>
-        {e.time && !e.block && <RemindField value={e.remind} standard={remind.before} onPick={(r) => save({ remind: r })} />}
+        {e.time && !e.block && <div className="two"><Field label="Tempo de caminho" hint={leave ? `Sair às ${niceTime(leave)}` : undefined}>{(x) => <select id={x} value={e.travel ?? ''} onChange={(v) => save({ travel: Number(v.target.value) || undefined })}><option value="">Sem caminho</option>{TRAVEL.map((n) => <option key={n} value={n}>{n < 60 ? `${n} min` : niceTime(`${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`).replace(/^(\d+)h$/, '$1 h')}</option>)}</select>}</Field>
+          <RemindField value={e.remind} standard={leave ? 'off' : remind.before} onPick={(r) => save({ remind: r })} /></div>}
+        {leave && <p className="fine">O aviso chega às {niceTime(leave)}, na hora de sair.</p>}
         {!isApart(e.area) && <Field label="Área">{() => <Pick label="Área" clearable value={e.area ?? guessArea(db, e.title)} options={usedAreas(db).map((a) => [a, a] as const)} onPick={(area) => save({ area })} />}</Field>}
         <details>
           <summary>Mais opções</summary>

@@ -14,6 +14,7 @@ import { usePhoto } from '../ui/photos';
 import { Board } from './Quadro';
 import { Waiting } from './Lembretes';
 import { UsPins } from './Us';
+import { EmViagem } from './Viagem';
 import { Primeiros } from './Primeiros';
 
 const hello = (time: string) => (time < '05:00' ? 'Boa madrugada' : time < '12:00' ? 'Bom dia' : time < '18:00' ? 'Boa tarde' : 'Boa noite');
@@ -61,6 +62,7 @@ export function Hoje() {
       </header>
       {(asking || !!state?.energy || !!minutes || mode !== 'complete') && <Now energy={energy} mode={mode} minutes={minutes} setMinutes={setMinutes} />}
       <Waiting />
+      <EmViagem />
       <Primeiros />
       <UsPins />
       <Evening />

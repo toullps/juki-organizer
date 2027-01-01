@@ -7,6 +7,7 @@ import { all, get, type CalEvent, type Db, type Sphere, type Topic, type TopicTy
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch, useUi } from '../app/ui';
 import { AutoText, Button, Card, Empty, Field, Pick } from '../ui/kit';
+import { CartoesDe, Revisar } from './Revisao';
 import { PageTitle, StepsEditor, TaskList } from './parts';
 
 const TYPES: Record<Sphere, [TopicType, string][]> = { study: [['subject', 'Matéria'], ['course', 'Curso'], ['skill', 'Habilidade']], work: [['job', 'Projeto'], ['process', 'Processo seletivo'], ['skill', 'Habilidade']] };
@@ -40,6 +41,7 @@ export function Topicos({ sphere }: { sphere: Sphere }) {
       <PageTitle icon={sphere === 'study' ? 'estudos' : 'trabalho'} title={sphere === 'study' ? 'Estudos' : 'Trabalho'} />
       <Card><form className="stack tight" onSubmit={add}><Pick label="Tipo" value={type} options={TYPES[sphere]} onPick={(v) => v && setType(v)} /><div className="quick solo"><span aria-hidden="true">+</span><input aria-label="Nome" placeholder={sphere === 'study' ? 'Nome da matéria ou curso' : 'Nome do projeto ou vaga'} value={text} onChange={(e) => set(e.target.value)} />{text.trim() && <Button kind="main" type="submit">Pôr</Button>}</div></form></Card>
       <div className="columns">
+        {sphere === 'study' && <Revisar />}
         {open.length > 0 && <Card title="Em andamento" icon={sphere === 'study' ? 'estudos' : 'trabalho'}><ul className="rows">{open.map(row)}</ul></Card>}
         {items.length + events.length > 0 && <Card title="Próximas coisas" icon="agenda">{events.length > 0 && <Events list={events} onOpen={ui.event} today={today} />}{items.length > 0 && <TaskList items={items.slice(0, 8)} showDay />}</Card>}
         <Wins sphere={sphere} />
@@ -98,6 +100,7 @@ export function Topico({ sphere }: { sphere: Sphere }) {
         <Card title={sphere === 'study' ? 'Aulas e encontros' : 'Reuniões'} icon="agenda">{events.length ? <Events list={events} onOpen={ui.event} today={today} /> : <p className="fine blank">Nada marcado.</p>}<Button onClick={() => ui.capture({ to: 'event', topicId: id })}>+ {sphere === 'study' ? 'Aula' : 'Reunião'}</Button></Card>
         <Card title={t.type === 'process' ? 'Fases' : 'Etapas'}><StepsEditor label="Etapa" steps={t.stages} onToggle={(s) => save({ stages: t.stages.map((x) => (x.id === s ? { ...x, done: !x.done } : x)) })} onChange={(stages) => save({ stages })} /></Card>
         <Card title="Anotações" icon="nota">{notes.map((n) => <AutoText key={n.id} multiline aria-label="Anotação" value={n.text} onSave={(text) => patch('note', n.id, { text })} />)}<Button onClick={() => store.run((_, c) => [{ ...A.newNote(c, ''), topicId: id }])}>+ Anotação</Button></Card>
+        {sphere === 'study' && <CartoesDe topicId={id} />}
         <Wins sphere={sphere} topicId={id} />
       </div>
       <details className="card"><summary>Mais opções</summary><div className="stack">

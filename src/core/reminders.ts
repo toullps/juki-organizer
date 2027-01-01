@@ -1,7 +1,7 @@
 import { completeTask, moveItem, setHabit, type Change, type Ctx } from './actions';
 import { addDays, niceTime, range, toDate, toDay, clock, type Day } from './dates';
 import { worksOn } from './folgas';
-import { deadlinesOn, eventsOn, habitCounts, habitsOn, isLive, itemByKey, itemsOn, logOf, projectDeadlinesOn } from './items';
+import { deadlinesOn, eventsOn, leaveAt, habitCounts, habitsOn, isLive, itemByKey, itemsOn, logOf, projectDeadlinesOn } from './items';
 import { releasesOn } from './library';
 import { brl, pendingBills, pendingLines } from './money';
 import { get, settingsOf, type Db, type Settings } from './model';
@@ -61,7 +61,10 @@ export function notices(db: Db, from: Day, to: Day): Notice[] {
   for (const day of range(from, to)) {
     if (r.summary) add({ ref: `resumo|${day}`, kind: 'summary', at: when(day, r.summaryAt), title: 'Seu dia', body: daySummary(db, day, from) }, true);
     if (r.events) for (const e of eventsOn(db, day, true)) {
-      const before = e.remind ?? r.before;
+      const leave = e.block || (!e.rule && e.date !== day) ? undefined : leaveAt(e);
+      if (leave) add({ ref: `leave|${e.id}|${day}|${e.time}`, kind: 'event', at: when(day, leave), title: e.title, body: `Hora de sair. Começa às ${niceTime(e.time!)}` }, true);
+      // A hora de sair toma o lugar do aviso padrão; o escolhido à mão continua.
+      const before = e.remind ?? (leave ? 'off' : r.before);
       // Em vários dias seguidos, só o primeiro avisa.
       if (!e.time || e.block || before === 'off' || (!e.rule && e.date !== day)) continue;
       add({ ref: `event|${e.id}|${day}|${e.time}`, kind: 'event', at: plus(when(day, e.time), -before), title: e.title, body: before >= 1440 ? `Amanhã às ${niceTime(e.time)}` : `Hoje às ${niceTime(e.time)}` }, true);
@@ -111,6 +114,9 @@ export function queue(db: Db, now: Date): Queued[] {
       out.push({ id: `${n.ref}#${i}`, at: at.toISOString(), message });
     }
   }
+  // O fim do foco foi pedido agora há pouco, então toca mesmo no silêncio.
+  const f = s.focusEnd;
+  if (f && new Date(f.at) > now) out.push({ id: `foco|${f.at}#0`, at: f.at, message: { title: r.discreet ? 'Organizador' : 'Tempo!', body: r.discreet ? 'Você tem um aviso' : cut(f.title, 240), tag: 'foco', url: `/foco/${encodeURIComponent(f.key)}`, silent: r.silent } });
   return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, LIMIT);
 }
 const eventStart = (ref: string) => { const [, , day, time] = ref.split('|'); return when(day, time); };
@@ -125,6 +131,7 @@ export function noticeOf(db: Db, ref: string): { kind: NoticeKind; title: string
   const [type, id, day, time] = ref.split('|');
   if (type === 'task') { const i = itemByKey(db, id); return i && { kind: 'task', id, title: i.task.title, body: time ? `Marcada para ${niceTime(time)}` : '', open: !i.done && isLive(i.task) }; }
   if (type === 'event') { const e = get(db, 'event', id); return e && { kind: 'event', id, title: e.title, body: time ? `Às ${niceTime(time)}` : '', open: true }; }
+  if (type === 'leave') { const e = get(db, 'event', id); return e && { kind: 'event', id, title: e.title, body: time ? `Hora de sair. Começa às ${niceTime(time)}` : '', open: true }; }
   if (type === 'habit') { const h = get(db, 'habit', id); return h && { kind: 'habit', id, title: h.name, body: h.minimum ? `${h.minimum} já conta` : '', open: !habitCounts(logOf(db, id, day)) }; }
   if (type === 'deadline') { const t = get(db, 'task', id); return t && { kind: 'deadline', id, title: t.title, body: 'O prazo é amanhã', open: isLive(t) }; }
   if (type === 'project') { const p = get(db, 'project', id); return p && { kind: 'deadline', id, title: p.name, body: 'O prazo do projeto está perto', open: p.status !== 'done' }; }

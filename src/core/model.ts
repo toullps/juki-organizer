@@ -112,6 +112,8 @@ export interface CalEvent extends Base {
   endTime?: string;
   note?: string;
   rule?: Rule;
+  /** Minutos de caminho até lá. Com eles, o aviso vem na hora de sair. */
+  travel?: number;
   /** Dias em que a repetição não acontece. */
   skip?: Day[];
   topicId?: string;
@@ -320,6 +322,10 @@ export type Sphere = 'study' | 'work';
 export type TopicType = 'subject' | 'course' | 'skill' | 'job' | 'process';
 /** Matéria, curso, habilidade, projeto profissional ou processo seletivo. */
 export interface Topic extends Base { kind: 'topic'; sphere: Sphere; type: TopicType; name: string; status: 'open' | 'paused' | 'done'; stages: Step[]; link?: string; place?: string; note?: string }
+/** Cartão de revisão: uma pergunta e a resposta. `box` conta os acertos seguidos. */
+export interface Flash extends Base { kind: 'flash'; topicId: string; front: string; back: string; box: number; due: Day; last?: Day }
+/** Item da coleção de K-pop: o que tem ou o que procura. Sem `member`, é do grupo todo. */
+export interface Piece extends Base { kind: 'piece'; group: string; member?: string; title: string; type: 'album' | 'card' | 'other'; have: boolean; image?: string; wishId?: string }
 export interface Win extends Base { kind: 'win'; sphere: Sphere; text: string; date: Day; topicId?: string }
 export type Period = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export interface Review extends Base { kind: 'review'; period: Period; start: Day; text?: string; feel?: number; done?: boolean }
@@ -365,6 +371,12 @@ export interface Settings extends Base {
   workNote?: { text: string; at: string };
   /** O timer ligado agora: de quem é, em que dia e desde quando. */
   timer?: { of: string; key: string; date: Day; at: string };
+  /** Sessão de foco em andamento, para o celular avisar quando o tempo acabar. */
+  focusEnd?: { key: string; title: string; at: string };
+  /** Listas de etapas para usar de novo. */
+  packs?: { id: string; name: string; steps: string[] }[];
+  /** Viagens: hábitos e rotinas da casa ficam em pausa nesses dias. */
+  trips?: { from: Day; to: Day }[];
   /** Quanto quer gastar por mês com a wishlist, em centavos. */
   wishCap?: number;
   /** O que a pessoa escondeu da agenda. */
@@ -410,7 +422,7 @@ export interface Widget {
   links?: { name: string; url: string }[];
 }
 export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings | Photo
-  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review | Nudge | Bank;
+  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review | Nudge | Bank | Flash | Piece;
 export type Kind = Rec['kind'];
 export type Of<K extends Kind> = Extract<Rec, { kind: K }>;
 export type Db = ReadonlyMap<string, Rec>;
