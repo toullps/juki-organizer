@@ -91,6 +91,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
       </div></Card>
       <Themes />
       <Card title="Lembretes" action={<Link className="btn text" to="/lembretes">abrir</Link>}><p>{s.remind.on ? `Ligados.${s.remind.summary ? ` Resumo às ${niceTime(s.remind.summaryAt)}.` : ''}` : 'Desligados. Ligue no aparelho onde quer receber.'}</p></Card>
+      <Card title="Celular" action={<Link className="btn text" to="/celular">abrir</Link>}><p>Atalhos, widgets, avisos do banco e a agenda no calendário do celular.</p></Card>
       <Card title="Fotos"><div className="stack">
         <PhotoPicker slot="topo" label="Capa da tela Hoje" />
         <PhotoPicker slot="menu" label="Fotinha do menu" />

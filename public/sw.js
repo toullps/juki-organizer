@@ -1,5 +1,5 @@
 // Deixa o app abrir sem internet. Os dados ficam no IndexedDB, não aqui.
-const CACHE = 'organizador-2027-v2';
+const CACHE = 'organizador-2027-v2', SHARED = 'juki-compartilhado';
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE);
@@ -17,16 +17,31 @@ self.addEventListener('install', (e) => {
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== CACHE && k !== SHARED) await caches.delete(k);
     await self.clients.claim();
   })());
 });
+// Menu Compartilhar do Android: guarda o que chegou neste aparelho e abre a página que pergunta onde pôr.
+async function shared(request) {
+  try {
+    const form = await request.formData(), box = await caches.open(SHARED);
+    await Promise.all([box.delete('/texto'), box.delete('/foto')]);
+    const words = [...new Set(['title', 'text', 'url'].map((k) => String(form.get(k) || '').trim()).filter(Boolean))];
+    const text = words.filter((w, i) => !words.some((x, j) => j !== i && x.includes(w))).join('\n').slice(0, 20000);
+    const photo = form.getAll('photo').find((f) => f instanceof File && f.size > 0 && f.type.startsWith('image/'));
+    if (text) await box.put('/texto', new Response(text));
+    if (photo) await box.put('/foto', new Response(photo, { headers: { 'Content-Type': photo.type } }));
+  } catch { /* abre a página mesmo assim, e ela explica */ }
+  return Response.redirect('/compartilhar', 303);
+}
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === 'POST' && url.origin === location.origin && url.pathname === '/compartilhar') { e.respondWith(shared(e.request)); return; }
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).then((r) => {
-      if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); }
+      // Um arquivo baixado pelo endereço não pode virar a página guardada.
+      if (r.ok && /html/.test(r.headers.get('content-type') || '')) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('/', copy)); }
       return r;
     }).catch(() => caches.match('/', { ignoreVary: true })));
     return;
