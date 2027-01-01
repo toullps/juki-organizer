@@ -16,9 +16,9 @@ const size = (t: string) => { pen ??= document.createElement('canvas').getContex
 /** Tamanho da lombada, em rem. Nome comprido tira os enfeites primeiro e só depois engrossa. */
 export function spineSize(m: Media, book: number) {
   const kind = kindOf(m), n = mixed(`${m.title}.`), tall = book * (kind === 'disc' ? 0.68 : 0.88 + (n % 5) * 0.025);
-  const split = ([top, foot]: [number, number]) => { const room = tall - top - foot - (kind === 'show' ? 1.3 : 0.8); return { top, foot, lines: spineLines(m.title, room, 5, size), tight: m.title.split(/\s+/).some((w) => size(w) > room) }; };
-  const full = split(ENDS[kind]), bare = full.tight || full.lines.length > 2, got = bare ? split([0.9, 0.5]) : full;
-  return { kind, tall, ...got, bare, wide: got.lines.length * 1.07 + 1.15 + ((n >>> 4) % 4) * 0.12 };
+  const split = ([top, foot]: [number, number]) => { const room = tall - top - foot - (kind === 'show' ? 0.85 : kind === 'fic' ? 1.2 : 0.5); return { top, foot, lines: spineLines(m.title, room, 5, size), tight: m.title.split(/\s+/).some((w) => size(w) > room) }; };
+  const full = split(ENDS[kind]), bare = full.tight || full.lines.length > 2, small = split([0.9, 0.5]), got = !bare ? full : small.tight ? split([0.4, 0.2]) : small;
+  return { kind, tall, ...got, bare, wide: got.lines.length * 1.07 + (kind === 'show' ? 1.65 : 1.15) + ((n >>> 4) % 4) * 0.12 };
 }
 
 // As cores de cada capa são lidas uma vez só por visita.
