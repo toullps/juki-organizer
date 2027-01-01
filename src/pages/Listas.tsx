@@ -1,52 +1,14 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import * as A from '../core/actions';
-import { addDays } from '../core/dates';
 import { fits, starter } from '../core/daily';
-import { isLive, itemsOn, nextItem, nextStep, taskView, type TaskView } from '../core/items';
+import { isLive, itemsOn, nextItem, nextStep } from '../core/items';
 import { all, type Rule } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useStore } from '../app/store';
 import { useUi } from '../app/ui';
-import { plain } from '../core/search';
-import { Button, Card, Icon, Pick, useNarrow } from '../ui/kit';
-import { QuickAdd } from './Cartoes';
-import { Packs } from './Prontas';
+import { Button, Card } from '../ui/kit';
 import { EmViagem } from './Viagem';
 import { PageTitle, TaskList } from './parts';
-
-
-const VIEWS: [TaskView, string][] = [['today', 'Hoje'], ['tomorrow', 'Amanhã'], ['week', '7 dias'], ['next', 'Próximas'], ['undated', 'Sem data'], ['doing', 'Em andamento'], ['review', 'Para rever'], ['done', 'Feitas'], ['archived', 'Arquivadas']];
-const NOTHING: Record<TaskView, string> = {
-  today: 'Nada marcado para hoje.', tomorrow: 'Amanhã está livre.', week: 'Os próximos dias estão livres.', next: 'Nada agendado mais para a frente.', undated: 'Nenhuma tarefa sem data.',
-  doing: 'Nada começado no momento.', review: 'Nada para rever.', done: 'As tarefas feitas aparecem aqui.', archived: 'Nada arquivado.',
-};
-export function Tarefas() {
-  const db = useDb();
-  const ui = useUi();
-  const { today } = useNow();
-  const [view, setView] = useState<TaskView>('today');
-  const [q, setQ] = useState('');
-  const [limit, setLimit] = useState(50);
-  const phone = useNarrow();
-  const [finding, setFinding] = useState(false);
-  const find = plain(q.trim());
-  const items = find ? all(db, 'task').filter((t) => plain(t.title).includes(find)).map((t) => nextItem(db, t, today) ?? { key: t.id, task: t, day: t.date, done: false }) : taskView(db, view, today);
-  return (
-    <>
-      <PageTitle icon="tarefas" title="Tarefas">{phone ? <button type="button" className="icon-btn" aria-label="Buscar tarefa" aria-expanded={finding} onClick={() => { setFinding(!finding); setQ(''); }}><Icon name="busca" /></button> : <Button kind="main" onClick={() => ui.capture({ to: 'task', date: view === 'today' ? today : undefined })}>+ Tarefa</Button>}</PageTitle>
-      {(!phone || finding) && <input type="search" autoFocus={phone} aria-label="Buscar tarefa" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}
-      {!find && <Pick className="strip" label="Ver tarefas" value={view} options={VIEWS} onPick={(v) => { setView(v ?? 'today'); setLimit(50); }} />}
-      <Card>
-        {items.length ? <TaskList items={items.slice(0, limit)} showDay={!!find || !['today', 'tomorrow'].includes(view)} star={view === 'today' && !find} /> : <p className="fine">{find ? 'Nenhuma tarefa com esse nome.' : NOTHING[view]}</p>}
-        {phone && !find && (view === 'today' || view === 'tomorrow') && <QuickAdd key={view} today={today} day={view === 'today' ? today : addDays(today, 1)} />}
-        {items.length > limit && <Button kind="text" onClick={() => setLimit(limit + 50)}>Ver mais</Button>}
-        {view === 'review' && !find && items.length > 0 && <Link to="/retorno">Rever em conjunto</Link>}
-      </Card>
-      {!find && <Packs />}
-    </>
-  );
-}
 
 const week = (d: number): Rule => ({ freq: 'week', every: 1, weekdays: [d] });
 /** Na ordem da semana: uma coisa principal por dia. As que não são da casa levam a própria área. */
