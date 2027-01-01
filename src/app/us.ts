@@ -1,3 +1,4 @@
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { makeCtx, saveSettings } from '../core/actions';
 import { settingsOf } from '../core/model';
@@ -5,6 +6,7 @@ import { artistsOf, ownList } from '../core/kpop';
 import type { Play } from '../core/listens';
 import { brl } from '../core/money';
 import { photoOk } from '../core/photo';
+import { newsOf, type News } from '../core/news';
 import { linked, pairing, rowUpkeep, type Pairs } from '../core/lists';
 import { EMPTY, merge, planEvents, upkeep, type Data, type Person, type UsKind, type UsRow, type UsSnap } from '../core/us';
 import { cloud } from '../data/cloud';
@@ -12,6 +14,9 @@ import { useStore, type Store } from './store';
 
 interface Pic { id: string; data: string }
 export interface UsView extends UsSnap { offline: boolean }
+export type Fresh = News & { id: number };
+/** Uma mexida no mesmo lugar só avisa de novo depois deste tempo. */
+const CALM = 5 * 60_000;
 type Extra = Partial<Pick<UsRow, 'openAt' | 'parent' | 'ep'>>;
 const rpc = async (name: string, args?: object) => { const { data, error } = await cloud!.rpc(name, args); if (error) throw error; return data as unknown; };
 const noted = new Map<number, { at: number; got: Promise<Play[] | undefined> }>();
@@ -39,7 +44,48 @@ export class Us {
   private saving: Promise<unknown> = Promise.resolve();
   private photos = new Map<string, Promise<string | undefined>>();
   private wanted = new Map<string, (d?: string) => void>();
+  /** Novidades da outra pessoa, à espera de aparecer na tela. */
+  private news: Fresh[] = [];
+  private told = new Map<string, number>();
+  private based = false;
+  private count = 0;
+  private live?: RealtimeChannel;
+  private ring = false;
   constructor(private store: Store) {}
+  close() { if (this.live) void cloud!.removeChannel(this.live); this.live = undefined; }
+
+  fresh = () => this.news;
+  seen = (id: number) => { this.news = this.news.filter((n) => n.id !== id); this.listeners.forEach((f) => f()); };
+  clear = () => { this.news = []; this.listeners.forEach((f) => f()); };
+  /** A primeira busca depois de abrir é só o ponto de partida: avisa o que acontece dali em diante. */
+  private notice(was: UsSnap) {
+    const now = this.remote, first = !this.based;
+    this.based = now.state === 'on';
+    if (first || !this.based || now.quiet || was.state !== 'on') return;
+    const at = Date.now(), list = newsOf(was.items, now.items, this.store.local.scope, makeCtx().today).filter((n) => !n.soft || at - (this.told.get(n.key) ?? 0) > CALM);
+    if (!list.length) return;
+    const keys = new Set(list.map((n) => n.key));
+    for (const k of keys) this.told.set(k, at);
+    this.news = [...this.news.filter((n) => !keys.has(n.key)), ...list.map((n) => ({ ...n, id: ++this.count }))].slice(-30);
+  }
+  /** Um toque entre os dois aparelhos, sem conteúdo: só diz que há algo para buscar. */
+  private listen() {
+    const { state, pair } = this.remote;
+    if (state !== 'on' || !pair) return this.close();
+    if (this.live) return;
+    let before = false;
+    const line = (this.live = cloud!.channel(`us:${pair}`));
+    line.on('broadcast', { event: 'novo' }, () => void this.sync()).subscribe((s) => {
+      if (s !== 'SUBSCRIBED') return;
+      if (before) void this.sync(); // a conexão caiu e voltou: pega o que passou
+      before = true;
+      if (this.ring) this.tell();
+    });
+  }
+  private tell() {
+    this.ring = this.live?.state !== 'joined';
+    if (!this.ring) void this.live!.send({ type: 'broadcast', event: 'novo', payload: {} }).catch(() => undefined);
+  }
 
   snapshot = () => this.view;
   subscribe = (f: () => void) => { this.listeners.add(f); return () => { this.listeners.delete(f); }; };
@@ -68,7 +114,7 @@ export class Us {
   private stamp(old?: UsRow) { const now = new Date().toISOString(); return old && old.updatedAt >= now ? new Date(Date.parse(old.updatedAt) + 1).toISOString() : now; }
   put(kind: UsKind, data: Data, extra: Extra = {}, id: string = crypto.randomUUID()): UsRow {
     const old = this.view.items.find((i) => i.id === id), at = this.stamp(old);
-    const row: UsRow = { mine: true, at, total: 0, ...old, ...extra, id, kind, data, updatedAt: at, deleted: false };
+    const row: UsRow = { mine: true, at, total: 0, ...old, ...extra, id, kind, data: (kind === 'plan' || kind === 'item') && data.list !== 'walk' ? { ...data, who: this.store.local.scope } : data, updatedAt: at, deleted: false };
     this.write([row]);
     return row;
   }
@@ -164,11 +210,13 @@ export class Us {
         if (this.remote.state === 'on') {
           try {
             for (const p of pics) try { await rpc('us_photo_put', { photo: p.id, content: p.data }); } catch (e) { if (!refused(e) || /ligação/.test(String((e as Error).message))) throw e; }
-            if (rows.length) await this.push(rows);
+            if (rows.length) { await this.push(rows); this.tell(); }
           } catch (e) { if (!refused(e)) throw e; }
         }
-        const got = (await rpc('us_pull')) as Partial<UsSnap>;
+        const got = (await rpc('us_pull')) as Partial<UsSnap>, was = this.remote;
         this.remote = { ...EMPTY, ...got } as UsSnap;
+        this.notice(was);
+        this.listen();
         await this.store.local.setMeta('us:snap', this.remote);
         if (this.remote.state !== 'on') { if (this.queue.length || this.pics.length || this.photos.size) await this.forget(); }
         else {
@@ -219,6 +267,11 @@ export function useUs(): UsView & { us: Us; name: string; other?: Person | null 
   const { us } = useStore();
   const view = useSyncExternalStore(us.subscribe, us.snapshot);
   return { ...view, us, name: view.other?.name || 'a outra conta' };
+}
+/** O que mostrar agora, do mais antigo para o mais novo. */
+export function useNews(): { news: Fresh[]; us: Us } {
+  const { us } = useStore();
+  return { news: useSyncExternalStore(us.subscribe, us.fresh), us };
 }
 export function useUsPhoto(id?: string): string | undefined {
   const { us } = useStore();

@@ -45,6 +45,7 @@ export class Store {
       refresh().catch(() => undefined);
       window.addEventListener('focus', store.later);
       window.addEventListener('online', store.later);
+      document.addEventListener('visibilitychange', store.back);
       store.timer = window.setInterval(store.later, 60_000);
       // Aviso de mudança feita em outro aparelho (ou no Lume). Os dados vêm pela sincronização normal;
       // a segunda chamada pega o que chegar enquanto a primeira ainda está rodando.
@@ -59,6 +60,8 @@ export class Store {
     this.channel?.close();
     window.removeEventListener('focus', this.later);
     window.removeEventListener('online', this.later);
+    document.removeEventListener('visibilitychange', this.back);
+    this.us.close();
     window.clearInterval(this.timer);
     if (this.live) void cloud!.removeChannel(this.live);
     this.local.close();
@@ -74,6 +77,8 @@ export class Store {
     for (const r of recs) db.set(r.id, r);
     this.set({ db });
   }
+  /** No celular, voltar para o app nem sempre conta como foco. */
+  private back = () => { if (!document.hidden) this.later(); };
   later = () => { void this.syncNow(); void this.us.sync(); };
 
   /** Única porta de escrita: calcula a mudança, mostra na hora, salva e oferece desfazer. */
@@ -84,6 +89,8 @@ export class Store {
     return change;
   }
   private commit(recs: Change): Change {
+    // Gravar nada marcava outra sincronização, que gravava nada de novo, sem parar.
+    if (!recs.length) return recs;
     // Relógios iguais ou atrasados não podem fazer uma edição nova perder para a antiga.
     const stamped = recs.map((r) => {
       const old = this.snap.db.get(r.id)?.updatedAt;
