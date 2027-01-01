@@ -51,8 +51,8 @@ export function Musicas({ nav }: { nav: ReactNode }) {
       <button type="button" className="mu-find" onClick={() => setFind(true)}><Icon name="busca" /><span>Mandar uma música para {name}</span></button>
       <button type="button" className="icon-btn" aria-label="Mudar os perfis" title="Mudar os perfis" onClick={() => setEdit(true)}><Icon name="ajustes" /></button></header>
     {!quiet && !fm.mine && !lb.mine && <div className="actions"><Button kind="main" onClick={() => setEdit(true)}>Ligar as suas músicas</Button></div>}
-    {!quiet && any && <Painel key={`${lb.mine}${fm.mine}${lb.theirs}${fm.theirs}`} lbMine={lb.mine} lbTheirs={lb.theirs} fmMine={fm.mine} fmTheirs={fm.theirs} post={post} />}
-    {!quiet && <SongWeek />}
+    {!quiet && any && <Painel key={`${lb.mine}${fm.mine}${lb.theirs}${fm.theirs}`} lbMine={lb.mine} lbTheirs={lb.theirs} fmMine={fm.mine} fmTheirs={fm.theirs} post={post} week={<SongWeek />} />}
+    {!quiet && !any && <SongWeek />}
     <section className="mu-sec"><h2>Mandadas no feed</h2>{sent.length ? <ul className="mu-tiles">{sent.map((p) => <li key={p.id}><Tile card={p.data.card!}><small><Face mine={p.mine} />{p.data.text?.slice(0, 80) || (p.mine ? 'Você' : name)}</small></Tile></li>)}</ul> : <button type="button" className="mu-blank" onClick={() => setFind(true)}><Icon name="musica" scale={3} /><span>As músicas e álbuns que vocês mandarem ficam aqui.</span><b>Mandar uma música</b></button>}</section>
     {edit && <ProfilesSheet onClose={() => setEdit(false)} />}
     {find && <MusicPicker onClose={() => setFind(false)} onPick={(x) => { post(x); setFind(false); }} />}
