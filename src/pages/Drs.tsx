@@ -25,7 +25,7 @@ function Quick({ label, onAdd, button = 'Pôr' }: { label: string; onAdd: (t: st
 export function Drs() {
   const { us, items, name } = useUs(), go = useNavigate(), list = D.drsOf(items);
   const add = (title: string) => go(`/us/drs/${us.put('item', D.drData({ name: title.slice(0, 120), tone: list.length % 10 })).id}`);
-  return <div className="stack">
+  return <div className="stack dr-home">
     {!list.length && <Empty icon="pena">As histórias que você e {name} criam. Comece só com o nome.</Empty>}
     {list.length > 0 && <ul className="dr-shelf">{list.map((d) => <Cover key={d.id} d={d} />)}</ul>}
     <Quick label="Nova dr" button="Criar" onAdd={add} />
