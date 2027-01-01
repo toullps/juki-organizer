@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { Fragment, useState, type CSSProperties } from 'react';
 import * as A from '../core/actions';
 import { addDays, addMonths, daysBetween, isDay, longDay, MONTHS, monthStart, niceTime, range, weekday, shortDay, toDay, weekStart, WEEKDAYS, type Day } from '../core/dates';
 import { offOn, worksOn } from '../core/folgas';
@@ -10,7 +10,7 @@ import { all, get, type Db } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AutoText, Button, Card, Check, Icon, type IconName } from '../ui/kit';
+import { AutoText, Button, Card, Check, Icon, useNarrow, type IconName } from '../ui/kit';
 import { HabitRow, useTaskActions } from './parts';
 
 type View = 'day' | 'week' | 'month' | 'year';
@@ -47,14 +47,16 @@ export function Agenda() {
   const ui = useUi();
   const go = useNavigate();
   const s = useSettings();
+  const phone = useNarrow();
   const act = useTaskActions();
   const { today } = useNow();
   // O calendário da tela Hoje abre direto no dia tocado.
   const asked = (useLocation().state as { day?: unknown } | null)?.day;
-  const [view, setView] = useState<View>(isDay(asked) ? 'day' : 'month');
+  const [view, setView] = useState<View>(isDay(asked) ? 'day' : window.matchMedia('(max-width: 700px)').matches ? 'week' : 'month');
   const [day, setDay] = useState(isDay(asked) ? asked : today);
   const types = TYPES.map(([t]) => t).filter((t) => !s.agendaOff?.includes(t));
   const flip = (t: Type) => store.run((d, c) => A.saveSettings(d, c, { agendaOff: types.includes(t) ? [...(s.agendaOff ?? []), t] : s.agendaOff?.filter((x) => x !== t) }));
+  const [past, showPast] = useState(false);
   const [picking, setPicking] = useState(false);
   const [painting, paint] = useState<string>();
   const at = (d: Day) => entries(db, d, types, ui, go, today);
@@ -62,9 +64,9 @@ export function Agenda() {
   const [y, m] = day.split('-').map(Number);
   const sunday = weekStart(day), saturday = addDays(sunday, 6);
   const first = monthStart(day), last = addDays(addMonths(first, 1), -1);
-  const title = view === 'day' ? cap(longDay(day)) : view === 'year' ? String(y) : view === 'month' ? `${cap(MONTHS[m - 1])} de ${y}` : `${shortDay(sunday)} a ${shortDay(saturday)}`;
+  const title = view === 'day' ? cap(longDay(day)) : view === 'year' ? String(y) : view === 'month' ? `${cap(MONTHS[m - 1])} de ${y}` : phone ? `${Number(sunday.slice(8))}${sunday.slice(0, 7) === saturday.slice(0, 7) ? '' : ` de ${MONTHS[Number(sunday.slice(5, 7)) - 1].slice(0, 3)}`} a ${Number(saturday.slice(8))} de ${MONTHS[Number(saturday.slice(5, 7)) - 1]}` : `${shortDay(sunday)} a ${shortDay(saturday)}`;
   const open = (d: Day) => { setDay(d); setView('day'); };
-  const line = (e: Entry) => <li key={e.id} className={`row ${e.done ? 'done' : ''}`}>{e.item ? <Check on={!!e.done} label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)} /> : <Icon name={ICON[e.type]} />}<button type="button" className="row-main flat" onClick={e.open}><b>{e.title}</b><span><i className={`dot t${toneOf(db, e.cat)}`} aria-hidden="true" /><small>{[e.to && `${shortDay(e.from!)} a ${shortDay(e.to)}`, e.time && `${niceTime(e.time)}${e.end ? ` às ${niceTime(e.end)}` : ''}`, e.leave && `sair às ${niceTime(e.leave)}`, e.block ? 'período reservado' : !e.item && NAME[e.type]].filter(Boolean).join(' · ')}</small></span></button></li>;
+  const line = (e: Entry) => <li key={e.id} className={`row ${e.done ? 'done' : ''}`}>{e.item ? <Check on={!!e.done} label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)} /> : <Icon name={ICON[e.type]} />}<button type="button" className="row-main flat" onClick={e.open}><b>{e.title}</b><span><i className={`dot t${toneOf(db, e.cat)}`} aria-hidden="true" /><small>{[e.to && `${shortDay(e.from!)} a ${shortDay(e.to)}`, e.time && `${niceTime(e.time)}${e.end ? ` às ${niceTime(e.end)}` : ''}`, e.leave && `sair às ${niceTime(e.leave)}`, e.block ? 'período reservado' : !e.item && !(phone && e.type === 'event' && e.time) && NAME[e.type]].filter(Boolean).join(' · ')}</small></span></button></li>;
   /** Vários dias seguidos: uma faixa só, desenhada no primeiro dia da semana em que aparece e larga o bastante para cobrir os outros. */
   const bar = (e: Entry, d: Day, w: Day) => {
     const head = d === e.from || d === w;
@@ -104,6 +106,20 @@ export function Agenda() {
             <div className="slips">{long.map((e, n) => (e ? bar(e, d, w) : <div key={n} className="slip gap" aria-hidden="true" />))}{single.slice(0, shown).map((e) => slip(e))}{more > 0 && <button type="button" className="slip-more" onClick={() => open(d)}>mais {single.length - shown}</button>}</div>
           </div>); })}</div>; })}
     </div>);
+  /** No celular: um cartão por dia. O que dura vários dias vem antes, em uma faixa só. */
+  const cards = (days: Day[], all = false) => {
+    const gone = days.filter((d) => d < today && days.includes(today)), list = past ? days : days.filter((d) => !gone.includes(d));
+    const long = [...new Map(list.flatMap((d) => at(d).filter((e) => e.to)).map((e) => [e.id, e])).values()];
+    const short = (d: Day) => `${WEEKDAYS[weekday(d)].slice(0, 3)}${days.length > 7 || d < days[0] || d > days[days.length - 1] ? `, ${Number(d.slice(8))}/${d.slice(5, 7)}` : ''}`;
+    const full = list.map((d) => [d, at(d).filter((e) => !e.to)] as const).filter(([d, l]) => all || l.length || d === today);
+    const strip = (e: Entry) => <div key={e.id} className={`long-strip t${toneOf(db, e.cat)} ${e.done ? 'done' : ''}`}>{e.item && <Check on={!!e.done} label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)} />}<button type="button" onClick={e.open}><b>{e.title}</b><small>{short(e.from!)} a {short(e.to!)}</small></button></div>;
+    return <div className="day-cards">
+      {gone.length > 0 && gone.some((d) => at(d).length) && <button type="button" className="linkish" aria-expanded={past} onClick={() => showPast(!past)}>{past ? 'esconder os dias que passaram' : 'ver os dias que passaram'}</button>}
+      {full.map(([d, l], n) => <Fragment key={d}>{long.filter((e) => (n === 0 || e.from! > full[n - 1][0]) && e.from! <= d).map(strip)}<section className={`tile day-card ${d === today ? 'today' : ''}`}><button type="button" className="week-day" onClick={() => open(d)} aria-label={longDay(d)}><small>{WEEKDAYS[weekday(d)].slice(0, 3)}</small><b>{Number(d.slice(8))}</b></button><div>{days.length <= 7 && work(d)}{l.length ? <ul className="rows">{l.map(line)}</ul> : <p className="fine">livre</p>}</div></section></Fragment>)}
+      {long.filter((e) => !full.length || e.from! > full[full.length - 1][0]).map(strip)}
+      {!full.length && !long.length && <p className="fine center">Nada marcado neste mês.</p>}
+    </div>;
+  };
   const agenda = (days: Day[], empty: string) => { const full = days.map((d) => [d, at(d).filter((e) => !e.to || d === e.from || d === days[0])] as const).filter(([, l]) => l.length); return full.length ? <ul className="week">{full.map(([d, l]) => (
     <li key={d} className={d === today ? 'today' : ''}><button type="button" className="week-day" onClick={() => open(d)} aria-label={longDay(d)}><small>{WEEKDAYS[weekday(d)].slice(0, 3)}</small><b>{Number(d.slice(8))}</b></button><ul className="rows">{l.map(line)}</ul></li>))}</ul> : <p className="fine">{empty}</p>; };
   /** O que cada cor quer dizer. Tocar em um nome deixa trocar a cor. */
@@ -123,9 +139,11 @@ export function Agenda() {
         <div className="agenda-nav"><button type="button" className="icon-btn" aria-label="Anterior" onClick={() => move(-1)}>‹</button><button type="button" className="icon-btn" aria-label="Próximo" onClick={() => move(1)}>›</button><h1 aria-live="polite"><span className="sr">Agenda, </span>{title}</h1>{day !== today && <Button onClick={() => setDay(today)}>Hoje</Button>}</div>
         <div className="actions quiet"><button type="button" className="icon-btn" aria-label="Escolher o que aparece" aria-expanded={picking} onClick={() => setPicking(!picking)}><Icon name="olho" /></button><Button kind="main" aria-label="+ Compromisso" onClick={() => ui.capture({ to: 'event', date: day })}><span>+<span className="wide-only"> Compromisso</span></span></Button></div>
         {picking && <div className="pick" role="group" aria-label="Mostrar na agenda">{TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={types.includes(t)} onClick={() => flip(t)}>{n}</button>)}{types.length < TYPES.length && <p className="fine">O que você esconder continua escondido da próxima vez.</p>}</div>}
+        {picking && phone && legend(view === 'month' ? range(first, last) : view === 'week' ? range(sunday, saturday) : [day])}
       </header>
       <div className="binder" data-view={view}>
         <div className="binder-tabs" role="group" aria-label="Ver por">{VIEWS.map(([v, n]) => <button type="button" key={v} aria-pressed={v === view} onClick={() => setView(v)}>{n}</button>)}</div>
+        {phone && view === 'week' && cards(range(sunday, saturday), true)}
         <section className="leaf">
           <div className="holes" aria-hidden="true">{Array.from({ length: 6 }, (_, n) => <i key={n} />)}</div>
           <div className="leaf-in">
@@ -134,9 +152,9 @@ export function Agenda() {
               {spans.length > 0 && <div className="spans"><small>Projetos</small>{[7, 14, 21, 28].map((n) => <i key={n} className="mark" style={{ left: `${((n - 1) / size) * 100}%` }}><small>{n}</small></i>)}{today >= first && today <= last && <i className="mark now" style={{ left: `${spot(today)}%` }} />}
                 {spans.map((p) => { const from = toDay(new Date(p.createdAt)); const l = Math.min(spot(from), 55); return <Link key={p.id} to={`/projetos/${p.id}`} className={`span ${p.deadline! > last ? 'goes' : ''}`} style={{ '--l': `${l}%`, '--w': `${Math.max(12, spot(addDays(p.deadline!, 1)) - l)}%` } as CSSProperties}><b>{p.name}</b><small>até {shortDay(p.deadline!)}</small><i aria-hidden="true" /></Link>; })}</div>}
             </div>}
-            {(view === 'month' || view === 'week') && legend(view === 'month' ? range(first, last) : range(sunday, saturday))}
-            {view === 'month' && <>{grid(range(weekStart(first), last).filter((d) => weekday(d) === 0), 3)}<div className="narrow-only">{agenda(range(first, last), 'Nada marcado neste mês.')}</div></>}
-            {view === 'week' && <>{grid([sunday], 14)}<div className="narrow-only"><h3>Recados da semana</h3><div className="plan-memo">{memo(sunday)}</div></div></>}
+            {!phone && (view === 'month' || view === 'week') && legend(view === 'month' ? range(first, last) : range(sunday, saturday))}
+            {view === 'month' && <>{grid(range(weekStart(first), last).filter((d) => weekday(d) === 0), 3)}{!phone && <div className="narrow-only">{agenda(range(first, last), 'Nada marcado neste mês.')}</div>}</>}
+            {view === 'week' && <>{!phone && grid([sunday], 14)}<div className="narrow-only"><h3>Recados da semana</h3><div className="plan-memo">{memo(sunday)}</div></div></>}
             {view === 'day' && <div className="columns">
               <Card>{work(day)}{at(day).length ? <ul className="rows">{at(day).map(line)}</ul> : <p className="fine">Dia livre.</p>}</Card>
               {care.length > 0 && <Card title="Cuidados"><ul className="rows">{care.map((h) => day <= today ? <HabitRow key={h.id} habit={h} date={day} /> : <li key={h.id} className="row"><b>{h.name}</b></li>)}</ul></Card>}
@@ -146,6 +164,7 @@ export function Agenda() {
               <section key={name}><button type="button" className="year-name" onClick={() => { setDay(start); setView('month'); }}>{name}</button><div className="mini-month">{range(start, addDays(addMonths(start, 1), -1)).map((d, n) => <span key={d} style={n === 0 ? { gridColumnStart: weekday(d) + 1 } : undefined} className={`${d === today ? 'today' : ''} ${eventsOn(db, d).length || deadlinesOn(db, d).length ? 'has' : ''}`}>{n + 1}</span>)}</div></section>); })}</div>}
           </div>
         </section>
+        {phone && view === 'month' && cards(range(first, last))}
       </div>
     </>
   );

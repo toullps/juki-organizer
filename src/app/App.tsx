@@ -20,20 +20,19 @@ import { Foco } from '../pages/Foco';
 import { Hoje } from '../pages/Hoje';
 import { Casa, Habitos, Notas, Tarefas } from '../pages/Listas';
 import { Projeto, Projetos } from '../pages/Projetos';
+import { Tudo } from '../pages/Tudo';
 import { Retorno } from '../pages/Retorno';
 import { UsDot, UsPage } from '../pages/Us';
-import { saveSettings } from '../core/actions';
-import { settingsOf } from '../core/model';
 import { Pixel } from '../ui/pixel';
 import { isDark } from '../core/themes';
 import { ownList } from '../core/kpop';
 import { LineBow, Button, Card, Icon } from '../ui/kit';
 import { remember } from '../ui/look';
 import { usePhoto } from '../ui/photos';
-import { PageTitle, TimerBar } from '../pages/parts';
-import { canUse, GROUPS, isOn, MODULES, modulesOf, toggleModule, US_PAGES } from './modules';
+import { TimerBar } from '../pages/parts';
+import { GROUPS, modulesOf, US_PAGES } from './modules';
 import { StoreProvider, useAccount, useNow, useSettings, useSnap, useStore } from './store';
-import { UiProvider, useUi } from './ui';
+import { UiProvider, useUi, type CaptureOptions } from './ui';
 
 export function App() {
   const { account, stayLocal, goLogin } = useAccount();
@@ -96,6 +95,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const { sync, ready } = useSnap();
   const store = useStore();
   const menuPhoto = usePhoto('menu');
+  const { today } = useNow();
   const { pathname } = useLocation();
   useNoticeLinks();
   useQuickOpen(store.guest ? ownList(s) : !!s.welcomed);
@@ -105,8 +105,9 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
   const shown = (id: string) => modules.some((m) => m.id === id);
+  const elsewhere = pathname !== '/' && !(shown('agenda') && pathname === '/agenda') && !(shown('us') ? /^\/us(\/|$)/.test(pathname) : shown('notas') && pathname === '/notas');
   return (
-    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : 'outra'}>
+    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : pathname === '/mais' ? 'tudo' : 'outra'}>
       <aside>
         <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}>{s.palette === 'gotico' ? <Pixel name={s.charm} /> : <Icon name="tulipa" />}</span><b>{s.title || 'Meu 2027'}</b></Link>
           <button type="button" className="icon-btn" aria-label="+ Anotar" title="Anotar" onClick={() => ui.capture()}><Icon name="nota" /></button></div>
@@ -155,35 +156,23 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/lembretes" element={<Lembretes />} />
             <Route path="/aviso/:ref" element={<Aviso key={pathname} />} />
             <Route path="/busca" element={<Busca />} />
-            <Route path="/mais" element={<Mais />} />
+            <Route path="/mais" element={<Tudo />} />
             <Route path="*" element={<Card><p>Essa página não existe. <Link to="/">Voltar para hoje</Link></p></Card>} />
           </Routes>
         </main>
       </div>
       <nav className="tabs" aria-label="Atalhos">
-        <Tab to="/" icon="sol">Hoje</Tab>{shown('notas') && <Tab to="/notas" icon="nota">Anotações</Tab>}
-        <button type="button" onClick={() => ui.capture()}><Icon name="anotar" />Anotar</button>
-        {shown('agenda') && <Tab to="/agenda" icon="agenda">Agenda</Tab>}{shown('us') && <NavLink to="/us"><Icon name="us" />us<UsDot /></NavLink>}<Tab to="/mais" icon="mais">Mais</Tab>
+        <div><Tab to="/" icon="sol">Hoje</Tab>{shown('agenda') && <Tab to="/agenda" icon="agenda">Agenda</Tab>}{shown('us') ? <NavLink to="/us"><Icon name="us" />us<UsDot /></NavLink> : shown('notas') && <Tab to="/notas" icon="nota">Anotações</Tab>}<NavLink to="/mais" className={() => (elsewhere ? 'active' : '')}><Icon name="mais" />Tudo</NavLink></div>
+        <button type="button" aria-label="Anotar" onClick={() => ui.capture(pathname === '/tarefas' ? { to: 'task', date: today } : CAPTURE[pathname])}><Icon name="soma" scale={2.6} /></button>
       </nav>
     </div>
   );
 }
+/** Em algumas páginas, o + já abre no tipo certo. */
+const CAPTURE: Record<string, CaptureOptions | undefined> = { '/casa': { to: 'task', area: 'Casa' }, '/habitos': { to: 'habit' }, '/projetos': { to: 'project' }, '/dinheiro': { to: 'money' }, '/wishlist': { to: 'wish' }, '/biblioteca': { to: 'media' }, '/metas': { to: 'goal' } };
 const Tab = ({ to, icon, children }: { to: string; icon: Parameters<typeof Icon>[0]['name']; children: ReactNode }) => <NavLink to={to} end><Icon name={icon} />{children}</NavLink>;
 
 function Interesse() {
   const { name = '' } = useParams();
   return <Kpop key={name} topic={name} />;
-}
-function Mais() {
-  const s = useSettings();
-  const store = useStore();
-  const off = MODULES.filter((m) => !isOn(m, s) && canUse(m, s));
-  return (
-    <>
-      <PageTitle icon="mais" title="Mais" />
-      {modulesOf(s).some((m) => m.id === 'us') && <section><h2 className="part">us</h2><div className="tiles">{US_PAGES.map((p) => <Link key={p.path} to={p.path}><Icon name={p.icon} />{p.name}{p.path === '/us' && <UsDot at="feed" />}{p.path === '/us/planos' && <UsDot at="planos" />}</Link>)}</div></section>}
-      <div className="tiles">{[...modulesOf(s).filter((m) => !m.fixed && m.id !== 'us'), ...(s.topics ?? []).map((t) => ({ id: topicPath(t), path: topicPath(t), name: t, icon: 'favorito' as const })), { id: 'busca', path: '/busca', name: 'Buscar', icon: 'busca' as const }, { id: 'lembretes', path: '/lembretes', name: 'Lembretes', icon: 'aviso' as const }, { id: 'ajustes', path: '/ajustes', name: 'Ajustes', icon: 'ajustes' as const }].map((m) => <Link key={m.id} to={m.path}><Icon name={m.icon} />{m.name}</Link>)}</div>
-      {off.length > 0 && <Card title="Páginas desligadas"><p className="fine">Ligue só o que for usar. Dá para desligar depois em Ajustes.</p><ul className="rows">{off.map((m) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button aria-label={`Ligar ${m.name}`} onClick={() => store.run((d, c) => saveSettings(d, c, toggleModule(m, settingsOf(d))), `${m.name} está no menu`)}>Ligar</Button></li>)}</ul></Card>}
-    </>
-  );
 }

@@ -14,7 +14,7 @@ import { busyNow, overload, suggest, type Suggestion } from '../core/suggest';
 import { phraseOf, safeUrl, setWidget as saveWidget } from '../core/widgets';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
-import { AutoText, Button, Check, Icon, Pick, Ring } from '../ui/kit';
+import { AutoText, Button, Check, Icon, Pick, Ring, useNarrow, type IconName } from '../ui/kit';
 import { usePhoto } from '../ui/photos';
 import { Pixel } from '../ui/pixel';
 import { Chooser, Cover } from './Biblioteca';
@@ -25,7 +25,7 @@ import { WishPic } from './Wishlist';
 export interface Now { energy: Energy; minutes?: number; mode: Mode }
 interface Props { w: Widget; now: Now; /** Abre as opções deste cartão. */ setup: () => void; /** O calendário mostra o que vem aí só quando não há um cartão para isso. */ alone: boolean }
 const Head = ({ title, children }: { title: string; children?: ReactNode }) => <header><h2>{title}</h2>{children}</header>;
-const More = ({ to }: { to: string }) => <Link className="btn text" to={to}>ver tudo</Link>;
+const More = ({ to }: { to: string }) => <Link className="btn text more" to={to}>ver tudo</Link>;
 
 function Today({ now }: Props) {
   const db = useDb();
@@ -42,6 +42,9 @@ function Today({ now }: Props) {
     {overload(db, today) > 0 && now.mode === 'complete' && <p className="fine">Hoje parece cheio. Se quiser, <Link to="/tarefas">mude algo de dia</Link>.</p>}
   </>;
 }
+/** Um desenho pelo nome do cuidado, só para reconhecer de longe. */
+const LOOKS: [RegExp, IconName][] = [[/água|agua|hidrat/i, 'agua'], [/dente|fio dental|boca/i, 'dente'], [/skin|rosto|pele|protetor/i, 'pontos'], [/remédio|remedio|vitamina|comprimido/i, 'remedio'], [/treino|academia|exerc|caminh|along/i, 'treino'], [/dormir|sono|cama|deitar/i, 'sono'], [/ler|leitura|livro|capítulo/i, 'livro'], [/estud/i, 'estudos'], [/casa|louça|arrumar/i, 'casa'], [/cabelo|unha|banho/i, 'laco'], [/escrever|diário/i, 'nota'], [/café|chá|comer|almoç/i, 'xicara']];
+const lookOf = (name: string): IconName => LOOKS.find(([re]) => re.test(name))?.[1] ?? 'cuidado';
 function Care({ w, now }: Props) {
   const db = useDb();
   const ui = useUi();
@@ -49,11 +52,16 @@ function Care({ w, now }: Props) {
   const care = habitsOn(db, today);
   const shown = now.mode === 'light' ? care.filter((h) => h.minimum || habitCounts(logOf(db, h.id, today))) : care;
   const habit = useHabit(today);
+  const phone = useNarrow();
   return <>
     <Head title="Cuidados"><More to="/habitos" /></Head>
     {!care.length ? <p className="fine">Nenhum cuidado para hoje. <Button kind="text" onClick={() => ui.capture({ to: 'habit' })}>Criar um</Button></p>
       : !shown.length ? <p className="fine">Hoje pode ficar para depois.</p>
         : w.h > 1 ? <HabitWeek list={shown.slice(0, 8)} today={today} />
+          : phone ? <ul className="rounds">{shown.slice(0, 8).map((h) => { const { on, amount, tap } = habit(h); return <li key={h.id} className={on ? 'on' : ''}>
+            {h.target ? <button type="button" className="round" aria-label={`Mais ${h.unit ?? ''} em ${h.name}, ${amount} de ${h.target}`} onClick={tap}><Icon name={lookOf(h.name)} scale={2.6} /></button>
+              : <button type="button" className="round" role="checkbox" aria-checked={on} aria-label={`${on ? 'Desmarcar' : 'Marcar'} ${h.name}`} onClick={tap}>{on ? <b aria-hidden="true">✓</b> : <Icon name={lookOf(h.name)} scale={2.6} />}</button>}
+            <button type="button" className="round-name" onClick={() => ui.habit(h.id)}>{h.name}{h.target && <small>{amount} de {h.target}</small>}</button></li>; })}</ul>
           : <ul className="cares">{shown.slice(0, 8).map((h) => { const { on, amount, tap } = habit(h); return <li key={h.id} className={on ? 'on' : ''}>
             {h.target ? <button type="button" className="check on" aria-label={`Mais ${h.unit ?? ''} em ${h.name}`} onClick={tap}><span aria-hidden="true">+</span></button> : <Check on={on} label={`${on ? 'Desmarcar' : 'Marcar'} ${h.name}`} onClick={tap} />}
             <button type="button" className="row-main" onClick={() => ui.habit(h.id)}><b>{h.name}</b>{h.target ? <small>{amount} de {h.target} {h.unit}</small> : !on && h.minimum && <small>{h.minimum} já conta</small>}</button></li>; })}</ul>}
@@ -216,14 +224,14 @@ function HabitWeek({ list, today }: { list: Habit[]; today: Day }) {
     </div>
   );
 }
-function QuickAdd({ today }: { today: Day }) {
+export function QuickAdd({ today, day = today }: { today: Day; day?: Day }) {
   const store = useStore();
   const [text, set] = useState('');
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
     const p = parseCapture(text, today);
-    const date = p.date ?? today;
+    const date = p.date ?? day;
     store.run((_, c) => [A.newTask(c, p.title, { date, endDate: p.endDate, time: p.time })], date === today ? 'Tarefa criada' : `Tarefa criada para ${relativeDay(date, today)}`);
     set('');
   };

@@ -47,22 +47,21 @@ export function Board({ now, phone, editing, done }: { now: Now; phone: boolean;
     if (over && over !== d.id) setOrder((o) => W.reorder((o ?? saved.map((w) => w.id)).map((id) => ({ id })), d.id, over).map((x) => x.id));
   };
   const up = () => {
-    if (drag.current?.moved && order) store.run((db, c) => W.orderWidgets(db, c, order), 'Cartão mudou de lugar');
+    if (drag.current?.moved && order) store.run((db, c) => W.orderWidgets(db, c, order, phone), 'Cartão mudou de lugar');
     setOrder(undefined); hold(undefined);
   };
   const stretch = (w: Widget) => (e: PointerEvent) => {
     if (size?.id !== w.id) return;
     const box = e.currentTarget.closest('[data-w]')!.getBoundingClientRect(), cols = phone ? 2 : 4;
     // Com o app diminuído, a tela e o cartão medem em escalas diferentes.
-    const area = board.current!.getBoundingClientRect(), z = area.width / board.current!.offsetWidth || 1, gap = GAP * z;
+    const area = board.current!.getBoundingClientRect(), z = area.width / board.current!.offsetWidth || 1, gap = (phone ? 10 : GAP) * z;
     const unit = (area.width + gap) / cols;
-    const wide = Math.min(cols, W.clamp((e.clientX - box.left + gap) / unit));
-    setSize({ id: w.id, w: phone && wide === 2 ? Math.max(2, w.w) : wide, h: W.clamp((e.clientY - box.top + gap) / (ROW * z + gap)) });
+    setSize({ id: w.id, w: Math.min(cols, W.clamp((e.clientX - box.left + gap) / unit)), h: W.clamp((e.clientY - box.top + gap) / ((phone ? 84 : ROW) * z + gap)) });
   };
   const add = (type: WidgetType) => {
     setAdding(false);
-    const made = store.run((db, c) => W.addWidget(db, c, type), 'Cartão na tela');
-    const home = made.find((r) => r.kind === 'settings')?.home?.at(-1);
+    const made = store.run((db, c) => W.addWidget(db, c, type, phone), 'Cartão na tela');
+    const home = made.find((r) => r.kind === 'settings')?.[phone ? 'phoneHome' : 'home']?.at(-1);
     if (!home) return;
     if (ASKS.includes(type)) setOpen(home.id);
     window.setTimeout(() => board.current?.querySelector(`[data-w="${home.id}"]`)?.scrollIntoView({ block: 'center' }), 60);
@@ -70,24 +69,24 @@ export function Board({ now, phone, editing, done }: { now: Now; phone: boolean;
   const current = saved.find((w) => w.id === open);
   return (
     <>
-      {editing && <div className="edit-bar" role="toolbar" aria-label="Arrumar os cartões"><p>Arraste para mudar de lugar. Toque em um cartão para mudar o resto.</p><div className="actions"><Button onClick={() => setAdding(true)}>+ Cartão</Button><Button kind="main" onClick={done}>Pronto</Button></div></div>}
+      {editing && <div className="edit-bar" role="toolbar" aria-label="Arrumar os cartões"><p>Arraste para mudar de lugar. Toque em um cartão para mudar o resto.{phone && ' O computador não muda.'}</p><div className="actions"><Button onClick={() => setAdding(true)}>+ Cartão</Button><Button kind="main" onClick={done}>Pronto</Button></div></div>}
       <div ref={board} className={`home ${editing ? 'editing' : ''}`}>
         {list.map((w) => {
           const at = size?.id === w.id ? size : w, name = W.infoOf(w.type).name;
-          return <section key={w.id} data-w={w.id} aria-label={name} className={`tile w-${w.type} ${w.tone !== undefined ? `t${w.tone}` : ''} ${held === w.id ? 'held' : ''}`} style={{ '--w': at.w, '--w2': Math.min(2, at.w), '--h': at.h } as CSSProperties}>
+          return <section key={w.id} data-w={w.id} aria-label={name} className={`tile w-${w.type} ${phone && at.w === 1 ? 'slim' : ''} ${w.tone !== undefined ? `t${w.tone}` : ''} ${held === w.id ? 'held' : ''}`} style={{ '--w': at.w, '--h': at.h } as CSSProperties}>
             <div className="tile-in" inert={editing}><Body w={w} now={now} alone={alone} setup={() => setOpen(w.id)} /></div>
             {editing && <>
               <button type="button" className="tile-edit" aria-label={`Mudar o cartão ${name}`} onPointerDown={down(w.id, false)} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={() => { if (!drag.current?.moved) setOpen(w.id); }} />
               <span className="tile-grab" aria-hidden="true" onPointerDown={down(w.id, true)} onPointerMove={move} onPointerUp={up} onPointerCancel={up}><Icon name="pegar" /></span>
-              <button type="button" className="tile-out" aria-label={`Tirar ${name} da tela`} onClick={() => store.run((db, c) => W.removeWidget(db, c, w.id), 'Cartão retirado')}>×</button>
-              <span className="tile-grip" aria-hidden="true" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setSize({ id: w.id, w: w.w, h: w.h }); }} onPointerMove={stretch(w)} onPointerUp={() => { if (size && (size.w !== w.w || size.h !== w.h)) store.run((db, c) => W.setWidget(db, c, w.id, { w: size.w, h: size.h }), 'Tamanho mudado'); setSize(undefined); }} onPointerCancel={() => setSize(undefined)} />
+              <button type="button" className="tile-out" aria-label={`Tirar ${name} da tela`} onClick={() => store.run((db, c) => W.removeWidget(db, c, w.id, phone), 'Cartão retirado')}>×</button>
+              <span className="tile-grip" aria-hidden="true" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); setSize({ id: w.id, w: w.w, h: w.h }); }} onPointerMove={stretch(w)} onPointerUp={() => { if (size && (size.w !== w.w || size.h !== w.h)) store.run((db, c) => W.setWidget(db, c, w.id, { w: size.w, h: size.h }, phone), 'Tamanho mudado'); setSize(undefined); }} onPointerCancel={() => setSize(undefined)} />
             </>}
           </section>;
         })}
       </div>
       {!list.length && !editing && <p className="fine center">Sua tela está vazia. Toque em Arrumar, ali em cima, para pôr cartões.</p>}
       {adding && <Add have={saved} onAdd={add} onClose={() => setAdding(false)} />}
-      {current && <Options key={current.id} w={current} list={saved} onClose={() => setOpen(undefined)} />}
+      {current && <Options key={current.id} w={current} list={saved} phone={phone} onClose={() => setOpen(undefined)} />}
     </>
   );
 }
@@ -97,21 +96,22 @@ function Add({ have, onAdd, onClose }: { have: Widget[]; onAdd: (t: WidgetType) 
     const there = !i.many && have.some((w) => w.type === i.type);
     return <button type="button" key={i.type} disabled={there} onClick={() => onAdd(i.type)}><Icon name={ICON[i.type]} scale={2.6} /><span><b>{i.name}</b><small>{there ? 'já está na tela' : i.hint}</small></span></button>; })}</div></div>)}</div></Sheet>;
 }
-function Options({ w, list, onClose }: { w: Widget; list: Widget[]; onClose: () => void }) {
+function Options({ w, list, phone, onClose }: { w: Widget; list: Widget[]; phone: boolean; onClose: () => void }) {
   const store = useStore();
-  const set = (patch: Partial<Widget>) => store.run((db, c) => W.setWidget(db, c, w.id, patch));
+  const set = (patch: Partial<Widget>) => store.run((db, c) => W.setWidget(db, c, w.id, patch, phone));
   const at = list.findIndex((x) => x.id === w.id);
-  const shift = (n: number) => store.run((db, c) => W.orderWidgets(db, c, W.reorder(list, w.id, list[at + n].id).map((x) => x.id)));
-  const size = W.SIZES.find(([, , a, b]) => a === w.w && b === w.h)?.[0];
+  const shift = (n: number) => store.run((db, c) => W.orderWidgets(db, c, W.reorder(list, w.id, list[at + n].id).map((x) => x.id), phone));
+  const sizes = phone ? W.PHONE_SIZES : W.SIZES;
+  const size = sizes.find(([, , a, b]) => a === w.w && b === w.h)?.[0];
   return <Sheet title={W.infoOf(w.type).name} onClose={onClose}><div className="stack">
     {w.type === 'photo' && <><PhotoPicker slot={`w-${w.id}`} label="Foto do cartão" /><Field label="Legenda (opcional)">{(id) => <AutoText id={id} value={w.text ?? ''} onSave={(text) => set({ text: text.trim() || undefined })} />}</Field></>}
     {w.type === 'quote' && <Field label="Suas frases" hint="Uma por linha. A cada dia aparece uma. Sem nenhuma, uso as minhas.">{(id) => <AutoText id={id} multiline value={w.text ?? ''} onSave={(text) => set({ text: text.trim() || undefined })} />}</Field>}
     {w.type === 'count' && <div className="two"><Field label="Falta para">{(id) => <AutoText id={id} placeholder="o show" value={w.text ?? ''} onSave={(text) => set({ text: text.trim() || undefined })} />}</Field><Field label="Que dia é">{(id) => <DateInput id={id} value={w.date ?? ''} onPick={(d) => set({ date: d || undefined })} />}</Field></div>}
     {w.type === 'sticker' && <Field label="Desenho">{() => <div className="swatches" role="group" aria-label="Desenho">{STICKERS.map(([id, name]) => <button type="button" key={id} aria-pressed={(w.sticker ?? 'tulipa') === id} onClick={() => set({ sticker: id })}><Pixel name={id} />{name}</button>)}</div>}</Field>}
     {w.type === 'links' && <LinksEditor w={w} set={set} />}
-    <Field label="Tamanho" hint={w.type === 'care' ? 'No Grande, mostra a semana.' : undefined}>{() => <Pick label="Tamanho" value={size} options={W.SIZES.map(([id, name]) => [id, name] as const)} onPick={(id) => { const [, , a, b] = W.SIZES.find(([x]) => x === id) ?? W.SIZES[0]; set({ w: a, h: b }); }} />}</Field>
+    <Field label="Tamanho" hint={w.type === 'care' ? 'No Grande, mostra a semana.' : undefined}>{() => <Pick label="Tamanho" value={size} options={sizes.map(([id, name]) => [id, name] as const)} onPick={(id) => { const [, , a, b] = sizes.find(([x]) => x === id) ?? sizes[0]; set({ w: a, h: b }); }} />}</Field>
     {['memo', 'quote', 'clock', 'count', 'sticker', 'links'].includes(w.type) && <Field label="Cor do cartão">{() => <div className="paints start"><button type="button" aria-label="Branco" aria-pressed={w.tone === undefined} onClick={() => set({ tone: undefined })} />{TONE_NAMES.map((n, t) => <button type="button" key={t} className={`t${t}`} aria-label={n} aria-pressed={w.tone === t} onClick={() => set({ tone: t })} />)}</div>}</Field>}
-    <div className="actions"><Button disabled={at <= 0} onClick={() => shift(-1)}>Mover para antes</Button><Button disabled={at >= list.length - 1} onClick={() => shift(1)}>Mover para depois</Button><Button kind="text" onClick={() => { onClose(); store.run((db, c) => W.removeWidget(db, c, w.id), 'Cartão retirado'); }}>Tirar da tela</Button></div>
+    <div className="actions"><Button disabled={at <= 0} onClick={() => shift(-1)}>Mover para antes</Button><Button disabled={at >= list.length - 1} onClick={() => shift(1)}>Mover para depois</Button><Button kind="text" onClick={() => { onClose(); store.run((db, c) => W.removeWidget(db, c, w.id, phone), 'Cartão retirado'); }}>Tirar da tela</Button></div>
   </div></Sheet>;
 }
 function LinksEditor({ w, set }: { w: Widget; set: (p: Partial<Widget>) => void }) {
