@@ -46,6 +46,9 @@ public static class Taskbar
 
     public static bool Visible => Bars().Any(IsWindowVisible);
 
+    /// <summary>Para o relatório da compilação.</summary>
+    public static string Describe() => string.Join(" ", Bars().Select(b => $"[{b}:{IsWindowVisible(b)}]"));
+
     /// <summary>Pode ser chamado várias vezes: só age no que estiver diferente.</summary>
     public static void Hide(string folder)
     {

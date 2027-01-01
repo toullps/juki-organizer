@@ -17,7 +17,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         if (e.Args is ["--capturas", var folder]) { Capture(folder); return; }
-        if (e.Args is ["--teste-barra", var temp]) { Taskbar.Hide(temp); Thread.Sleep(60000); Shutdown(); return; }
+        if (e.Args is ["--teste-barra", var temp]) { Taskbar.Hide(temp); Thread.Sleep(7000); while (true) { Taskbar.Hide(temp); Thread.Sleep(500); } }
         if (e.Args is ["--vigia", var pid, var data]) { Taskbar.Watch(int.Parse(pid), data); Shutdown(); return; }
         // Uma instância só: abrir de novo traz o painel existente.
         _mutex = new Mutex(true, $@"Local\{Branding.DataFolder}", out var first);
@@ -81,7 +81,9 @@ public partial class App : Application
         yield return $"barra antes: visivel={Taskbar.Visible} estado={Taskbar.State()}";
         using var child = System.Diagnostics.Process.Start(Environment.ProcessPath!, ["--teste-barra", temp]);
         Thread.Sleep(5000);
-        yield return $"barra escondida: visivel={Taskbar.Visible} estado={Taskbar.State()}";
+        yield return $"barra escondida (um pedido): visivel={Taskbar.Visible} estado={Taskbar.State()} {Taskbar.Describe()}";
+        Thread.Sleep(5000);
+        yield return $"barra escondida (pedido repetido): visivel={Taskbar.Visible} estado={Taskbar.State()} {Taskbar.Describe()}";
         child.Kill(); // só o processo principal; o vigia continua
         Thread.Sleep(5000);
         yield return $"barra depois de encerrar: visivel={Taskbar.Visible} estado={Taskbar.State()}";
