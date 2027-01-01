@@ -372,7 +372,7 @@ public sealed partial class Shell : IDisposable
     }
 
     // ---------- edição de posição ----------
-    private static readonly string[] Editable = [AppSettings.Clock, AppSettings.Today, AppSettings.Music, AppSettings.Dock, .. DeskIds];
+    private static string[] Editable => [AppSettings.Clock, AppSettings.Today, AppSettings.Music, AppSettings.Dock, .. DeskIds];
 
     public void BeginEdit()
     {

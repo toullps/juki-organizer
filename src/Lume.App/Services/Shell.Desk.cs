@@ -10,7 +10,7 @@ namespace Lume.Desktop.Services;
 /// <summary>Widgets soltos, gatinho, visuais e janela central.</summary>
 public sealed partial class Shell
 {
-    private static readonly string[] DeskIds = [.. DeskCard.Catalog.Select(c => c.Id)];
+    private static string[] DeskIds => [.. DeskCard.Catalog.Select(c => c.Id)];
     private DeskFile? _deskFile;
     private DeskData? _desk;
     public DeskData Desk => _desk ??= (_deskFile ??= new DeskFile(App.DataFolder)).Load();

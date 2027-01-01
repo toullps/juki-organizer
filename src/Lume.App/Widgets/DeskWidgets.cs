@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -153,7 +154,7 @@ public sealed class HabitsCard : DeskCard
                 var heart = Small(done ? "♥" : "♡", $"{habit.Name}, {day:dd/MM}: {(done ? "feito" : "não feito")}", () => { Shell.Desk.Toggle(habit, day); Shell.SaveDesk(); });
                 heart.Padding = new Thickness(0);
                 heart.FontSize = 16;
-                heart.SetResourceReference(ForegroundProperty, done ? "AccentBrush" : "Text2Brush");
+                heart.SetResourceReference(Control.ForegroundProperty, done ? "AccentBrush" : "Text2Brush");
                 return heart;
             }));
         }
