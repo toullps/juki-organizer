@@ -16,7 +16,7 @@
 - Rotinas: editar título, hora, prioridade ou notas vale para a série; data vale só para aquela ocorrência.
 - "Fixar" e a ordem manual ficam só neste PC.
 - Dock: ponto de "aberto" só para programas clássicos (.exe ou atalho sem argumentos); apps da Store e PWAs abrem normalmente, sem o ponto.
-- Dock só na parte de baixo. Não substitui a barra do Windows nem mostra os ícones da bandeja.
+- Dock inferior. A Central de Controle permite reativar a barra nativa e abrir a bandeja. A ocultação é global e a dock ocupa um monitor. Após recriação das janelas do Explorer, a visibilidade anterior de identificadores desconhecidos é presumida visível.
 - Música: sem letras nem volume por app; busca depende do player aceitar.
 - Avisos de conversas: experimental; pode não funcionar sem pacote instalado.
 - Foco: não continua se o app for fechado.

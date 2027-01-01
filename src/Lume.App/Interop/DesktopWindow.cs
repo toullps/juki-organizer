@@ -22,6 +22,20 @@ public class DesktopWindow : Window
     private readonly Grid _edit;
     private readonly Rectangle _outline;
     private bool _raising;
+    private GlassHost? _glass;
+
+    internal void BindGlass(Func<Border> surface)
+    {
+        _glass = new GlassHost(this, surface);
+        LayoutUpdated += (_, _) => _glass.Update();
+        LocationChanged += (_, _) => _glass.Update();
+        StateChanged += (_, _) => _glass.Update(true);
+        IsVisibleChanged += (_, _) => _glass.Update(true);
+        Closed += (_, _) => _glass.Dispose();
+    }
+
+    internal void ConfigureGlass(bool enabled, bool dark) => _glass?.Configure(enabled, dark);
+    internal void RefreshGlass() => _glass?.Update();
 
     public string WidgetId { get; }
     public bool AlwaysOnTop { get; set; }
@@ -128,6 +142,7 @@ public class DesktopWindow : Window
             _raising = false;
             Z(Native.HWND_BOTTOM); // o gancho acima troca por "logo acima da área de trabalho"
         }
+        _glass?.Update(true);
     }
 
     /// <summary>Traz à frente quando a área de trabalho é mostrada (Win+D).</summary>
@@ -138,6 +153,7 @@ public class DesktopWindow : Window
         Z(Native.HWND_TOPMOST);
         Z(Native.HWND_NOTOPMOST);
         _raising = false;
+        _glass?.Update(true);
     }
 
     public void MoveToPixels(double x, double y) =>

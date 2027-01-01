@@ -3,52 +3,71 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:views="clr-namespace:Lume.Desktop.Views"
              xmlns:local="clr-namespace:Lume.Desktop.Widgets">
+  <UserControl.Resources>
+    <Style x:Key="Quick" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+      <Setter Property="Margin" Value="3,2"/>
+      <Setter Property="Padding" Value="4,9"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+  </UserControl.Resources>
   <Grid TextElement.Foreground="{DynamicResource TextBrush}">
-    <!-- Recolhida -->
-    <Border x:Name="Pill" Style="{DynamicResource Card}" CornerRadius="0,0,16,16" Padding="10,4" HorizontalAlignment="Center" VerticalAlignment="Top">
-      <StackPanel Orientation="Horizontal" MinHeight="12" MinWidth="90">
-        <Image x:Name="PillCover" Width="24" Height="24" Margin="0,0,8,0"/>
-        <TextBlock x:Name="PillText" VerticalAlignment="Center" FontSize="13" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
-        <Button x:Name="PillToggle" Style="{DynamicResource IconButton}" Width="26" Height="26" Click="Toggle" AutomationProperties.Name="Reproduzir ou pausar"/>
+    <Border x:Name="Pill" Style="{DynamicResource Card}" CornerRadius="0,0,15,15"
+            Padding="11,3,11,5" HorizontalAlignment="Center" VerticalAlignment="Top">
+      <StackPanel Orientation="Horizontal" MinHeight="20">
+        <Image x:Name="PillCover" Width="21" Height="21" Margin="0,0,8,0" Stretch="UniformToFill">
+          <Image.Clip><RectangleGeometry Rect="0,0,21,21" RadiusX="5" RadiusY="5"/></Image.Clip>
+        </Image>
+        <TextBlock x:Name="PillIcon" FontFamily="{DynamicResource IconFont}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" Margin="0,0,7,0"/>
+        <TextBlock x:Name="PillText" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" MaxWidth="201" MinWidth="45" TextAlignment="Center"
+                   TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"/>
+        <StackPanel x:Name="Wave" Margin="9,0,1,0" Height="14" Orientation="Horizontal" VerticalAlignment="Center"/>
+        <Button x:Name="PillToggle" Style="{DynamicResource IconButton}" Width="23" Height="22" FontSize="11"
+                Margin="4,0,-4,0" Click="Toggle" AutomationProperties.Name="Reproduzir ou pausar"/>
       </StackPanel>
     </Border>
 
-    <!-- Aberta -->
-    <Border x:Name="Panel" Style="{DynamicResource Card}" CornerRadius="0,0,20,20" Width="400" Padding="14,8,14,14" Visibility="Collapsed">
-      <StackPanel>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-          <Button x:Name="TabMusic" Style="{DynamicResource IconButton}" Content="&#xE8D6;" Tag="0" Click="Tab" ToolTip="Música" AutomationProperties.Name="Música"/>
-          <Button x:Name="TabTasks" Style="{DynamicResource IconButton}" Content="&#xE9D5;" Tag="1" Click="Tab" ToolTip="Hoje" AutomationProperties.Name="Hoje"/>
-          <Button x:Name="TabFocus" Style="{DynamicResource IconButton}" Content="&#xE916;" Tag="2" Click="Tab" ToolTip="Foco" AutomationProperties.Name="Foco"/>
-          <Button x:Name="TabMore" Style="{DynamicResource IconButton}" Content="&#xF0E2;" Tag="3" Click="Tab" ToolTip="Atalhos" AutomationProperties.Name="Atalhos"/>
-          <Button x:Name="TabAlerts" Style="{DynamicResource IconButton}" Content="&#xEA8F;" Tag="4" Click="Tab" ToolTip="Avisos de conversas" AutomationProperties.Name="Avisos de conversas"/>
-        </StackPanel>
-
-        <StackPanel x:Name="MusicPage">
-          <local:PlayerView x:Name="Player"/>
-        </StackPanel>
-
+    <Border x:Name="Panel" Style="{DynamicResource Card}" CornerRadius="0,0,24,24" Width="398" Padding="0" Visibility="Collapsed">
+      <Grid>
+        <Border x:Name="AlbumWash" CornerRadius="0,0,23,23" IsHitTestVisible="False" Opacity="0.16"/>
+        <StackPanel Margin="14,8,14,14">
+          <DockPanel Margin="0,0,0,8">
+            <Button DockPanel.Dock="Right" Style="{DynamicResource IconButton}" Content="&#xE70E;" Click="Fold" ToolTip="Recolher (Esc)" AutomationProperties.Name="Recolher ilha"/>
+            <TextBlock x:Name="SectionName" DockPanel.Dock="Right" Foreground="{DynamicResource Text2Brush}" FontSize="12"
+                       FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <StackPanel Orientation="Horizontal">
+              <Button x:Name="TabMusic" Style="{DynamicResource IconButton}" Content="&#xE8D6;" Tag="0" Click="Tab" ToolTip="Música" AutomationProperties.Name="Música"/>
+              <Button x:Name="TabTasks" Style="{DynamicResource IconButton}" Content="&#xE9D5;" Tag="1" Click="Tab" ToolTip="Hoje" AutomationProperties.Name="Hoje"/>
+              <Button x:Name="TabFocus" Style="{DynamicResource IconButton}" Content="&#xE916;" Tag="2" Click="Tab" ToolTip="Foco" AutomationProperties.Name="Foco"/>
+              <Button x:Name="TabMore" Style="{DynamicResource IconButton}" Content="&#xF0E2;" Tag="3" Click="Tab" ToolTip="Atalhos" AutomationProperties.Name="Atalhos"/>
+              <Button x:Name="TabAlerts" Style="{DynamicResource IconButton}" Content="&#xEA8F;" Tag="4" Click="Tab" ToolTip="Avisos de conversas" AutomationProperties.Name="Avisos de conversas"/>
+            </StackPanel>
+          </DockPanel>
+          <Grid x:Name="Pages" ClipToBounds="True">
+          <StackPanel x:Name="MusicPage" VerticalAlignment="Top">
+            <local:PlayerView x:Name="Player"/>
+          </StackPanel>
         <ScrollViewer x:Name="TasksPage" MaxHeight="300" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
           <views:TaskList x:Name="Tasks"/>
         </ScrollViewer>
-
-        <StackPanel x:Name="FocusPage" Visibility="Collapsed">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button Content="5" Tag="5" Click="StartFocus" AutomationProperties.Name="Focar por 5 minutos"/>
-              <Button Content="10" Tag="10" Click="StartFocus" AutomationProperties.Name="Focar por 10 minutos"/>
-              <Button Content="25" Tag="25" Click="StartFocus" AutomationProperties.Name="Focar por 25 minutos"/>
+          <StackPanel x:Name="FocusPage" Visibility="Collapsed" VerticalAlignment="Top">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="5" Tag="5" Click="StartFocus" AutomationProperties.Name="Focar por 5 minutos"/>
+                <Button Content="15" Tag="15" Click="StartFocus" AutomationProperties.Name="Focar por 15 minutos"/>
+                <Button Content="25" Tag="25" Style="{DynamicResource Primary}" Padding="10,5" Click="StartFocus" AutomationProperties.Name="Focar por 25 minutos"/>
+                <Button Content="45" Tag="45" Click="StartFocus" AutomationProperties.Name="Focar por 45 minutos"/>
+                <Button Content="60" Tag="60" Click="StartFocus" AutomationProperties.Name="Focar por 60 minutos"/>
+              </StackPanel>
+              <TextBlock x:Name="FocusTime" FontSize="34" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock x:Name="FocusStatus" FontSize="13" Foreground="{DynamicResource Text2Brush}" Margin="0,4,0,8"/>
+            <StackPanel x:Name="FocusControls" Orientation="Horizontal">
+              <Button x:Name="FocusPause" Style="{DynamicResource Primary}" Click="PauseFocus"/>
+              <Button Content="+5 min" Click="AddFocus"/>
+              <Button Content="Encerrar" Click="StopFocus"/>
             </StackPanel>
-            <TextBlock x:Name="FocusTime" FontSize="40" FontWeight="Light" Typography.NumeralAlignment="Tabular"/>
-          </DockPanel>
-          <TextBlock x:Name="FocusStatus" FontSize="13" Foreground="{DynamicResource Text2Brush}" Margin="0,2,0,6"/>
-          <StackPanel x:Name="FocusControls" Orientation="Horizontal">
-            <Button x:Name="FocusPause" Click="PauseFocus"/>
-            <Button Content="+5 min" Click="AddFocus"/>
-            <Button Content="Encerrar" Click="StopFocus"/>
           </StackPanel>
-        </StackPanel>
-
         <StackPanel x:Name="AlertsPage" Visibility="Collapsed">
           <TextBlock x:Name="AlertsState" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Text2Brush}" Margin="4,0,4,6"/>
           <StackPanel x:Name="AlertList"/>
@@ -57,14 +76,31 @@
             <Button Content="Configurar avisos" Click="AlertSettings"/>
           </WrapPanel>
         </StackPanel>
-
-        <WrapPanel x:Name="MorePage" Visibility="Collapsed">
-          <Button Content="Editar posição" Click="EditLayout"/>
-          <Button Content="Ocultar widgets" Click="HideWidgets"/>
-          <Button Content="Abrir Juki" Click="OpenJuki"/>
-          <Button Content="Configurações" Click="Settings"/>
-        </WrapPanel>
-      </StackPanel>
+          <UniformGrid x:Name="MorePage" Visibility="Collapsed" Columns="4" Rows="1" VerticalAlignment="Top">
+            <Button Style="{DynamicResource Quick}" Click="OpenFiles" AutomationProperties.Name="Arquivos"><StackPanel>
+              <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="18" Text="&#xE8B7;" HorizontalAlignment="Center" Margin="0,1,0,5"/>
+              <TextBlock Text="Arquivos" HorizontalAlignment="Center"/>
+            </StackPanel></Button>
+            <Button Style="{DynamicResource Quick}" Click="FocusShortcut" AutomationProperties.Name="Foco"><StackPanel>
+              <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="18" Text="&#xE916;" HorizontalAlignment="Center" Margin="0,1,0,5"/>
+              <TextBlock Text="Foco" HorizontalAlignment="Center"/>
+            </StackPanel></Button>
+            <Button Style="{DynamicResource Quick}" Click="OpenJuki" AutomationProperties.Name="Juki"><StackPanel>
+              <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="18" Text="&#xE8A7;" HorizontalAlignment="Center" Margin="0,1,0,5"/>
+              <TextBlock Text="Juki" HorizontalAlignment="Center"/>
+            </StackPanel></Button>
+            <Button Style="{DynamicResource Quick}" Click="Settings" AutomationProperties.Name="Ajustes"><StackPanel>
+              <TextBlock FontFamily="{DynamicResource IconFont}" FontSize="18" Text="&#xE713;" HorizontalAlignment="Center" Margin="0,1,0,5"/>
+              <TextBlock Text="Ajustes" HorizontalAlignment="Center"/>
+            </StackPanel></Button>
+          </UniformGrid>
+          </Grid>
+          <StackPanel x:Name="LayoutActions" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed" Margin="0,6,0,0">
+            <Button Content="Editar posição" Click="EditLayout"/>
+            <Button Content="Ocultar widgets" Click="HideWidgets"/>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
     </Border>
   </Grid>
 </UserControl>

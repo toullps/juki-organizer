@@ -13,11 +13,20 @@ public partial class App : Application
     private EventWaitHandle? _show;
     private Shell? _shell;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         if (e.Args is ["--capturas", var folder]) { Capture(folder); return; }
-        if (e.Args is ["--teste-barra", var temp]) { Taskbar.Hide(temp); Thread.Sleep(7000); while (true) { Taskbar.Hide(temp); Thread.Sleep(500); } }
+        if (e.Args is ["--teste-barra", var temp])
+        {
+            if (!await Taskbar.Hide(temp)) { Shutdown(1); return; }
+            await Task.Delay(7000);
+            if (!await Taskbar.Hide(temp)) { Shutdown(1); return; }
+            await Task.Delay(15000); // recuperação se o executor do teste sumir
+            Taskbar.Restore(temp);
+            Shutdown();
+            return;
+        }
         if (e.Args is ["--vigia", var pid, var data]) { Taskbar.Watch(int.Parse(pid), data); Shutdown(); return; }
         // Uma instância só: abrir de novo traz o painel existente.
         _mutex = new Mutex(true, $@"Local\{Branding.DataFolder}", out var first);
@@ -25,11 +34,13 @@ public partial class App : Application
         if (!first) { _show.Set(); Shutdown(); return; }
 
         // A barra do Windows volta se o Lume cair ou a sessão acabar.
+        Taskbar.Restore(DataFolder);
         AppDomain.CurrentDomain.UnhandledException += (_, _) => Taskbar.Restore(DataFolder);
-        SessionEnding += (_, _) => Taskbar.Restore(DataFolder);
+        SessionEnding += (_, _) => Taskbar.Stop(DataFolder);
 
         DispatcherUnhandledException += (_, args) =>
         {
+            Taskbar.Stop(DataFolder);
             // Sem textos de tarefas no registro de erro.
             Log(args.Exception);
             MessageBox.Show("Algo deu errado. Suas tarefas continuam salvas.\nDetalhes em erros.log na pasta de dados.", Branding.AppName);
@@ -39,6 +50,7 @@ public partial class App : Application
         try { _shell = new Shell(this); _shell.Start(); }
         catch (Exception ex)
         {
+            Taskbar.Stop(DataFolder);
             Log(ex);
             MessageBox.Show($"Não consegui iniciar: {ex.Message}", Branding.AppName);
             Shutdown();
@@ -78,15 +90,28 @@ public partial class App : Application
     private static IEnumerable<string> TaskbarCheck()
     {
         var temp = Path.Combine(Path.GetTempPath(), "lume-barra-" + Guid.NewGuid().ToString("n"));
-        yield return $"barra antes: visivel={Taskbar.Visible} estado={Taskbar.State()}";
+        var before = Taskbar.State();
+        var initial = Taskbar.Describe();
+        yield return $"barra antes: visivel={Taskbar.Visible} estado={before} {initial}";
         using var child = System.Diagnostics.Process.Start(Environment.ProcessPath!, ["--teste-barra", temp]);
+        if (child == null) throw new InvalidOperationException("Falha ao iniciar teste da barra.");
+        bool Hidden() => !child.HasExited && !Taskbar.Visible && Taskbar.State() == before && Taskbar.Describe().Length > 0;
+        bool first, repeated;
+        try
+        {
+            Thread.Sleep(5000);
+            first = Hidden();
+            yield return $"barra após uma solicitação com verificação: visivel={Taskbar.Visible} estado={Taskbar.State()} {Taskbar.Describe()}";
+            Thread.Sleep(9000);
+            repeated = Hidden();
+            yield return $"barra após repetir: visivel={Taskbar.Visible} estado={Taskbar.State()} {Taskbar.Describe()}";
+        }
+        finally { if (!child.HasExited) child.Kill(); }
         Thread.Sleep(5000);
-        yield return $"barra escondida (um pedido): visivel={Taskbar.Visible} estado={Taskbar.State()} {Taskbar.Describe()}";
-        Thread.Sleep(5000);
-        yield return $"barra escondida (pedido repetido): visivel={Taskbar.Visible} estado={Taskbar.State()} {Taskbar.Describe()}";
-        child.Kill(); // só o processo principal; o vigia continua
-        Thread.Sleep(5000);
-        yield return $"barra depois de encerrar: visivel={Taskbar.Visible} estado={Taskbar.State()}";
+        var restored = before == Taskbar.State() && initial == Taskbar.Describe();
+        yield return $"barra depois de encerrar: visivel={Taskbar.Visible} estado={Taskbar.State()} {Taskbar.Describe()}";
+        if (!first || !repeated || !restored)
+            throw new InvalidOperationException("Ocultação ou restauração incompleta da barra.");
     }
 
     private static void Snapshot(string file, FrameworkElement element)

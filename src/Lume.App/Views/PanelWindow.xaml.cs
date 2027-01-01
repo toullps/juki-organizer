@@ -62,7 +62,7 @@ public partial class PanelWindow : Window, IDisposable
             var swatch = new System.Windows.Shapes.Ellipse
             {
                 Width = 14, Height = 14, Margin = new Thickness(0, 0, 6, 0),
-                Fill = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(look.Light.Accent)),
+                Fill = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString((Looks.IsDark(_shell.Settings.ThemeMode, DateTime.Now) ? look.Dark : look.Light).Accent)),
             };
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(swatch);
@@ -103,8 +103,12 @@ public partial class PanelWindow : Window, IDisposable
         (s.ThemeMode switch { "escuro" => TEscuro, "auto" => TAuto, _ => TClaro }).IsChecked = true;
         LiquidBox.IsChecked = s.LiquidMotion;
         TaskbarBox.IsChecked = s.HideTaskbar;
+        SpaceBox.IsChecked = s.ReleaseTaskbarSpace;
         (s.TextScale switch { < 0.95 => S09, < 1.07 => S10, < 1.2 => S115, _ => S13 }).IsChecked = true;
         SolidBox.IsChecked = s.Solid;
+        GlassBox.IsChecked = s.Acrylic;
+        GlassBox.IsEnabled = !s.Solid && !SystemParameters.HighContrast;
+        DarkControlsBox.IsChecked = s.DarkControls;
         Hours24.IsChecked = s.Use24Hours;
         Seconds.IsChecked = s.ShowSeconds;
         Magnify.IsChecked = s.DockMagnify;
@@ -115,6 +119,7 @@ public partial class PanelWindow : Window, IDisposable
         (s.DockSize switch { 0 => D0, 2 => D2, _ => D1 }).IsChecked = true;
         (s.DockMode switch { "visivel" => M1, "recolher" => M2, _ => M0 }).IsChecked = true;
         RunningBox.IsChecked = s.DockRunning;
+        SystemBox.IsChecked = s.DockSystem;
         AlertsBox.IsChecked = s.ChatAlerts;
         OnAlerts();
         LoadJuki();
@@ -229,7 +234,9 @@ public partial class PanelWindow : Window, IDisposable
         s.DockSize = D0.IsChecked == true ? 0 : D2.IsChecked == true ? 2 : 1;
         s.DockMode = M1.IsChecked == true ? "visivel" : M2.IsChecked == true ? "recolher" : "atras";
         s.DockRunning = RunningBox.IsChecked == true;
+        s.DockSystem = SystemBox.IsChecked == true;
         s.HideTaskbar = TaskbarBox.IsChecked == true;
+        s.ReleaseTaskbarSpace = SpaceBox.IsChecked == true;
         _shell.Apply();
     }
 
@@ -267,12 +274,41 @@ public partial class PanelWindow : Window, IDisposable
     {
         var s = _shell.Settings;
         s.Solid = SolidBox.IsChecked == true;
+        s.Acrylic = GlassBox.IsChecked == true;
+        s.DarkControls = DarkControlsBox.IsChecked == true;
         s.Use24Hours = Hours24.IsChecked == true;
         s.ShowSeconds = Seconds.IsChecked == true;
         s.DockMagnify = Magnify.IsChecked == true;
         s.ReduceMotion = ReduceBox.IsChecked == true;
         s.LiquidMotion = LiquidBox.IsChecked == true;
         _shell.Apply();
+    }
+
+    private void OpenFiles(object sender, RoutedEventArgs e) => _shell.OpenFiles();
+
+    private void WindowsPins(object sender, RoutedEventArgs e)
+    {
+        // Não interpretar Taskband nem reescrever os atalhos do Explorer.
+        var root = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar");
+        if (!Directory.Exists(root))
+        {
+            MessageBox.Show(this, "O Windows não disponibilizou a pasta de atalhos clássicos. Use Adicionar aplicativo ou fixe um app aberto.", "Lume");
+            return;
+        }
+        var dialog = new OpenFileDialog
+        {
+            Title = "Escolha os atalhos clássicos que também quer na dock", InitialDirectory = root,
+            Multiselect = true, DereferenceLinks = false, Filter = "Atalhos|*.lnk;*.url"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        foreach (var path in dialog.FileNames)
+        {
+            var exe = DockService.CachedExecutable(path);
+            if (exe != null && _shell.Settings.DockItems.Any(d =>
+                StringComparer.OrdinalIgnoreCase.Equals(exe, DockService.CachedExecutable(d.Target)))) continue;
+            _shell.AddDock(path);
+        }
     }
 
     private void AddApp(object sender, RoutedEventArgs e)

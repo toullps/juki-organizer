@@ -10,7 +10,22 @@ namespace Lume.Desktop.Interop;
 /// <summary>Entradas e saídas suaves. Respeita "reduzir movimento" do app e do Windows.</summary>
 public static class Motion
 {
-    public static bool UserReduced { get; set; }
+    private static bool _userReduced;
+    public static bool UserReduced
+    {
+        get => _userReduced;
+        set { _userReduced = value; FinishIfReduced(); }
+    }
+
+    private static readonly Dictionary<object, Action> Active = new();
+    internal static bool IsMoving(FrameworkElement element) => Active.ContainsKey(element);
+    private static void GlassChanged(FrameworkElement element) =>
+        (Window.GetWindow(element) as DesktopWindow)?.RefreshGlass();
+    public static void FinishIfReduced()
+    {
+        if (!Reduced) return;
+        foreach (var finish in Active.Values.ToArray()) finish();
+    }
     public static bool Reduced => UserReduced || !SystemParameters.ClientAreaAnimation;
     public static bool Bouncy { get; set; } = true;
 
@@ -43,13 +58,19 @@ public static class Motion
             if (b.Template?.FindName("root", b) is not FrameworkElement { } root) return;
             if (root.RenderTransform is not ScaleTransform s || s.IsFrozen) root.RenderTransform = s = new ScaleTransform(1, 1);
             var to = down && !Reduced ? 0.97 : 1;
+            Active.Remove(b);
             if (Reduced) { s.BeginAnimation(ScaleTransform.ScaleXProperty, null); s.BeginAnimation(ScaleTransform.ScaleYProperty, null); return; }
-            var a = down ? To(null, to, 70) : Springy(null, to);
+            var a = down ? To(s.ScaleX, to, 70) : Springy(s.ScaleX, to);
+            Action release = () => Press(false);
+            Active[b] = release;
+            if (!down) a.Completed += (_, _) => { if (ReferenceEquals(Active.GetValueOrDefault(b), release)) Active.Remove(b); };
             s.BeginAnimation(ScaleTransform.ScaleXProperty, a);
             s.BeginAnimation(ScaleTransform.ScaleYProperty, a);
         }
         b.PreviewMouseLeftButtonDown += (_, _) => Press(true);
         b.PreviewMouseLeftButtonUp += (_, _) => Press(false);
+        b.LostMouseCapture += (_, _) => Press(false);
+        b.Unloaded += (_, _) => Active.Remove(b);
         b.MouseLeave += (_, _) => Press(false);
         b.PreviewKeyDown += (_, k) => { if (k.Key is Key.Space or Key.Enter && !k.IsRepeat) Press(true); };
         b.PreviewKeyUp += (_, k) => { if (k.Key is Key.Space or Key.Enter) Press(false); };
@@ -64,7 +85,18 @@ public static class Motion
     {
         var token = Tokens.GetOrCreateValue(el);
         var mine = ++token.Value;
-        void End() { el.Clip = null; el.BeginAnimation(UIElement.OpacityProperty, null); done(); }
+        void End()
+        {
+            if (token.Value != mine) return;
+            token.Value++;
+            Active.Remove(el);
+            el.Clip = null;
+            el.BeginAnimation(UIElement.OpacityProperty, null);
+            done();
+            GlassChanged(el);
+        }
+        Active[el] = End;
+        GlassChanged(el);
         if (Reduced || el.ActualWidth <= 0) { End(); return; }
 
         const double r = 20;
@@ -76,12 +108,30 @@ public static class Motion
         var ms = opening ? 320 : 220;
         var shape = new RectAnimation
         {
-            To = opening ? big : pill, Duration = TimeSpan.FromMilliseconds(ms),
+            From = clip.Rect, To = opening ? big : pill, Duration = TimeSpan.FromMilliseconds(ms),
             EasingFunction = opening ? Ease() : new CubicEase { EasingMode = EasingMode.EaseInOut },
         };
         shape.Completed += (_, _) => { if (token.Value == mine) End(); };
         clip.BeginAnimation(RectangleGeometry.RectProperty, shape);
-        el.BeginAnimation(UIElement.OpacityProperty, To(running is null && opening ? 0.4 : null, opening ? 1 : 0.6, ms));
+        el.BeginAnimation(UIElement.OpacityProperty, To(running is null && opening ? 0.4 : el.Opacity, opening ? 1 : 0.6, ms));
+    }
+
+    public static void Resize(FrameworkElement element, double from, double to)
+    {
+        var token = Tokens.GetOrCreateValue(element);
+        var mine = ++token.Value;
+        void Finish()
+        {
+            if (token.Value != mine) return;
+            Active.Remove(element);
+            element.BeginAnimation(FrameworkElement.HeightProperty, null);
+        }
+        if (Reduced || Math.Abs(to - from) < 1 || to <= 0) { Finish(); return; }
+        // A altura base volta a Auto para que avisos e tarefas possam mudar de tamanho.
+        var change = to > from ? Springy(from, to, 280) : To(from, to, 190);
+        Active[element] = Finish;
+        change.Completed += (_, _) => Finish();
+        element.BeginAnimation(FrameworkElement.HeightProperty, change);
     }
 
     private sealed class Token { public int Value; }
@@ -111,32 +161,50 @@ public static class Motion
         s.BeginAnimation(ScaleTransform.ScaleXProperty, null);
         s.BeginAnimation(ScaleTransform.ScaleYProperty, null);
         t.BeginAnimation(TranslateTransform.YProperty, null);
+        GlassChanged(el);
     }
 
     public static void Appear(FrameworkElement el, double fromY = 10)
     {
-        Tokens.GetOrCreateValue(el).Value++;
+        var token = Tokens.GetOrCreateValue(el);
+        var mine = ++token.Value;
+        var resume = Active.Remove(el);
         if (Reduced) { Reset(el); return; }
         var (s, t) = Transforms(el);
-        el.BeginAnimation(UIElement.OpacityProperty, To(0, 1, 200));
-        s.BeginAnimation(ScaleTransform.ScaleXProperty, Springy(0.94, 1));
-        s.BeginAnimation(ScaleTransform.ScaleYProperty, Springy(0.94, 1));
-        t.BeginAnimation(TranslateTransform.YProperty, Springy(fromY, 0));
+        void Finish()
+        {
+            if (mine != token.Value) return;
+            Active.Remove(el);
+            Reset(el);
+        }
+        Active[el] = Finish;
+        GlassChanged(el);
+        var slide = Springy(resume ? t.Y : fromY, 0);
+        slide.Completed += (_, _) => Finish();
+        el.BeginAnimation(UIElement.OpacityProperty, To(resume ? el.Opacity : 0, 1, 200));
+        s.BeginAnimation(ScaleTransform.ScaleXProperty, Springy(resume ? s.ScaleX : 0.94, 1));
+        s.BeginAnimation(ScaleTransform.ScaleYProperty, Springy(resume ? s.ScaleY : 0.94, 1));
+        t.BeginAnimation(TranslateTransform.YProperty, slide);
     }
 
     public static void Vanish(FrameworkElement el, Action done, double toY = 8)
     {
         var token = Tokens.GetOrCreateValue(el);
         var mine = ++token.Value;
-        if (Reduced) { done(); return; }
-        var (s, t) = Transforms(el);
-        var fade = To(null, 0, 150);
-        fade.Completed += (_, _) =>
+        void Finish()
         {
-            if (token.Value != mine) return; // reapareceu antes de terminar
+            if (token.Value != mine) return;
+            token.Value++;
+            Active.Remove(el);
             done();
-            Reset(el);
-        };
+            if (token.Value == mine + 1) Reset(el);
+        }
+        if (Reduced) { Finish(); return; }
+        Active[el] = Finish;
+        GlassChanged(el);
+        var (s, t) = Transforms(el);
+        var fade = To(el.Opacity, 0, 150);
+        fade.Completed += (_, _) => Finish();
         s.BeginAnimation(ScaleTransform.ScaleXProperty, To(null, 0.97, 150));
         s.BeginAnimation(ScaleTransform.ScaleYProperty, To(null, 0.97, 150));
         t.BeginAnimation(TranslateTransform.YProperty, To(null, toY, 150));

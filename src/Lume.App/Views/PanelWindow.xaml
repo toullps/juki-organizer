@@ -35,6 +35,8 @@
             <RadioButton Content="Maior" Tag="1.3" GroupName="scale" Click="ScaleClick" x:Name="S13"/>
           </StackPanel>
           <CheckBox x:Name="SolidBox" Content="Painéis sólidos (sem transparência)" Click="OptionClick" Margin="0,16,0,6"/>
+          <CheckBox x:Name="GlassBox" Content="Desfocar o fundo dos widgets e do Arquivos quando disponível" Click="OptionClick" Margin="0,0,0,5"/>
+          <CheckBox x:Name="DarkControlsBox" Content="Dock e ilha sempre no tom escuro do tema" Click="OptionClick" Margin="0,0,0,5"/>
           <CheckBox x:Name="Hours24" Content="Relógio de 24 horas" Click="OptionClick"/>
           <CheckBox x:Name="Seconds" Content="Mostrar segundos" Click="OptionClick"/>
           <CheckBox x:Name="Magnify" Content="Ampliar ícones do dock ao passar o mouse" Click="OptionClick"/>
@@ -65,6 +67,8 @@
                      TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"/>
           <WrapPanel Margin="0,12">
             <Button Content="Adicionar aplicativo" Style="{DynamicResource Primary}" Click="AddApp" Margin="0,0,8,0"/>
+            <Button Content="Escolher atalhos da barra do Windows" Click="WindowsPins"/>
+            <Button Content="Arquivos do Lume" Click="OpenFiles"/>
             <Button Content="Adicionar pasta" Click="AddFolder"/>
             <Button Content="Adicionar link" Click="AddLink"/>
           </WrapPanel>
@@ -82,8 +86,12 @@
             <RadioButton x:Name="M2" Content="Recolher na borda e abrir ao encostar o mouse" GroupName="dm" Click="DockClick"/>
           </StackPanel>
           <CheckBox x:Name="RunningBox" Content="Mostrar também os apps abertos que não estão fixados" Click="DockClick" Margin="0,12,0,4"/>
+          <CheckBox x:Name="SystemBox" Content="Mostrar pesquisa, visão de tarefas e indicadores quando houver espaço" Click="DockClick" Margin="0,4"/>
           <CheckBox x:Name="TaskbarBox" Content="Esconder a barra do Windows enquanto a dock do Lume estiver ativa" Click="DockClick" Margin="0,4,0,4"/>
-          <TextBlock Text="A barra volta ao desligar a opção, ocultar a dock ou sair do Lume. Com ela escondida, a dock não pode ficar só na área de trabalho; as notificações ganham um botão na dock. Se algo der errado, Ctrl+Shift+Esc abre o Gerenciador de Tarefas e encerrar o Lume traz a barra de volta." FontSize="12" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"/>
+          <CheckBox x:Name="SpaceBox" Content="Usar a tela até a borda inferior" Click="DockClick" Margin="18,4,0,4"
+                    IsEnabled="{Binding IsChecked, ElementName=TaskbarBox}"/>
+          <TextBlock Text="Para retirar a faixa vazia, o Lume ativa temporariamente a ocultação automática do Windows. Se a barra voltar a piscar, desmarque esta segunda opção." FontSize="12" TextWrapping="Wrap" MaxWidth="500" Margin="18,0,0,6" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"/>
+          <TextBlock Text="A opção afeta todas as telas. A seta junto ao relógio abre os controles. Escolha Bandeja para usar a barra por 15 segundos sem desmarcar a ocultação. No modo área de trabalho, a dock passa a recolher enquanto a barra estiver oculta. Ao ocultar a dock ou sair, o Lume tenta restaurar a barra." FontSize="12" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"/>
         </StackPanel>
 
         <StackPanel x:Name="juki" MinWidth="360">

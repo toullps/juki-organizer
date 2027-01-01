@@ -38,6 +38,8 @@ public sealed class AppSettings
     public bool Use24Hours { get; set; } = true;
     public bool ShowSeconds { get; set; }
     public bool Solid { get; set; }
+    public bool Acrylic { get; set; } = true;
+    public bool DarkControls { get; set; } = true;
     public double TextScale { get; set; } = 1;
     public bool DockMagnify { get; set; } = true;
     /// <summary>0 pequeno, 1 médio, 2 grande.</summary>
@@ -45,6 +47,7 @@ public sealed class AppSettings
     /// <summary>"atras" dos apps, "visivel" sobre eles, ou "recolher" na borda.</summary>
     public string DockMode { get; set; } = "atras";
     public bool DockRunning { get; set; } = true;
+    public bool DockSystem { get; set; } = true;
     public bool ReduceMotion { get; set; }
     public string Look { get; set; } = "rosa";
     /// <summary>"claro", "escuro" ou "auto" (escuro das 18h às 6h).</summary>
@@ -53,8 +56,10 @@ public sealed class AppSettings
     public bool LiquidMotion { get; set; } = true;
     /// <summary>Esconder a barra do Windows enquanto a dock do Lume está ativa.</summary>
     public bool HideTaskbar { get; set; }
+    public bool ReleaseTaskbarSpace { get; set; }
     public bool ChatAlerts { get; set; }
     public string LastSection { get; set; } = "aparencia";
+    public List<string> FileFavorites { get; set; } = [];
     public List<DockEntry> DockItems { get; set; } = [];
     public Dictionary<string, Placement> Widgets { get; set; } = Defaults(false);
 
@@ -103,6 +108,7 @@ public sealed class SettingsFile(string folder)
                 {
                     Recovered = file != _path;
                     s.TextScale = Math.Clamp(s.TextScale, 0.9, 1.4);
+                    s.FileFavorites ??= [];
                     s.DockSize = Math.Clamp(s.DockSize, 0, 2);
                     return s;
                 }

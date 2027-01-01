@@ -2,6 +2,9 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:i="clr-namespace:Lume.Desktop.Interop">
   <!-- Tema Lago. Os pincéis são substituídos em tempo de execução para sólido e alto contraste. -->
+  <SolidColorBrush x:Key="RimBrush" Color="#45FFFFFF"/>
+  <SolidColorBrush x:Key="GlassBrush" Color="#D618232F"/>
+  <SolidColorBrush x:Key="FrostBrush" Color="#9918232F"/>
   <SolidColorBrush x:Key="PanelBrush" Color="#D618232F"/>
   <SolidColorBrush x:Key="SurfaceBrush" Color="#18232F"/>
   <SolidColorBrush x:Key="FieldBrush" Color="#22FFFFFF"/>
@@ -16,13 +19,13 @@
   <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
   <Style x:Key="Card" TargetType="Border">
-    <Setter Property="Background" Value="{DynamicResource PanelBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource GlassBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource RimBrush}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="CornerRadius" Value="18"/>
     <Setter Property="Padding" Value="18,14"/>
     <Setter Property="Effect">
-      <Setter.Value><DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.35"/></Setter.Value>
+      <Setter.Value><DropShadowEffect BlurRadius="15" ShadowDepth="4" Opacity="0.26" Color="#050913"/></Setter.Value>
     </Setter>
   </Style>
 
@@ -56,10 +59,13 @@
           </Grid>
           </Grid>
           <ControlTemplate.Triggers>
-            <Trigger Property="IsMouseOver" Value="True">
-              <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hover" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-              <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
-            </Trigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="IsMouseOver" Value="True"/>
+                <Condition Property="Background" Value="Transparent"/>
+              </MultiTrigger.Conditions>
+              <Setter TargetName="hover" Property="Opacity" Value="1"/>
+            </MultiTrigger>
             <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>

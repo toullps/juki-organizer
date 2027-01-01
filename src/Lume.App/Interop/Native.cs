@@ -60,7 +60,7 @@ internal static class Native
     [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
     [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr icon);
 
-    public static List<MonitorArea> Monitors()
+    public static List<MonitorArea> Monitors(bool physicalBounds = false)
     {
         var list = new List<MonitorArea>();
         EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (m, _, _, _) =>
@@ -68,7 +68,7 @@ internal static class Native
             var info = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>() };
             if (!GetMonitorInfo(m, ref info)) return true;
             var scale = GetDpiForMonitor(m, 0, out var dpi, out _) == 0 ? dpi / 96.0 : 1.0;
-            var w = info.Work;
+            var w = physicalBounds ? info.Monitor : info.Work;
             list.Add(new MonitorArea(info.Device, new Box(w.Left, w.Top, w.Right - w.Left, w.Bottom - w.Top), scale, (info.Flags & 1) != 0));
             return true;
         }, IntPtr.Zero);
@@ -99,20 +99,24 @@ internal static class Native
         return previous;
     }
 
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+    [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hwnd);
+
     public static bool IsDesktop(IntPtr hwnd) => ClassName(hwnd) is "Progman" or "WorkerW";
 
     /// <summary>A janela ativa cobre um monitor inteiro (jogo, vídeo em tela cheia)?</summary>
-    public static bool ForegroundIsFullscreen()
+    public static bool ForegroundIsFullscreen(IntPtr widget)
     {
         var h = GetForegroundWindow();
         if (h == IntPtr.Zero || IsDesktop(h) || ClassName(h) == "Shell_TrayWnd") return false;
         GetWindowThreadProcessId(h, out var pid);
-        if (pid == Environment.ProcessId || !GetWindowRect(h, out var r)) return false;
+        if (pid == Environment.ProcessId || (IsZoomed(h) && ((long)GetWindowLongPtr(h, -16) & 0x00C00000) != 0) || !GetWindowRect(h, out var r)) return false;
+        var target = MonitorFromWindow(widget, 2);
         var full = false;
         EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (m, _, _, _) =>
         {
             var info = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>() };
-            if (GetMonitorInfo(m, ref info))
+            if (m == target && GetMonitorInfo(m, ref info))
                 full |= r.Left <= info.Monitor.Left && r.Top <= info.Monitor.Top && r.Right >= info.Monitor.Right && r.Bottom >= info.Monitor.Bottom;
             return true;
         }, IntPtr.Zero);
@@ -180,7 +184,19 @@ internal static class Native
         keybd_event(0x5B, 0, 2, IntPtr.Zero);
     }
 
-    public static void Minimize(IntPtr hwnd) => ShowWindow(hwnd, 6);
+    [DllImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
+    private static extern bool PostMessage(IntPtr hwnd, uint message, nint wParam, nint lParam);
+
+    public static bool RequestClose(IntPtr hwnd, uint expectedPid)
+    {
+        if (hwnd == 0 || expectedPid == 0 || expectedPid == Environment.ProcessId) return false;
+        GetWindowThreadProcessId(hwnd, out var current);
+        // WM_CLOSE permite que o aplicativo peça para salvar ou cancele o fechamento.
+        return current == expectedPid && PostMessage(hwnd, 0x0010, 0, 0);
+    }
+
+    public static void Minimize(nint hwnd) => PostMessage(hwnd, 0x0112, 0xF020, 0); // WM_SYSCOMMAND, SC_MINIMIZE
+
 
     public static void Activate(IntPtr hwnd)
     {

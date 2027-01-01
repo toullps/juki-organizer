@@ -35,7 +35,8 @@ public partial class PlayerView : UserControl
         Empty.Text = m.State;
         Empty.Visibility = m.HasMedia ? Visibility.Collapsed : Visibility.Visible;
         Area.Visibility = m.HasMedia ? Visibility.Visible : Visibility.Collapsed;
-        Cover.Background = m.Cover is null ? null : new ImageBrush(m.Cover) { Stretch = Stretch.UniformToFill };
+        if (!ReferenceEquals((Cover.Background as ImageBrush)?.ImageSource, m.Cover))
+            Cover.Background = m.Cover is null ? null : new ImageBrush(m.Cover) { Stretch = Stretch.UniformToFill };
         SongTitle.Text = m.Title;
         SongArtist.Text = m.Artist;
         SongState.Text = m.Warning ?? m.State + " · " + m.Source;

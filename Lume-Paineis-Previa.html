@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lume · Painéis da dock</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1729;color:#fbfaff;font:14px "Segoe UI",system-ui,sans-serif;--tint:#11223787;--accent:#ffcfb9;--muted:#dae5ee;--soft:#ffffff18;--blur:blur(22px) saturate(145%);--curve:cubic-bezier(.25,.94,.28,1.12)}
+button,input{font:inherit;color:inherit}button{border:0;background:none;cursor:pointer;border-radius:9px;padding:7px 10px;transition:background .16s,transform .22s var(--curve)}button:hover{background:#ffffff20}button:active{transform:scale(.96)}button:focus-visible{outline:2px solid var(--accent)}button.on{background:var(--accent);color:#322326}
+header,nav,.flex,.tools,.controls,.mini{display:flex;align-items:center}header{height:48px;background:#101925;padding:0 2%;gap:10px;font-size:12px;color:#b7c6dc}header b{font-size:16px;color:white;margin-right:4px}header span{flex:1}header button{background:#ffffff10}main{overflow:hidden;position:relative;height:calc(100dvh - 48px);min-height:535px;isolation:isolate}canvas{width:100%;height:100%;position:absolute;inset:0;z-index:-2}
+.glass{border:1px solid #ffffff35;border-top-color:#ffffff60;border-bottom-color:#ffffff21;background:linear-gradient(125deg,#ffffff0b,#00030c38),var(--tint);box-shadow:0 6px 22px #00051840,inset 0 1px 1px #ffffff0b;backdrop-filter:var(--blur);border-radius:19px}
+.solid{--tint:#172435;--blur:none}
+#island{position:absolute;left:50%;top:-1px;transform:translateX(-50%);width:206px;max-width:97%;height:34px;overflow:hidden;border-radius:0 0 16px 16px;transition:height .29s var(--curve),width .32s var(--curve),border-radius .29s;z-index:3}
+#island.open{width:398px;height:var(--h);border-radius:0 0 24px 24px}
+.mini{position:absolute;inset:0 0 auto;justify-content:center;height:32px;gap:8px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}.mini button{padding:3px}
+.art{width:61px;height:61px;border-radius:11px;flex:none;background:radial-gradient(circle at 68% 35%,#ffdfb5 0 9%,transparent 10%),linear-gradient(160deg,transparent 57%,#703241 58% 67%,#201d31 68%),linear-gradient(175deg,#362644,#ff925c);box-shadow:inset 0 1px 2px #ffffff50}
+.mini .art{width:20px;height:20px;border-radius:5px}.mini i{display:flex;gap:2px;align-items:center}.mini em{display:block;background:var(--accent);width:2px;height:12px;animation:pulse .31s infinite alternate ease-in-out;border-radius:2px}.mini em:nth-child(2){animation-duration:.18s}.mini em:nth-child(3){animation-duration:.24s}.mini em:nth-child(4){animation-duration:.36s}.paused em{animation-play-state:paused}@keyframes pulse{from{transform:scaleY(.28)}to{transform:scaleY(1)}}
+#full{width:min(398px,96vw);padding:8px 15px 14px;opacity:0;visibility:hidden;transition:opacity .15s}#island.open #full{opacity:1;visibility:visible;transition-delay:.07s}#island.open .mini{display:none}body:not(.solid) #island.music{background:radial-gradient(ellipse at 16% 80%,#ac553866,transparent 80%),var(--tint)}
+nav{gap:2px;margin-bottom:8px}nav button{width:32px;height:32px;padding:3px;font-size:17px}nav b{flex:1;font-size:12px;text-align:right;color:var(--muted);margin-right:5px}
+[data-page]{animation:enter .22s var(--curve)}@keyframes enter{from{opacity:0;transform:translateY(6px)}}.flex{gap:12px}strong{font-size:16px;font-weight:600}small{color:var(--muted);font-size:12px}input[type=range]{width:100%;accent-color:var(--accent);height:4px;margin:19px 0 6px}.controls{justify-content:space-between}.controls button{font-size:17px}.timer{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;margin-right:auto}.tools{gap:5px}.tools button{background:var(--soft);flex:1;padding:10px 0;font-size:12px}.tools button b{font-size:20px;display:block;margin-bottom:5px}
+#cards{position:absolute;top:10%;left:4%;width:clamp(230px,25vw,320px);display:grid;gap:14px}.widget{padding:18px 22px}.clock{font-size:clamp(57px,6vw,80px);line-height:1.11;letter-spacing:-.06em;font-weight:300;font-variant-numeric:tabular-nums}#date{font-size:15px;color:var(--muted);margin-top:6px}.widget h2{font-weight:600;font-size:19px;margin:0 0 9px}.todo label{display:flex;gap:8px;padding:7px 0;align-items:center}.todo input{width:16px;height:16px;accent-color:var(--accent)}label:has(input:checked){opacity:.65;text-decoration:line-through}
+#dock{width:max-content;position:absolute;left:50%;transform:translateX(-50%);bottom:8px;padding:6px 10px;display:flex;align-items:center;height:58px;gap:1px;--size:clamp(34px,5.4vw,49px)}
+.app{position:relative;display:grid;grid-template-columns:100%;place-items:center;width:var(--size);height:50px;padding:0}.app>div{pointer-events:none;width:80%;height:calc(var(--size)*.8);border-radius:25%;display:grid;place-items:center;box-shadow:0 3px 6px #02050b45,inset 0 1px 1px #ffffff70;font-size:calc(var(--size)*.46);transform-origin:50% 100%;transition:transform .24s var(--curve)}
+.app svg{width:65%;height:65%;stroke:white;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.app[data-open]:after{content:"";position:absolute;bottom:-1px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.app:before{content:attr(aria-label);position:absolute;background:#0c1525e8;border:1px solid #ffffff38;bottom:76px;border-radius:9px;white-space:nowrap;padding:5px 9px;font-size:12px;opacity:0;pointer-events:none}
+.app:hover:before,.app:focus-visible:before{opacity:1}.sep{height:27px;width:1px;background:#ffffff43;margin:0 5px}#time{font-size:12px;font-weight:600;white-space:nowrap}
+#hint{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);text-align:center;font-size:12px;padding:9px 14px;pointer-events:none;max-width:92%;white-space:nowrap}
+[hidden]{display:none!important}
+@media(max-width:740px){header{gap:4px;padding:0 7px}header span{font-size:0}header span:after{content:'Prévia';font-size:11px}#cards{top:16%;left:3%;width:209px}.widget{padding:13px}.todo{font-size:12px}.sep{margin:0 3px}#dock{padding-inline:6px}#dock button:last-child{padding:4px}#hint{white-space:normal;width:max-content}}
+@media(max-width:475px){.app:nth-of-type(5),.app:nth-of-type(6),.app:nth-of-type(7),#sound{display:none}header button{padding:6px}header b{font-size:13px}.timer{font-size:25px}#lengths button{padding-inline:5px}nav b{display:none}#close{margin-left:auto}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+#dock{z-index:4}#dock>button:not(.app){padding:5px 6px}#dock>button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}#power{font-size:12px}
+#popup{position:absolute;z-index:5;bottom:85px;width:min(398px,calc(100% - 16px));max-height:calc(100% - 100px);padding:13px 17px 16px;overflow:auto;scrollbar-width:thin;background:linear-gradient(125deg,#14243a9c,#12162596),var(--tint);border-radius:21px;transform-origin:50% 100%;animation:rise .29s var(--curve)}
+@keyframes rise{from{opacity:0;transform:translateY(10px) scale(.98)}}
+#popup .heading,.win{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#shut,.win button:last-child{font-size:20px;line-height:1}
+#pd{margin-top:10px}#pd input[type=search]{outline-color:var(--accent);background:var(--soft);border:1px solid #ffffff25;width:100%;padding:10px 12px;border-radius:12px;color:white}
+#pd input::placeholder{color:var(--muted)}#pd small{display:block;margin:12px 4px 6px}#pd .pg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+#pd button{display:flex;gap:12px;width:100%;align-items:center;text-align:left;padding:10px 8px}
+#pd .pg button,#silence{justify-content:center;background:var(--soft);border-radius:11px;font-weight:600}
+#pd .pg button{flex-direction:column;gap:5px;min-height:68px;font-size:12px}
+#pd .pg button:hover,#silence:hover{background:#ffffff30}#pd i{color:var(--accent);font:18px "Segoe UI Symbol",sans-serif;width:24px;text-align:center}
+#pd .pg i{font-size:22px}#pd .heading button,.win button:last-child{font-size:18px;width:36px;justify-content:center}
+.month{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:6px}.month span{padding:7px 1px;font-size:13px;text-align:center;border-radius:12px}.today{color:#292336;background:var(--accent);font-weight:bold}
+@media(max-width:620px){#dock button.app:nth-of-type(n+7),#power,.sep{display:none}#dock #sound{display:block}#dock>button:not(.app){padding:4px}}
+@media(max-width:394px){#dock .app:nth-of-type(n+4),#tasks{display:none}#pd .pg button{font-size:11px}}
+</style>
+<header><b>Lume</b><span>Painéis da dock · Dados fictícios</span><button id="glass" class="on">Vidro</button><button id="opaque">Sólido</button><button id="scene">Mudar cenário</button></header>
+<main>
+<canvas id="lake" aria-hidden="true"></canvas>
+<div class="glass" id="island">
+<div class="mini" tabindex="0" role="button" aria-label="Expandir ilha"><div class="art"></div><span id="summary">Depois da chuva</span><i><em></em><em></em><em></em><em></em></i><button class="play" aria-label="Reproduzir ou pausar">Ⅱ</button></div>
+<div id="full"><nav><button title="Música">♫</button><button title="Hoje">☑</button><button title="Foco">◴</button><button title="Atalhos">⠿</button><button title="Avisos">♧</button><b id="section"></b><button title="Recolher" id="close">⌃</button></nav>
+<div data-page><div class="flex"><div class="art"></div><div><strong id="song">Depois da chuva</strong><br><small>Aurora Norte</small><br><small id="state">Reproduzindo · Simulação sem áudio</small></div></div><input type="range" id="seek" max="198" value="64" aria-label="Posição"><div class="controls"><small id="elapsed">1:04</small><div><button id="prev">◂◂</button><button class="play">Ⅱ</button><button id="next">▸▸</button></div><small>3:18</small></div></div>
+<div data-page hidden class="todo"></div>
+<div data-page hidden><div class="flex" style="gap:0"><span class="timer">25:00</span><div id="lengths"></div></div><div id="focusButtons" hidden><button id="pause">Pausar</button><button id="extra">+5 min</button><button id="stop">Encerrar</button></div><small id="help">Escolha quantos minutos.</small></div>
+<div data-page hidden class="tools"><button><b>▱</b>Arquivos</button><button><b>◴</b>Foco</button><button><b>✧</b>Juki</button><button><b>⚙</b>Ajustes</button></div>
+<div data-page hidden><strong>Avisos</strong><p>Marina · Vamos às 18h?</p><small>Mensagem fictícia da prévia</small></div>
+</div></div>
+<div id="cards"><div class="glass widget"><div class="clock"></div><div id="date"></div></div><div class="glass widget"><h2>Hoje</h2><div class="todo"></div></div></div>
+<div class="glass" id="hint">Clique em Iniciar, na lupa ou no som</div>
+<div class="glass" id="dock"><div class="sep"></div><button id="quick" title="Central do Lume">⌃</button><button id="power" title="Sistema">72%</button><button id="sound" aria-label="Volume">◖))</button><button id="time"></button></div>
+<div id="popup" class="glass" hidden role="dialog" aria-labelledby="panelTitle"></div></main>
+<script>
+const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)]
+let dawn=false,seed=107
+function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+function landscape(){
+ seed=621
+ const c=$('lake'),g=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,d=Math.min(devicePixelRatio,2),y=h*.63
+ c.width=w*d;c.height=h*d;g.scale(d,d)
+ const grad=g.createLinearGradient(0,0,0,h)
+ const sky=dawn?['#674f8a','#d58195','#ffd29f','#876889','#2f3555']:['#0a1937','#416996','#f4b99e','#315278','#071525']
+ ;[0,.36,.56,.74,1].forEach((v,i)=>grad.addColorStop(v,sky[i]))
+ g.fillStyle=grad;g.fillRect(0,0,w,h)
+ for(let i=0;i<w*.46;i++){g.fillStyle='rgba(255,245,219,'+rand()*.7+')';g.beginPath();g.arc(rand()*w,rand()*h*.43,.25+rand()*.95,0,7);g.fill()}
+ const mx=w*.72,my=h*.33,r=h*.047
+ const glow=g.createRadialGradient(mx,my,0,mx,my,r*5);glow.addColorStop(0,'#fff9cebb');glow.addColorStop(.25,'#ffdaab55');glow.addColorStop(1,'#ffe5c100');g.fillStyle=glow;g.fillRect(0,0,w,h)
+ g.fillStyle='#fff1d7';g.beginPath();g.arc(mx,my,r,0,7);g.fill()
+ const mountains=dawn?['#a3617d','#70486b','#45345b','#271f3b']:['#52668a','#334e71','#1a3451','#091e32']
+ for(let k=0;k<4;k++){
+ const path=new Path2D();path.moveTo(0,y);let noise=0
+ for(let x=0;x<=w+3;x+=2){const u=x/w;noise=.96*noise+rand()*3-1.5;let v=h*(.48+.045*k-.25*Math.abs(u-.57)+.048*Math.cos(13*u+2*k)+.02*Math.sin(33*u-k)+.009*Math.sin(87*u))+noise
+ if(k===3){v=y-h*Math.max(.006,(Math.abs(u-.57)-.23)*.47)+noise*.4;if(Math.abs(u-.57)>.27&&rand()<.5){let size=h*(.02+rand()*.13)*(Math.abs(u-.57)-.17)*2;path.lineTo(x-size*.17,v);path.lineTo(x,v-size);path.lineTo(x+size*.17,v)}}
+ path.lineTo(x,Math.min(v,y))}
+ path.lineTo(w,y);path.closePath();g.fillStyle=mountains[k];g.fill(path)
+ g.save();g.translate(0,2*y);g.scale(1,-1);g.globalAlpha=.56;g.fill(path);g.restore()
+ }
+ for(let i=0;i<2100;i++){let p=rand(),a=rand()*w,b=y+p*(h-y);g.fillStyle=rand()<.5?'#bfdcf214':'#03071219';g.fillRect(a,b,rand()*w*.05,rand()*2);if(i<620){g.fillStyle='rgba(255,220,180,'+(.3*rand()*(1-p))+')';g.fillRect(mx+(rand()-.5)*(20+150*p),b,rand()*25,1)}}
+}
+addEventListener('resize',()=>{landscape();fit();dock.onpointerleave()});landscape();
+$('scene').onclick=()=>{dawn=!dawn;landscape()}
+function material(s){document.body.classList.toggle('solid',s);$('glass').classList.toggle('on',!s);$('opaque').classList.toggle('on',s)}
+$('opaque').onclick=()=>material(true);$('glass').onclick=()=>material(false)
+const island=$('island'),pages=all('[data-page]'),buttons=all('nav button').slice(0,5)
+let current=0,playing=true,track=0,focus=0,paused=false,fold,hover,message
+const songs=['Depois da chuva','Maré baixa','Luz de inverno']
+const clock=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0')
+function hint(t){clearTimeout(message);$('hint').textContent=t;$('hint').hidden=false;message=setTimeout(()=>$('hint').hidden=true,3100)}
+hint($('hint').textContent)
+function fit(){island.style.setProperty('--h',$('full').offsetHeight+2+'px')}
+function expand(n){
+ clearTimeout(fold);clearTimeout(hover);current=n;island.classList.add('open');island.classList.toggle('music',!n)
+ pages.forEach((p,i)=>p.hidden=i!==n);buttons.forEach((b,i)=>b.classList.toggle('on',i===n));$('section').textContent=buttons[n].title;fit()
+}
+function collapse(){clearTimeout(hover);island.classList.remove('open','music')}
+buttons.forEach((b,i)=>b.onclick=()=>expand(i))
+island.onmouseenter=()=>{clearTimeout(fold);if(!island.classList.contains('open'))hover=setTimeout(()=>expand(focus?2:0),140)}
+island.onmouseleave=()=>{clearTimeout(hover);fold=setTimeout(collapse,360)}
+all('.mini')[0].onclick=()=>expand(focus?2:0)
+all('.mini')[0].onkeydown=e=>{if(e.key==='Enter')expand(focus?2:0)}
+$('close').onclick=collapse;document.onkeydown=e=>{if(e.key==='Escape')collapse()}
+function refresh(){
+ const now=new Date(),time=now.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})
+ $('time').textContent=''+time;all('.clock')[0].textContent=time
+ $('date').textContent=now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})
+ $('elapsed').textContent=clock(+$('seek').value)
+ $('summary').textContent=focus?(paused?'Pausa ':'Foco ')+clock(focus):songs[track]
+ $('song').textContent=songs[track];$('state').textContent=(playing?'Reproduzindo':'Pausado')+' · Simulação sem áudio'
+ all('.mini i')[0].hidden=!playing||!!focus;all('.mini .play')[0].hidden=!!focus
+ all('.play').forEach(b=>b.textContent=playing?'Ⅱ':'▶')
+ all('.timer')[0].textContent=clock(focus||1500);$('focusButtons').hidden=!focus;$('help').hidden=!!focus;$('pause').textContent=paused?'Retomar':'Pausar'
+ if(current===2)fit()
+}
+all('.play').forEach(b=>b.onclick=e=>{e.stopPropagation();playing=!playing;refresh()})
+function skip(n){track=(track+n+3)%3;$('seek').value=0;refresh()}
+$('next').onclick=()=>skip(1);$('prev').onclick=()=>skip(-1);$('seek').oninput=refresh
+for(const n of [5,15,25,45,60]){let b=document.createElement('button');b.textContent=n;if(n===25)b.className='on';b.onclick=()=>{focus=n*60;paused=false;refresh()};$('lengths').append(b)}
+$('pause').onclick=()=>{paused=!paused;refresh()};$('stop').onclick=()=>{focus=0;refresh()};$('extra').onclick=()=>{focus+=300;refresh()}
+for(const t of ['Organizar fotos','Ler um capítulo','Caminhar no parque']){const checks=[];for(const box of all('.todo')){const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';checks.push(check);check.onchange=()=>checks.forEach(x=>x.checked=check.checked);label.append(check,t);box.append(label)}}
+refresh();setInterval(()=>{if(playing){if(+$('seek').value===198)skip(1);else $('seek').value=+$('seek').value+1}if(focus&&!paused)focus--;refresh()},1000)
+all('.tools button').forEach((b,i)=>b.onclick=()=>i===1?expand(2):hint('Prévia · '+b.textContent))
+
+const apps=[
+ ['Iniciar','#647383','#253849','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+ ['Arquivos','#62d1ff','#1264d4','M2 7V5a1 1 0 0 1 1-1h6l3 3h9v13H2zM3 10h17'],
+ ['Lume','#faa2ba','#a64971','M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z'],
+ ['Música','#fe8a68','#cd2f68','M8 17V6l12-3v12M8 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0a3 3 0 1 1 6 0M8 9l12-3'],
+ ['Hoje','#4dc399','#107c71','M3 4h18v16H3ZM6 11l4 4 8-8'],
+ ['Foco','#bea4fe','#634ac2','M12 5a8 8 0 1 1-.01 0M12 9v5l3 1M9 2h6'],
+ ['Avisos','#ffa958','#cb6320','M3 16h18l-2-4v-2a7 7 0 0 0-14 0v2zM9 19q3 5 6 0'],
+ ['Lixeira','#9caec3','#46536c','M3 6h18M6 7l1 14h10l1-14M9 5V3h6v2M10 10v7M14 10v7']
+];
+const dock=$('dock'),divider=dock.firstElementChild
+apps.forEach(([name,top,bottom,path],i)=>{
+ if(i===3||i===7){let s=document.createElement('div');s.className='sep';dock.insertBefore(s,divider)}
+ const b=document.createElement('button');b.className='app';b.setAttribute('aria-label',name)
+ b.innerHTML='<div style="background:linear-gradient('+top+','+bottom+')"><svg viewBox="0 0 24 24"><path d="'+path+'"/></svg></div>'
+ if(i===2||i===3)b.dataset.open=''
+ b.onclick=()=>{if(i>=2&&i<=6){expand([3,0,1,2,4][i-2]);hint('Use a ilha no topo · Esc para recolher')}else hint(name+' · simulação local')}
+ dock.insertBefore(b,divider)
+})
+const items=all('.app')
+dock.onpointermove=e=>{
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+ const sizes=items.map(b=>{const r=b.getBoundingClientRect();if(!r.width)return {d:0,v:0,w:0};const d=(e.clientX-r.left-r.width/2)/r.width;return {d,v:Math.abs(d)>2.25?0:.4*Math.cos(d*Math.PI/4.5)**2,w:r.width}})
+ const origin=sizes.reduce((s,a)=>s+a.w*a.v*Math.min(1,Math.max(0,a.d+.5)),0)
+ let offset=-origin
+ items.forEach((b,i)=>{const {v,w}=sizes[i];b.firstElementChild.style.transform='translate('+(offset+v*w/2)+'px,'+(-12*v)+'px) scale('+(1+v)+')';offset+=v*w})
+}
+dock.onpointerleave=()=>items.forEach(b=>b.firstElementChild.style.transform='')
+
+const popup=$('popup'), mainDock=$('dock'), appIcons=all('.app')
+const searchKey=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+const sampleApps=['Arquivos','Hoje','Configurações','Som','Calendário','Janelas','Música','Relógio','Calculadora','Notas','Fotos','Editor de textos','Pintura','Vídeos']
+const primary=['Arquivos','Hoje','Configurações','Som','Calendário','Janelas']
+const commands=['Iniciar','Pesquisar','Janelas','Som','Sistema','Calendário']
+const signs=['▰','☑','⚙','♫','▦','▣','♬','◷','±','▤','▧','✎','◈','▷']
+const beforeFiles=appIcons[1]
+function dockBtn(id,label,sign){
+ const b=document.createElement('button');b.id=id;b.title=label;b.setAttribute('aria-label',label);b.innerHTML=sign
+ mainDock.insertBefore(b,beforeFiles);b.onclick=()=>toggle(b,label)
+}
+dockBtn('lens','Pesquisar','<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>')
+dockBtn('tasks','Janelas','<svg viewBox="0 0 24 24"><rect x="3" y="4" width="13" height="13" rx="2"/><path d="M19 7h2v13H7v-2"/></svg>')
+let origin, volume=42, mute=false, media=true, month=0, windows=['Roteiro · Notas','Viagem · Fotos','Lume · Música']
+function position(){
+ if(!origin)return
+ const p=origin.getBoundingClientRect(),shell=mainDock.parentElement.getBoundingClientRect()
+ popup.style.left=Math.max(8,Math.min(p.left-shell.left+p.width/2-popup.offsetWidth/2,shell.width-popup.offsetWidth-8))+'px'
+}
+function dismiss(){popup.hidden=true;origin=null}
+function toggle(b,title){
+ if(origin===b){dismiss();return}
+ origin=b;popup.hidden=false;$('hint').hidden=true;collapse();showPage(title);position()
+}
+function button(label,fn,parent,icon=''){
+ const b=document.createElement('button');b.textContent=label
+ if(icon){const s=document.createElement('i');s.textContent=icon;b.prepend(s)}
+ b.onclick=fn;parent.append(b);return b
+}
+function showPage(title){
+ popup.innerHTML='<div class="heading"><strong id="panelTitle"></strong><button aria-label="Fechar" id="shut">×</button></div><div id="pd"></div>'
+ $('panelTitle').textContent=title;$('shut').onclick=dismiss
+ const page=$('pd')
+ function target(n){
+  if(commands.includes(n)){showPage(n);return}
+  dismiss();hint('Simulação local · '+n)
+ }
+ function grid(names){
+  const g=document.createElement('div');g.className='pg';page.append(g)
+  names.forEach(n=>button(n,()=>target(n),g,signs[sampleApps.indexOf(n)]||({'Iniciar':'⊞','Pesquisar':'⚲','Sistema':'◉'})[n]))
+  return g
+ }
+ function tag(str){const t=document.createElement('small');t.textContent=str;page.append(t);return t}
+ if(title==='Iniciar'||title==='Pesquisar'){
+  const q=document.createElement('input');q.type='search';q.placeholder='Buscar aplicativos e janelas';q.setAttribute('aria-label',q.placeholder);page.append(q)
+  const top=title==='Iniciar'?grid(primary):null
+  const sub=tag('Atalhos, janelas e aplicativos'),list=document.createElement('div');page.append(list)
+  function filter(){
+   const terms=searchKey(q.value).trim().split(/\s+/)
+   if(top)top.hidden=!!q.value.trim()
+   const choices=[...sampleApps,...windows].filter(n=>(!top||top.hidden||!primary.includes(n))&&terms.every(k=>searchKey(n).includes(k)))
+   list.replaceChildren()
+   sub.textContent=!choices.length?'Nenhum resultado':q.value?choices.length+' resultado(s)':'Atalhos, janelas e aplicativos'
+   choices.forEach(n=>button(n,()=>target(n),list,signs[sampleApps.indexOf(n)]||'▣'))
+  }
+  q.oninput=filter;q.onkeydown=e=>{if(e.key==='Enter'&&q.value.trim())list.firstElementChild?.click()}
+  filter();q.focus()
+ }else if(title==='Som'){
+  page.innerHTML='<div class="heading">Saída padrão <b id="percent"></b></div><input id="level" aria-label="Volume simulado" type="range" min="0" max="100"><button id="silence"></button><small>Reprodução · Simulação sem áudio</small><div class="heading"><div>Depois da chuva<br><small>Aurora Norte</small></div><button id="media"></button></div>'
+  function set(){ $('level').value=volume;$('percent').textContent=volume+'%';$('silence').textContent=mute?'Reativar som':'Silenciar';$('media').textContent=media?'Ⅱ':'▶';$('sound').textContent=mute?'◖×':'◖))' }
+  $('level').oninput=()=>{volume=+$('level').value;set()};$('silence').onclick=()=>{mute=!mute;set()};$('media').onclick=()=>{media=!media;playing=media;refresh();set()};media=playing;set()
+ }else if(title==='Janelas'){
+  if(!windows.length)tag('Nenhuma janela nesta área.')
+  windows.forEach((w,i)=>{const row=document.createElement('div');row.className='win';page.append(row);button(w,()=>target(w),row,'▣');button('×',()=>{windows.splice(i,1);showPage(title)},row).title='Fechar '+w})
+ }else if(title==='Calendário'){
+  const today=new Date(),date=new Date(today.getFullYear(),today.getMonth()+month,1)
+  const row=document.createElement('div');row.className='heading';page.append(row)
+  button('‹',()=>{month--;showPage(title)},row);row.append(date.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}));button('›',()=>{month++;showPage(title)},row)
+  const cal=document.createElement('div');cal.className='month';page.append(cal)
+  function day(n,current){const d=document.createElement('span');d.textContent=n;if(current)d.className='today';cal.append(d)}
+  for(const n of ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'])day(n,false)
+  for(let i=0;i<date.getDay();i++)day('',false)
+  for(let i=1;i<=new Date(date.getFullYear(),date.getMonth()+1,0).getDate();i++)day(i,!month&&i===today.getDate())
+  tag('Conversas recentes · Simulação');page.append('15:20　Marina · Vamos às 18h?')
+ }else if(title==='Sistema'){
+  tag('Dados fictícios');page.append('Wi-Fi conectado · Teclado PTB · Bateria 72%')
+  button('Som',()=>showPage('Som'),page,'♫');button('Central do Lume',()=>showPage('Central do Lume'),page,'⊞')
+ }else{
+  grid(commands);tag('Atalhos');button('Configurar dock',()=>target('Configurar dock'),page,'⚙');button('Bandeja do Windows',()=>target('Bandeja do Windows'),page,'⌃')
+ }
+ position()
+}
+appIcons[0].onclick=()=>toggle(appIcons[0],'Iniciar')
+$('sound').onclick=()=>toggle($('sound'),'Som')
+$('time').onclick=()=>toggle($('time'),'Calendário')
+$('quick').onclick=()=>toggle($('quick'),'Central do Lume')
+$('power').onclick=()=>toggle($('power'),'Sistema')
+addEventListener('resize',position)
+document.addEventListener('pointerdown',e=>{if(!popup.contains(e.target)&&!origin?.contains(e.target))dismiss()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){origin?.focus();dismiss()}})
+
+</script></html>
+
+

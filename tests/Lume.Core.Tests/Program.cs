@@ -373,6 +373,201 @@ Test("tarefa repetida criada no Lume segue o formato do Juki", () =>
     Eq(true, TaskDocument.Project(doc, TaskSource.Juki, today, today.AddDays(7)).Count >= 5);
 });
 
+Test("arquivos: histórico, seleção e falhas com pastas fictícias", () =>
+{
+    var nav = new FilesNavigation((path, _) => path switch
+    {
+        @"C:\privada" => throw new UnauthorizedAccessException(),
+        @"Z:\" => throw new DriveNotFoundException(),
+        _ => Task.FromResult(new List<FileRow>())
+    });
+    Eq(true, nav.Navigate(@"C:\").GetAwaiter().GetResult());
+    nav.Remember(@"C:\Férias", 24);
+    Eq(true, nav.Navigate(@"C:\Férias\").GetAwaiter().GetResult());
+    Eq(false, nav.Navigate(@"C:\privada").GetAwaiter().GetResult());
+    Eq(@"C:\Férias", nav.Current!.Path);
+    Eq(true, nav.Navigate(null, -1).GetAwaiter().GetResult());
+    Eq(24d, nav.Current!.Offset);
+    Eq(@"C:\Férias", nav.Current.Selection);
+    Eq(false, nav.Navigate(@"Z:\").GetAwaiter().GetResult());
+    Eq(true, nav.CanForward);
+    Eq(true, nav.Navigate(null, 1).GetAwaiter().GetResult());
+    Eq(true, nav.Navigate(null, -1).GetAwaiter().GetResult());
+    Eq(true, nav.Navigate(@"C:\Outra").GetAwaiter().GetResult());
+    Eq(false, nav.CanForward);
+    Eq(false, nav.Navigate("relativo").GetAwaiter().GetResult());
+});
+
+Test("arquivos: leitura antiga não substitui a pasta atual", () =>
+{
+    var pending = new TaskCompletionSource<List<FileRow>>();
+    CancellationToken token = default;
+    var nav = new FilesNavigation((path, ct) =>
+    {
+        if (path == @"C:\lenta") { token = ct; return pending.Task; }
+        return Task.FromResult(Enumerable.Range(0, 5000).Select(i =>
+            new FileRow($@"C:\rápida\{i} — {new string('a', 100)}.txt", false, 10, DateTime.UnixEpoch)).ToList());
+    });
+    var slow = nav.Navigate(@"C:\lenta");
+    Eq(true, nav.Navigate(@"C:\rápida").GetAwaiter().GetResult());
+    Eq(true, token.IsCancellationRequested);
+    pending.SetResult([]);
+    Eq(false, slow.GetAwaiter().GetResult());
+    Eq(5000, nav.Rows.Count);
+    Eq("TXT", nav.Rows[0].Kind);
+    Eq(false, nav.CanBack);
+});
+
+Test("arquivos: navegar à direita preserva pasta, seleção e histórico à esquerda", () =>
+{
+    static Task<List<FileRow>> ReadFake(string path, CancellationToken _) =>
+        Task.FromResult(new List<FileRow> { new(Path.Combine(path, "Álbum"), true, null, DateTime.UnixEpoch) });
+    var left = new FilesNavigation(ReadFake);
+    var right = new FilesNavigation(ReadFake);
+    Eq(true, left.Navigate(@"C:\Downloads").GetAwaiter().GetResult());
+    left.Remember(left.Rows[0].FullName, 21);
+    Eq(true, right.Navigate(left.Rows[0].FullName).GetAwaiter().GetResult());
+    Eq(true, right.Navigate(@"C:\Fotos").GetAwaiter().GetResult());
+    Eq(true, right.Navigate(null, -1).GetAwaiter().GetResult());
+    Eq(@"C:\Downloads\Álbum", right.Current!.Path);
+    Eq(@"C:\Downloads", left.Current!.Path);
+    Eq(@"C:\Downloads\Álbum", left.Current.Selection);
+    Eq(21d, left.Current.Offset);
+    Eq(false, left.CanForward);
+    Eq(true, right.CanForward);
+});
+
+Test("arquivos: largura dos blocos reserva rolagem e permite quatro fotos", () =>
+{
+    Eq(111d, FilesLayout.TileWidth(500, 17));
+    foreach (var width in new[] { 202d, 250, 354, 448, 500, 1024, 1380 })
+    {
+        var tile = FilesLayout.TileWidth(width, 17);
+        if (tile < 78 || Math.Max(1, Math.Floor((width - 23) / 106)) * (tile + 8) > width - 23)
+            throw new Exception($"Grade excedeu o painel de {width}");
+    }
+});
+
+Test("arquivos: ícones de fotos, vídeos e pastas com extensão", () =>
+{
+    static FileRow Row(string name, bool folder = false) => new(name, folder, null, DateTime.UnixEpoch);
+    Eq(Row("fotos", true).Glyph, Row("viagem.jpg", true).Glyph);
+    Eq(Row("sol.jpg").Glyph, Row("noite.PNG").Glyph);
+    Eq(false, Row("sol.jpg").Glyph == Row("lago.mp4").Glyph);
+});
+
+Test("vidro: degradê legível sem compositor e modo sólido opaco", () =>
+{
+    foreach (var look in Looks.All)
+    foreach (var palette in new[] { look.Light, look.Dark })
+    {
+        var glass = Looks.Glass(palette, false, false);
+        var frost = Looks.Glass(palette, false, true);
+        Eq(9, frost.Top.Length);
+        Eq(9, frost.Bottom.Length);
+        foreach (var stop in new[] { glass.Top, glass.Bottom })
+        foreach (var behind in new[] { "#FFFFFF", "#000000" })
+        foreach (var color in new[] { palette.Text, palette.Text2, palette.Accent })
+            if (Looks.Contrast(color, Looks.Over(stop, behind)) < 4.5)
+                throw new Exception($"Contraste insuficiente em {look.Id}: {color} sobre {stop}");
+        foreach (var enabled in new[] { true, false })
+        {
+            var opaque = Looks.Glass(palette, true, enabled);
+            Eq("#" + palette.Panel[^6..], opaque.Top);
+            Eq(opaque.Top, opaque.Bottom);
+        }
+    }
+});
+
+Test("ilha: aviso, foco, música e relógio por ordem de prioridade", () =>
+{
+    IslandSummary Read(string? notice, bool focus, bool music, bool paused = false, bool finished = false) =>
+        IslandSummary.Select(notice, focus, finished, paused, "4:12", music, true, "Uma faixa", "11:11");
+    Eq(4, Read("App · Nome", true, true).Tab);
+    Eq(false, Read("App · Nome", false, true).Media);
+    Eq(2, Read(null, true, true).Tab);
+    Eq("Pausa  4:12", Read(null, true, true, true).Text);
+    Eq("Tempo!", Read(null, true, true, false, true).Text);
+    Eq("Uma faixa", Read(null, false, true).Text);
+    Eq(0, Read(null, false, true).Tab);
+    Eq("11:11", Read(null, false, false).Text);
+    Eq(3, Read(null, false, false).Tab);
+});
+
+Test("painéis: pesquisa local por acentos, maiúsculas e várias palavras", () =>
+{
+    string[] names = ["Editar músicas", "Música tranquila", "Música - Viagem", "Relógio"];
+    var results = DockPanels.Find(names, n => n, "  MUSICA  ").ToArray();
+    Eq(3, results.Length);
+    Eq(names[1], results[0]);
+    Eq(names[2], results[1]);
+    Eq(names[0], results[2]);
+    Eq(names[2], DockPanels.Find(names, n => n, "viagem musica").Single());
+    Eq(0, DockPanels.Find(names, n => n, "inexistente").Count());
+    Eq(names.Length, DockPanels.Find(names, n => n, "   ").Count());
+});
+
+Test("painéis: ancorar no ícone sem sair da tela, inclusive em monitor à esquerda", () =>
+{
+    var area = new Box(-1920, -100, 1920, 1080);
+    var left = DockPanels.Place(area, new Box(-1910, 840, 50, 60), 642, 510, 9);
+    Eq(-1920d, left.X);
+    Eq(831d, left.Bottom);
+    var right = DockPanels.Place(area, new Box(-50, 840, 38, 60), 642, 510, 9);
+    Eq(0d, right.Right);
+    var above = DockPanels.Place(area, new Box(-920, -90, 40, 60), 600, 400, 8);
+    Eq(-22d, above.Y);
+    Eq(-1200d, above.X);
+});
+
+Test("dock: bandeja temporária não cancela a restauração nem o vigia", () =>
+{
+    Eq(BarAction.Monitor, TaskbarPolicy.Decide(true, true, false, true, true, true, true));
+    Eq(BarAction.Rehide, TaskbarPolicy.Decide(true, true, false, true, true, true, false));
+    Eq(BarAction.Restore, TaskbarPolicy.Decide(false, true, false, true, true, true, true));
+    Eq(BarAction.Restore, TaskbarPolicy.Decide(true, false, false, true, true, true, true));
+    Eq(BarAction.Start, TaskbarPolicy.Decide(true, true, false, true, false, true, true));
+});
+
+Test("dock: reserva espaço para Mais apps e controles em telas pequenas", () =>
+{
+    foreach (var width in new[] { 460, 540, 640, 820, 960, 1280, 1366, 1920 })
+    foreach (var apps in new[] { 0, 1, 12, 80 })
+    foreach (var system in new[] { true, false })
+    {
+        var size = width < 480 ? 23 : width < 600 ? 31 : 50;
+        var result = DockLayout.Fit(width, size, system, apps, 3);
+        var slot = size + 10;
+        var visible = Math.Min(apps, result.Capacity) + (result.Capacity < apps ? 1 : 0);
+        var total = slot * (4 + visible + result.Minimized) + 64 + 2 * Math.Ceiling(slot * .8) +
+            150 + (result.Expanded ? 68 : 0) + (result.Status ? 98 : 0);
+        if (total > width) throw new Exception($"Barra {total} não cabe em {width}");
+        if (!system) Eq(false, result.Expanded || result.Status);
+    }
+    Eq(true, DockLayout.Fit(1366, 39, true, 6, 2).Status);
+});
+
+Test("dock: bateria ausente ou desconhecida não exibe carga fictícia", () =>
+{
+    Eq("", DockLayout.Battery(1, false, true));
+    Eq("", DockLayout.Battery(float.NaN, true, false));
+    Eq("", DockLayout.Battery(2.55f, true, true));
+    Eq("73%", DockLayout.Battery(.73f, true, false));
+    Eq("⚡100%", DockLayout.Battery(1, true, true));
+});
+
+Test("dock: tela cheia mantém a sessão e avisos pedem nova ocultação", () =>
+{
+    Eq(BarAction.Start, TaskbarPolicy.Decide(true, true, true, false, false, true));
+    Eq(BarAction.Monitor, TaskbarPolicy.Decide(true, true, false, true, true, false));
+    Eq(BarAction.Rehide, TaskbarPolicy.Decide(true, true, false, true, true, true));
+    Eq(BarAction.Rehide, TaskbarPolicy.Decide(true, true, true, true, true, true));
+    Eq(BarAction.Start, TaskbarPolicy.Decide(true, true, true, true, false, false));
+    Eq(BarAction.Restore, TaskbarPolicy.Decide(false, true, true, true, true, true));
+    Eq(BarAction.Restore, TaskbarPolicy.Decide(true, false, false, true, true, false));
+    Eq(BarAction.Restore, TaskbarPolicy.Decide(true, true, false, false, false, true));
+});
+
 Test("avisos: só conversas, mais novos primeiro", () =>
 {
     var t = DateTimeOffset.UnixEpoch;

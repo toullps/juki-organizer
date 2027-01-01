@@ -7,10 +7,8 @@ Atualizado em 31/12/2026.
 - Arte e ícones próprios.
 - A especificação completa fica fora do repositório público (está na cópia local do projeto).
 
-## Ideias anotadas
-- Janela de arquivos do próprio Lume (estilo Windows 11, tema Lago), sem alterar o Explorador de Arquivos.
-
 ## Feito
+- [Arquivos do Lume](ARQUIVOS.md) — primeira etapa implementada com histórico, atalhos, favoritos e lista por pasta. Validação visual pendente.
 - Entrega 1: bandeja, painel, tema Lago (com sólido/alto contraste), relógio, Hoje, lista completa,
   edição de posição, armazenamento local, recuperação, primeiro uso, instância única.
 - Antecipado: dock, faixa superior (mídia, Hoje, foco, atalhos), iniciar com o Windows.

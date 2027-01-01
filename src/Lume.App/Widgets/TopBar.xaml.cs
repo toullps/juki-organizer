@@ -2,6 +2,9 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Lume.Core;
 using Lume.Desktop.Interop;
@@ -13,11 +16,32 @@ namespace Lume.Desktop.Widgets;
 public partial class TopBar : UserControl
 {
     private Shell _shell = null!;
-    private readonly DispatcherTimer _open = new() { Interval = TimeSpan.FromMilliseconds(150) };
-    private readonly DispatcherTimer _close = new() { Interval = TimeSpan.FromMilliseconds(450) };
+    private readonly DispatcherTimer _open = new() { Interval = TimeSpan.FromMilliseconds(115) };
+    private readonly DispatcherTimer _close = new() { Interval = TimeSpan.FromMilliseconds(330) };
     public bool Expanded { get; private set; }
+    internal Border Surface => Panel.Visibility == Visibility.Visible ? Panel : Pill;
 
-    public TopBar() => InitializeComponent();
+    private int _tab = -1, _summaryTab = 3;
+    private bool _movingBars;
+    private ImageSource? _cover;
+    private bool _washEnabled;
+    public TopBar()
+    {
+        InitializeComponent();
+        foreach (var h in new[] { 5, 10, 7, 4 })
+        {
+            var bar = new Border { Width = 2, Height = h, Margin = new Thickness(1,0,1,0),
+                CornerRadius = new CornerRadius(1), VerticalAlignment = VerticalAlignment.Center,
+                RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new ScaleTransform() };
+            bar.SetResourceReference(BackgroundProperty, "AccentBrush");
+            Wave.Children.Add(bar);
+        }
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) { _open.Stop(); _close.Stop(); }
+            Update();
+        };
+    }
 
     public void Attach(Shell shell)
     {
@@ -27,10 +51,14 @@ public partial class TopBar : UserControl
         {
             _close.Stop();
             // não recolhe durante uso por teclado ou com menu aberto
-            if (!IsMouseOver && !IsKeyboardFocusWithin && Mouse.Captured is null) Collapse();
+            if (IsMouseOver) return;
+            if (Mouse.Captured != null) { _close.Start(); return; }
+            if (!IsKeyboardFocusWithin || InputManager.Current.MostRecentInputDevice is not KeyboardDevice) Collapse();
         };
-        MouseEnter += (_, _) => { _close.Stop(); if (!Expanded) _open.Start(); };
+        LostKeyboardFocus += (_, _) => { if (Expanded && !IsMouseOver) _close.Start(); };
+        MouseEnter += (_, _) => { _close.Stop(); if (!Expanded && Panel.Visibility != Visibility.Visible) _open.Start(); };
         MouseLeave += (_, _) => { _open.Stop(); _close.Start(); };
+        Panel.MouseEnter += (_, _) => { if (!Expanded && !Motion.Reduced) _open.Start(); };
         Pill.MouseLeftButtonUp += (_, _) => Expand();
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { Collapse(); e.Handled = true; } };
         Player.Attach(shell.Media);
@@ -39,6 +67,7 @@ public partial class TopBar : UserControl
         shell.Alerts.Changed += Flash;
         _flashOff.Tick += (_, _) => { _flashOff.Stop(); _flash = null; Update(); };
         ShowAlerts();
+        ShowTab(0);
         Update();
     }
 
@@ -61,7 +90,14 @@ public partial class TopBar : UserControl
 
     public void Expand()
     {
+        _open.Stop();
+        _close.Stop();
         var opening = !Expanded;
+        if (opening && Pill.Visibility == Visibility.Visible)
+        {
+            Update();
+            ShowTab(_summaryTab);
+        }
         Expanded = true;
         if (opening && Pill.Visibility == Visibility.Visible && Pill.ActualWidth > 0) _pill = new Size(Pill.ActualWidth, Pill.ActualHeight);
         Panel.Visibility = Visibility.Visible;
@@ -77,6 +113,8 @@ public partial class TopBar : UserControl
 
     public void Collapse()
     {
+        _open.Stop();
+        _close.Stop();
         if (!Expanded) return;
         Expanded = false;
         Motion.Morph(Panel, _pill, false, () =>
@@ -84,6 +122,8 @@ public partial class TopBar : UserControl
             if (Expanded) return;
             Panel.Visibility = Visibility.Collapsed;
             Pill.Visibility = Visibility.Visible;
+            Update();
+            _shell.Reschedule();
         });
         Update();
     }
@@ -111,17 +151,25 @@ public partial class TopBar : UserControl
         var f = _shell.Focus;
         var glyph = m.Playing ? "\uE769" : "\uE768";
 
-        // Recolhida: o foco tem prioridade, a música continua acessível pelo botão.
-        PillText.Text = _flash is not null ? _flash : f.Active ? (f.Finished ? "Tempo!" : "Foco " + Time(f.Remaining)) : m.HasMedia ? m.Title : "";
-        PillText.Visibility = PillText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        PillCover.Source = m.Cover;
-        PillCover.Visibility = m.HasMedia && m.Cover is not null ? Visibility.Visible : Visibility.Collapsed;
+        var summary = IslandSummary.Select(_flash, f.Active, f.Finished, f.Paused, Time(f.Remaining),
+            m.HasMedia, m.Playing, m.Title, DateTime.Now.ToString(_shell.Settings.Use24Hours ? "HH:mm" : "h:mm", Dates.PtBr));
+        _summaryTab = summary.Tab;
+        PillText.Text = summary.Text;
+        PillText.ToolTip = summary.Text;
+        PillIcon.Text = summary.Glyph;
+        PillIcon.Visibility = summary.Glyph.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PillCover.Source = summary.Media ? m.Cover : null;
+        PillCover.Visibility = PillCover.Source != null ? Visibility.Visible : Visibility.Collapsed;
         PillToggle.Content = glyph;
-        PillToggle.Visibility = m.HasMedia && m.CanToggle ? Visibility.Visible : Visibility.Collapsed;
+        PillToggle.Visibility = summary.Media && m.CanToggle ? Visibility.Visible : Visibility.Collapsed;
+        Wave.Visibility = summary.Media && m.Playing ? Visibility.Visible : Visibility.Collapsed;
+        AnimateBars(Pill.IsVisible && !Expanded && Wave.Visibility == Visibility.Visible && !Motion.Reduced);
+        SetWash(_tab == 0 && m.HasMedia && !_shell.Settings.Solid && !SystemParameters.HighContrast, m.Cover);
 
         Player.Update();
 
-        FocusTime.Text = f.Active ? Time(f.Remaining) : "–:––";
+        FocusTime.Text = f.Active ? Time(f.Remaining) : "25:00";
+        FocusTime.FontSize = FocusTime.Text.Length > 5 ? 24 : 34;
         FocusStatus.Text = f.Finished ? "Acabou o tempo. Continue com +5 min ou encerre." : f.Paused ? "Pausado" : f.Active ? "Focando" : "Escolha quantos minutos.";
         FocusControls.Visibility = f.Active ? Visibility.Visible : Visibility.Collapsed;
         FocusPause.Content = f.Paused ? "Retomar" : "Pausar";
@@ -130,14 +178,69 @@ public partial class TopBar : UserControl
     private void Tab(object sender, RoutedEventArgs e) => ShowTab(int.Parse((string)((Button)sender).Tag));
     public void ShowTab(int index)
     {
+        if (_tab == index || index is < 0 or > 4) return;
+        _tab = index;
+        var previousHeight = Pages.ActualHeight;
+        var tabs = new[] { TabMusic, TabTasks, TabFocus, TabMore, TabAlerts };
+        SectionName.Text = (string)tabs[index].ToolTip;
+        if (index == 4) SectionName.Text = "Avisos";
+        for (var i = 0; i < tabs.Length; i++)
+        {
+            tabs[i].SetResourceReference(ForegroundProperty, i == index ? "OnAccentBrush" : "Text2Brush");
+            if (i == index) tabs[i].SetResourceReference(BackgroundProperty, "AccentBrush");
+            else tabs[i].ClearValue(BackgroundProperty);
+        }
+        LayoutActions.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
         var pages = new FrameworkElement[] { MusicPage, TasksPage, FocusPage, MorePage, AlertsPage };
         for (var i = 0; i < pages.Length; i++)
         {
-            if (i == index && pages[i].Visibility != Visibility.Visible) Motion.Appear(pages[i], 6);
+            if (Expanded && i == index) Motion.Appear(pages[i], 5);
             pages[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
+        }
+        Update();
+        if (Expanded && previousHeight > 0 && Pages.ActualWidth > 0 && Panel.Clip == null)
+        {
+            var page = pages[index];
+            page.Measure(new Size(Pages.ActualWidth, double.PositiveInfinity));
+            Motion.Resize(Pages, previousHeight, page.DesiredSize.Height);
         }
     }
 
+    private void SetWash(bool enabled, ImageSource? cover)
+    {
+        if (_washEnabled == enabled && ReferenceEquals(_cover, cover)) return;
+        _washEnabled = enabled;
+        _cover = cover;
+        AlbumWash.Background = null;
+        if (!enabled || cover == null) return;
+        // Réplica de baixa resolução só da capa, para colorir o painel sem desfocar o texto.
+        if (cover is BitmapSource bitmap && bitmap.PixelWidth > 0 && bitmap.PixelHeight > 0)
+        {
+            cover = new TransformedBitmap(bitmap, new ScaleTransform(4d / bitmap.PixelWidth, 3d / bitmap.PixelHeight));
+            RenderOptions.SetBitmapScalingMode(AlbumWash, BitmapScalingMode.HighQuality);
+        }
+        AlbumWash.Background = new ImageBrush(cover) { Stretch = Stretch.Fill };
+    }
+
+    private void AnimateBars(bool play)
+    {
+        if (play == _movingBars) return;
+        _movingBars = play;
+        int i = 0;
+        foreach (Border bar in Wave.Children)
+        {
+            var ms = new[] { 290, 195, 260, 225 }[i++];
+            bar.RenderTransform.BeginAnimation(ScaleTransform.ScaleYProperty, play ? new DoubleAnimation(3 / bar.Height, 13 / bar.Height, TimeSpan.FromMilliseconds(ms))
+            {
+                AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            } : null);
+        }
+    }
+
+    private void Fold(object sender, RoutedEventArgs e) => Collapse();
+    private void OpenFiles(object sender, RoutedEventArgs e) { Collapse(); _shell.OpenFiles(); }
+    private void FocusShortcut(object sender, RoutedEventArgs e) => ShowTab(2);
     private void Toggle(object sender, RoutedEventArgs e) { _shell.Media.Toggle(); e.Handled = true; }
     private void OpenDiscord(object sender, RoutedEventArgs e) { Collapse(); DiscordLink.Open(); }
     private void AlertSettings(object sender, RoutedEventArgs e) { Collapse(); _shell.OpenPanel("avisos"); }

@@ -35,6 +35,31 @@ public static class Looks
     /// <summary>"claro", "escuro" ou "auto" (escuro das 18h às 6h, como no Juki).</summary>
     public static bool IsDark(string mode, DateTime now) => mode == "escuro" || (mode == "auto" && now.Hour is >= 18 or < 6);
 
+    // Sobre o acrílico do sistema, a tonalidade vem do compositor. Na ausência
+    // dele, conservar contraste sobre os dois extremos de papel de parede.
+    public static (string Top, string Bottom) Glass(Palette palette, bool solid, bool acrylic)
+    {
+        var rgb = palette.Panel[^6..];
+        if (solid) return ("#" + rgb, "#" + rgb);
+        var dark = Contrast("#FFFFFF", palette.Surface) > Contrast("#000000", palette.Surface);
+        var top = Over(dark ? "#0DFFFFFF" : "#44FFFFFF", "#" + rgb);
+        var bottom = "#" + rgb;
+        string Tint(string color, int opacity)
+        {
+            while (opacity < 255)
+            {
+                var tint = $"#{opacity:X2}" + color[^6..];
+                if (acrylic) return tint;
+                var worst = Over(tint, dark ? "#FFFFFF" : "#000000");
+                if (Contrast(worst, palette.Text) >= 4.5 && Contrast(worst, palette.Text2) >= 4.5 &&
+                    Contrast(worst, palette.Accent) >= 4.5) return tint;
+                opacity += 3;
+            }
+            return color;
+        }
+        return (Tint(top, acrylic ? 108 : 178), Tint(bottom, acrylic ? 157 : 208));
+    }
+
     private static (double A, double R, double G, double B) Parse(string c)
     {
         var hex = c.TrimStart('#');

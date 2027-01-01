@@ -20,6 +20,22 @@ Faça primeiro **sem conectar o Juki**, com tarefas descartáveis.
 12. Crie "teste lume" no Lume e veja no celular; conclua no celular e espere até 1 min no Lume.
 13. Desligue a internet, conclua uma tarefa, religue: deve sincronizar.
 
+## Vidro e ilha — validação visual pendente em ambiente de teste
+
+- Comparar vidro, transparência sem desfoque e modo sólido em fundos claros e escuros. Conferir cantos, recorte superior e contraste ao trocar de tema e com alto contraste.
+- Interromper a expansão da ilha e a retração da dock, mover o ponteiro rapidamente e alternar telas com escalas diferentes. Conferir se o fundo acompanha o cartão sem retângulos residuais, captura de cliques ou entradas no Alt+Tab.
+- Alternar música, foco e aviso fictício, com e sem movimento reduzido. Conferir a volta ao resumo anterior, a capa e os botões. Verificar a dock na área de trabalho, sobre janelas e em tela cheia. Conferir volume, relógio e acesso à bandeja.
+
+## Arquivos com dois painéis — validação manual pendente
+
+Em uma conta de teste com pastas fictícias, verificar a abertura de Downloads em lista e Imagens em grade, com uma das pastas indisponível e com ambas acessíveis. Conferir a troca de foco por clique e Shift+F6, a busca e a ordenação no painel ativo, a seleção depois de recolher e reabrir com F6 e a largura após trocar de aba. Conferir abas, arraste da janela, maximização, restauração, redimensionamento e legibilidade em escalas diferentes, modo sólido e alto contraste.
+
 ## Medições a registrar
 Versão do Windows, hardware, monitores e escala; tempo de abertura; CPU em repouso
 (meta: < 1%); memória depois de 10 minutos. **Ainda pendentes.**
+
+## Dock, janelas e notificações — validação pendente em ambiente de teste
+
+- Com uma janela normal ou minimizada, clicar no ícone deve trazer a janela para a frente. Com várias, verificar miniaturas, títulos, paginação, seleção por teclado, Esc e fechamento ao perder o foco. Testar o menu “Mostrar todas as janelas” também com um único item.
+- Com a ocultação ligada e as barras de ambas as telas inicialmente registradas, provocar avisos repetidos num aplicativo de teste sem trocar o foco. Verificar se a barra some novamente, sem abrir o Lume ou fechar a notificação. Repetir com a dock recolhida, em tela cheia e com escalas diferentes.
+- Desmarcar a opção durante um aviso. Confirmar que eventos atrasados não ocultam a barra restaurada. Verificar a saída normal, a recuperação após falha e os dois estados iniciais de ocultação automática.

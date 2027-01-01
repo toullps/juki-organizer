@@ -27,11 +27,14 @@ public sealed class Shell : IDisposable
     private readonly DispatcherTimer _fullscreen = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly Dictionary<string, DesktopWindow> _windows = [];
     private readonly Native.WinEventProc _foregroundProc;
-    private IntPtr _hook;
+    private IntPtr _hook, _showHook;
+    private readonly Native.WinEventProc _showProc;
+    private readonly DispatcherTimer _barCheck = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private bool _barQueued;
     private DockView _dock = null!;
     private MusicCard _music = null!;
     public AlertService Alerts { get; } = new();
-    public IntPtr LastForeground { get; set; }
+
     private TopBar _topBar = null!;
     private TodayViewModel _todayVm = null!, _barVm = null!;
     private TrayIcon _tray = null!;
@@ -63,13 +66,14 @@ public sealed class Shell : IDisposable
         Tasks = new TaskService(_store, Juki, () => DateOnly.FromDateTime(DateTime.Now));
         Media = new MediaService(app.Dispatcher);
         _foregroundProc = OnForeground;
+        _showProc = OnWindowShown;
+        _barCheck.Tick += (_, _) => CheckBar();
     }
 
     public void Start()
     {
         Motion.UserReduced = Settings.ReduceMotion;
         Motion.Bouncy = Settings.LiquidMotion;
-        ApplyTheme();
         Settings.Widget(AppSettings.Dock).AlwaysOnTop = Settings.DockMode != "atras";
         BuildWindows();
         _tray = new TrayIcon(this);
@@ -114,6 +118,7 @@ public sealed class Shell : IDisposable
         var today = new TodayCard { DataContext = _todayVm };
 
         _dock = new DockView(this);
+        _dock.ForegroundChanged(Native.GetForegroundWindow());
 
         _barVm = new TodayViewModel(Tasks, compact: false) { EditRequested = EditTask };
         _topBar = new TopBar();
@@ -126,11 +131,21 @@ public sealed class Shell : IDisposable
         Add(AppSettings.Music, _music);
         Add(AppSettings.Dock, _dock);
         Add(AppSettings.TopBar, _topBar);
+        ApplyTheme();
     }
 
     private void Add(string id, FrameworkElement body)
     {
         var w = new DesktopWindow(id) { Body = body };
+        if (body is DockView dockView) dockView.AttachTo(w);
+        w.BindGlass(() => body switch
+        {
+            DockView dock => dock.Surface,
+            TopBar island => island.Surface,
+            Border border => border,
+            UserControl widget => (Border)widget.Content,
+            _ => throw new InvalidOperationException("Widget sem superfície.")
+        });
         w.SizeChanged += (_, _) => Place(w);
         w.DpiChanged += (_, _) => _app.Dispatcher.BeginInvoke(() => Place(w));
         w.PreviewKeyDown += EditKey;
@@ -147,10 +162,11 @@ public sealed class Shell : IDisposable
 
     public void ShowWidgets()
     {
+        _trayUntil = 0;
         foreach (var (id, w) in _windows)
         {
             var p = Settings.Widget(id);
-            w.AlwaysOnTop = p.AlwaysOnTop;
+            w.AlwaysOnTop = p.AlwaysOnTop || (id == AppSettings.Dock && Settings.HideTaskbar);
             w.Zoom = Settings.TextScale;
             if (!ShouldShow(id)) { w.Dismiss(); continue; }
             w.Reveal();
@@ -158,19 +174,26 @@ public sealed class Shell : IDisposable
             Place(w);
             w.ApplyZOrder();
         }
+        CheckFullscreen();
     }
 
     private void Place(DesktopWindow w)
     {
         if (w.Handle == IntPtr.Zero || w.EditSurface.IsMouseCaptured) return;
-        var monitors = Native.Monitors();
+        var edge = w.WidgetId == AppSettings.Dock && Settings.HideTaskbar && _dock.AutoCollapse && !Editing;
+        var monitors = Native.Monitors(edge);
         if (monitors.Count == 0) return;
         var p = Settings.Widget(w.WidgetId);
+        if (edge)
+        {
+            p = p.Clone();
+            p.V = VAlign.Bottom;
+            p.Y = 0;
+        }
         var size = w.CardSize;
         var box = LayoutMath.Resolve(p, monitors, size.Width, size.Height);
         var s = LayoutMath.Pick(p, monitors).Scale;
         w.MoveToPixels(box.X - DesktopWindow.Pad * s, box.Y - DesktopWindow.Pad * s);
-        SyncTaskbar();
     }
 
     public void ToggleWidgets()
@@ -203,9 +226,79 @@ public sealed class Shell : IDisposable
         ShowWidgets();
     }
 
+    private void OnWindowShown(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time)
+    {
+        if (_disposed || !_barCheck.IsEnabled || _barQueued || obj != 0 || child != 0 || hwnd == 0) return;
+        if (Native.ClassName(hwnd) is not ("Shell_TrayWnd" or "Shell_SecondaryTrayWnd")) return;
+        _barQueued = true;
+        _app.Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+        {
+            _barQueued = false;
+            CheckBar();
+        }));
+    }
+
+    private long _trayUntil;
+
+    internal void OpenWindowsTray()
+    {
+        if (_capturing || _disposed) return;
+        if (Settings.HideTaskbar && _barCheck.IsEnabled)
+        {
+            if (_hiding != null || !Taskbar.Protected)
+            {
+                _tray.Notify("A barra ainda está sendo ajustada. Tente novamente em instantes.");
+                return;
+            }
+            _trayUntil = Environment.TickCount64 + 15_000;
+            if (!Taskbar.ShowTray(App.DataFolder))
+            {
+                _trayUntil = 0;
+                _tray.Notify("A bandeja não está disponível. Use Mostrar a barra do Windows no menu da dock.");
+                return;
+            }
+            _windows[AppSettings.Dock].Hide();
+        }
+        Native.WindowsKey(0x42);
+    }
+
+    private void CheckBar()
+    {
+        if (_disposed || _capturing || !_barCheck.IsEnabled || !Settings.HideTaskbar ||
+            !ShouldShow(AppSettings.Dock)) return;
+        if (_trayUntil != 0)
+        {
+            if (Environment.TickCount64 < _trayUntil && Taskbar.Protected &&
+                !Native.ForegroundIsFullscreen(_windows[AppSettings.Dock].Handle)) return;
+            _trayUntil = 0;
+            CheckFullscreen();
+            return;
+        }
+        if (Taskbar.Visible && !Taskbar.Rehide(App.DataFolder) && _hiding == null) SyncTaskbar();
+    }
+
+    private void WatchBar(bool enable)
+    {
+        if (enable == _barCheck.IsEnabled) return;
+        if (enable)
+        {
+            // EVENT_OBJECT_SHOW, WINEVENT_SKIPOWNPROCESS. O temporizador cobre eventos perdidos.
+            _showHook = Native.SetWinEventHook(0x8002, 0x8002, 0, _showProc, 0, 0, 2);
+            _barCheck.Start();
+        }
+        else
+        {
+            _trayUntil = 0;
+            _barCheck.Stop();
+            if (_showHook != 0) Native.UnhookWinEvent(_showHook);
+            _showHook = 0;
+        }
+    }
+
     private void OnForeground(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time)
     {
-        if (Editing) return;
+        if (Editing || _disposed) return;
+        _dock.ForegroundChanged(hwnd);
         if (Native.IsDesktop(hwnd))
         {
             foreach (var w in _windows.Values.Where(w => w.IsVisible)) w.RaiseOverDesktop();
@@ -214,7 +307,7 @@ public sealed class Shell : IDisposable
         else
         {
             Native.GetWindowThreadProcessId(hwnd, out var pid);
-            if (pid != Environment.ProcessId) LastForeground = hwnd;
+
             if (pid != Environment.ProcessId) foreach (var w in _windows.Values.Where(w => w.IsVisible)) w.ApplyZOrder();
         }
         CheckFullscreen();
@@ -230,14 +323,16 @@ public sealed class Shell : IDisposable
     /// <summary>A faixa e o que estiver "sempre visível" somem durante tela cheia e voltam depois.</summary>
     private void CheckFullscreen()
     {
-        var full = Native.ForegroundIsFullscreen();
-        SyncTaskbar(); // o Explorer pode mostrar a barra de novo
+        if (!_capturing && !_disposed) _dock.DesktopChanged(Native.IsDesktop(Native.GetForegroundWindow()));
+
         foreach (var (id, w) in _windows)
         {
-            if (!w.AlwaysOnTop || !ShouldShow(id)) continue;
+            if (_capturing || !w.AlwaysOnTop || !ShouldShow(id)) continue;
+            var full = (id == AppSettings.Dock && _trayUntil != 0 && Settings.HideTaskbar) || Native.ForegroundIsFullscreen(w.Handle);
             if (full && w.IsVisible) w.Hide();
             else if (!full && !w.IsVisible) { w.Reveal(); Place(w); w.ApplyZOrder(); }
         }
+        SyncTaskbar();
     }
 
     public void OpenTopBar()
@@ -425,8 +520,6 @@ public sealed class Shell : IDisposable
     {
         Motion.UserReduced = Settings.ReduceMotion;
         Motion.Bouncy = Settings.LiquidMotion;
-        // sem a barra do Windows, a dock precisa continuar alcançável sobre os apps
-        if (Settings.HideTaskbar && Settings.DockMode == "atras") Settings.DockMode = "recolher";
         Settings.Widget(AppSettings.Dock).AlwaysOnTop = Settings.DockMode != "atras";
         Save();
         ApplyTheme();
@@ -438,31 +531,53 @@ public sealed class Shell : IDisposable
 
     private void ApplyTheme()
     {
-        var r = _app.Resources;
-        string[] keys = ["PanelBrush", "SurfaceBrush", "FieldBrush", "HoverBrush", "TextBrush", "Text2Brush", "AccentBrush", "OnAccentBrush", "OutlineBrush"];
-        foreach (var k in keys) r.Remove(k);
+        _dark = Looks.IsDark(Settings.ThemeMode, DateTime.Now);
+        var look = Looks.Find(Settings.Look);
+        var dark = _dark || look.Id == "lago";
+        WriteColors(_app.Resources, dark ? look.Dark : look.Light, dark);
+        _files?.ApplyMaterial();
+        foreach (var (id, window) in _windows)
+        {
+            var controls = id is AppSettings.Dock or AppSettings.TopBar;
+            var useDark = dark || (controls && Settings.DarkControls);
+            if (controls) WriteColors(window.Resources, useDark ? look.Dark : look.Light, useDark);
+            window.ConfigureGlass(!_capturing && Settings.Acrylic && !Settings.Solid, useDark);
+        }
+    }
+
+    private void WriteColors(ResourceDictionary r, Palette p, bool dark)
+    {
         if (SystemParameters.HighContrast)
         {
-            r["PanelBrush"] = r["SurfaceBrush"] = SystemColors.WindowBrush;
-            r["TextBrush"] = r["Text2Brush"] = r["OutlineBrush"] = SystemColors.WindowTextBrush;
+            r["GlassBrush"] = r["FrostBrush"] = r["PanelBrush"] = r["SurfaceBrush"] =
+                r["FieldBrush"] = r["HoverBrush"] = SystemColors.WindowBrush;
+            r["RimBrush"] = r["TextBrush"] = r["Text2Brush"] = r["OutlineBrush"] = SystemColors.WindowTextBrush;
             r["AccentBrush"] = SystemColors.HighlightBrush;
             r["OnAccentBrush"] = SystemColors.HighlightTextBrush;
+            return;
         }
-        else
+        static LinearGradientBrush Gradient(string top, string bottom, double angle)
         {
-            var look = Looks.Find(Settings.Look);
-            _dark = Looks.IsDark(Settings.ThemeMode, DateTime.Now);
-            var p = _dark ? look.Dark : look.Light;
-            r["PanelBrush"] = Paint(Settings.Solid ? "#" + p.Panel[^6..] : p.Panel);
-            r["SurfaceBrush"] = Paint(p.Surface);
-            r["FieldBrush"] = Paint(p.Field);
-            r["HoverBrush"] = Paint(p.Hover);
-            r["TextBrush"] = Paint(p.Text);
-            r["Text2Brush"] = Paint(p.Text2);
-            r["AccentBrush"] = Paint(p.Accent);
-            r["OnAccentBrush"] = Paint(p.OnAccent);
-            r["OutlineBrush"] = Paint(p.Outline);
+            var brush = new LinearGradientBrush(Paint(top).Color, Paint(bottom).Color, angle);
+            brush.Freeze();
+            return brush;
         }
+        var glass = Looks.Glass(p, Settings.Solid, false);
+        var frost = Looks.Glass(p, Settings.Solid, true);
+        r["GlassBrush"] = Gradient(glass.Top, glass.Bottom, 76);
+        r["FrostBrush"] = Gradient(frost.Top, frost.Bottom, 76);
+        r["RimBrush"] = Settings.Solid ? Paint(p.Outline) : dark
+            ? Gradient("#63FFFFFF", "#18FFFFFF", 61)
+            : Gradient("#F2FFFFFF", "#66" + p.Accent[^6..], 61);
+        r["PanelBrush"] = Paint(Settings.Solid ? "#" + p.Panel[^6..] : p.Panel);
+        r["SurfaceBrush"] = Paint(p.Surface);
+        r["FieldBrush"] = Paint(p.Field);
+        r["HoverBrush"] = Paint(p.Hover);
+        r["TextBrush"] = Paint(p.Text);
+        r["Text2Brush"] = Paint(p.Text2);
+        r["AccentBrush"] = Paint(p.Accent);
+        r["OnAccentBrush"] = Paint(p.OnAccent);
+        r["OutlineBrush"] = Paint(p.Outline);
     }
 
     private bool _dark;
@@ -476,11 +591,55 @@ public sealed class Shell : IDisposable
 
     // ---------- barra do Windows ----------
     /// <summary>Escondida só com a opção ligada e a dock do Lume na tela.</summary>
-    private void SyncTaskbar()
+    private Task<bool>? _hiding;
+    private bool _spaceRequested;
+    private bool _disposed;
+    private async void SyncTaskbar()
     {
-        if (!_capturing && Settings.HideTaskbar && _windows.ContainsKey(AppSettings.Dock) && ShouldShow(AppSettings.Dock))
-            Taskbar.Hide(App.DataFolder);
-        else Taskbar.Restore(App.DataFolder);
+        if (_capturing || _disposed) return;
+        if (!_windows.TryGetValue(AppSettings.Dock, out var dock)) return;
+        var monitoring = _barCheck.IsEnabled;
+        if (monitoring && _spaceRequested != Settings.ReleaseTaskbarSpace)
+        {
+            WatchBar(false);
+            _hiding = null;
+            if (!Taskbar.Restore(App.DataFolder))
+            {
+                _tray?.Notify("Não consegui restaurar a barra. Vou tentar novamente.");
+                return;
+            }
+            monitoring = false;
+        }
+        var action = TaskbarPolicy.Decide(Settings.HideTaskbar, ShouldShow(AppSettings.Dock), dock.IsVisible,
+            monitoring, monitoring && Taskbar.Protected, monitoring && Taskbar.Visible, _trayUntil != 0);
+        if (action == BarAction.Restore)
+        {
+            WatchBar(false);
+            _hiding = null;
+            Taskbar.Restore(App.DataFolder);
+            return;
+        }
+        // A tela cheia suspende a dock visualmente, sem alternar a barra do Explorer.
+        if (_hiding != null) return;
+        if (action == BarAction.Monitor) return;
+        if (action == BarAction.Rehide && Taskbar.Rehide(App.DataFolder) && !Taskbar.Visible) return;
+        WatchBar(true);
+        _spaceRequested = Settings.ReleaseTaskbarSpace;
+        var attempt = _hiding = Taskbar.Hide(App.DataFolder, _spaceRequested);
+        var ok = await attempt;
+        if (_hiding != attempt || _disposed) return;
+        _hiding = null;
+        if (ok)
+        {
+            if (dock.IsVisible) Place(dock);
+        }
+        else
+        {
+            if (_spaceRequested) Settings.ReleaseTaskbarSpace = false;
+            else Settings.HideTaskbar = false;
+            Apply();
+            _tray?.Notify("Não consegui ocultar a barra com segurança. Confira a barra do Windows.");
+        }
     }
 
     private bool _capturing;
@@ -525,6 +684,25 @@ public sealed class Shell : IDisposable
         if (editor.ShowDialog() == true && item is null) { _todayVm.NewTitle = ""; _barVm.NewTitle = ""; }
     }
 
+    private FilesWindow? _files;
+    internal Window? FilesWindow => _files;
+    internal Window? SettingsWindow => _panel;
+    public void OpenFiles(string? path = null)
+    {
+        if (_capturing || _disposed) return;
+        if (_files == null)
+        {
+            _files = new FilesWindow(this);
+            _files.Closed += (_, _) => _files = null;
+            _files.Start(path);
+            path = null;
+        }
+        _files.Show();
+        if (_files.WindowState == WindowState.Minimized) _files.WindowState = WindowState.Normal;
+        _files.Activate();
+        if (path != null) _files.OpenFolder(path);
+    }
+
     public void OpenPanel(string? section = null)
     {
         if (_panel is null)
@@ -552,14 +730,18 @@ public sealed class Shell : IDisposable
 
     // ---------- eventos do sistema ----------
     private void OnUi(Action a) => _app.Dispatcher.BeginInvoke(a);
-    private void OnDisplays(object? s, EventArgs e) => OnUi(ShowWidgets);
+    private void OnDisplays(object? s, EventArgs e) => OnUi(() => { _dock.Rebuild(); ShowWidgets(); });
     private void OnPower(object s, PowerModeChangedEventArgs e)
     {
         if (e.Mode == PowerModes.Resume) OnUi(() => { Tick(); Tasks.Refresh(); _ = Juki.SyncAsync(); });
     }
     private void OnTimeChanged(object? s, EventArgs e) => OnUi(() => { TimeZoneInfo.ClearCachedData(); Tick(); Tasks.Refresh(); });
     private void OnNetwork(object? s, NetworkAvailabilityEventArgs e) { if (e.IsAvailable) OnUi(() => _ = Juki.SyncAsync()); }
-    private void OnSystemParameter(object? s, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(SystemParameters.HighContrast)) OnUi(ApplyTheme); }
+    private void OnSystemParameter(object? s, PropertyChangedEventArgs e) {
+        if (e.PropertyName == nameof(SystemParameters.HighContrast)) OnUi(() => { ApplyTheme(); _dock.Rebuild(); _topBar.Update(); });
+        if (e.PropertyName == nameof(SystemParameters.ClientAreaAnimation))
+            OnUi(() => { Motion.FinishIfReduced(); _dock.Rebuild(); _topBar.Update(); });
+    }
     private void OnJukiChanged() => OnUi(() => { if (Juki.Status == JukiStatus.Synced) Tasks.Refresh(); });
 
     public async Task SetChatAlerts(bool on)
@@ -630,8 +812,10 @@ public sealed class Shell : IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
+        WatchBar(false);
         _tick.Stop(); _sync.Stop(); _fullscreen.Stop();
-        Taskbar.Restore(App.DataFolder);
+        if (!_capturing) Taskbar.Stop(App.DataFolder);
         SystemEvents.DisplaySettingsChanged -= OnDisplays;
         SystemEvents.PowerModeChanged -= OnPower;
         SystemEvents.TimeChanged -= OnTimeChanged;
