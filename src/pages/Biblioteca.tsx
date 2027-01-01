@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as A from '../core/actions';
 import { relativeDay, shortDay } from '../core/dates';
+import { coverYears, quotesOf, yearCovers } from '../core/extras';
 import { newGoal } from '../core/goals';
 import * as L from '../core/library';
 import { all, get, type Media, type MediaStatus } from '../core/model';
@@ -10,7 +11,7 @@ import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { AutoText, Button, Card, DateInput, Empty, Field, Icon, Pick, Sheet, Toggle, type IconName } from '../ui/kit';
 import { shrink } from '../ui/photos';
-import { mediaCard } from '../core/us';
+import { mediaCard, quoteCard } from '../core/us';
 import { plain } from '../core/search';
 import { cloud } from '../data/cloud';
 import { keepCard, Mandar, MusicPicker, songCard } from './Mandar';
@@ -33,6 +34,7 @@ export function Biblioteca() {
   const [choose, setChoose] = useState(false);
   const [adding, setAdding] = useState(false);
   const [music, setMusic] = useState(false);
+  const [year, setYear] = useState(false);
   const [q, setQ] = useState('');
   const [pub, setPub] = useState<'all' | 'on' | 'end'>('all');
   const everything = all(db, 'media');
@@ -70,9 +72,39 @@ export function Biblioteca() {
       {by('want').length > 0 && <section><h2 className="part">Quero conhecer</h2><Grid list={by('want')} onOpen={ui.media} /></section>}
       {rest.map(([name, items]) => items.length > 0 && <details key={name} className="card" open={items.length <= 4 && !now.length && !by('want').length}><summary>{name} ({items.length})</summary><Grid list={items} onOpen={ui.media} /></details>)}
       {shelf === 'book' && !hasReading && everything.some((m) => m.shelf === 'book') && <p className="fine center">Quer acompanhar quantos lê no ano? <Button kind="text" onClick={readingGoal}>criar meta de leitura</Button></p>}
+      {coverYears(db).length > 0 && !find && <Button className="start" onClick={() => setYear(true)}>Meu ano em capas</Button>}
+      {(!shelf || shelf === 'book' || shelf === 'fic') && !find && <Quotes shelf={shelf} />}
+      {year && <YearCovers onClose={() => setYear(false)} />}
       {choose && <Chooser onClose={() => setChoose(false)} />}
     </>
   );
+}
+function Quotes({ shelf }: { shelf: string }) {
+  const ui = useUi();
+  const list = quotesOf(useDb()).filter((x) => !shelf || x.media.shelf === shelf);
+  return list.length ? <details className="card"><summary>Trechos ({list.length})</summary><ul className="quotes">{list.map((x) => <li key={x.id}><p className="pre">{x.text}</p><button type="button" className="linkish" onClick={() => ui.media(x.media.id)}>{[x.media.title, x.at].filter(Boolean).join(', ')}</button> <Mandar small label="mandar no us" image={x.media.image} card={() => quoteCard(x.media, L.shelfOf(x.media.shelf).one, x)} /></li>)}</ul></details> : null;
+}
+function YearCovers({ onClose }: { onClose: () => void }) {
+  const db = useDb();
+  const ui = useUi();
+  const years = coverYears(db);
+  const [year, set] = useState(years[0]);
+  const list = yearCovers(db, year);
+  return <Sheet title={`Meu ${year} em capas`} onClose={onClose}><div className="stack">
+    {years.length > 1 && <Pick label="Ano" value={year} options={years.map((y) => [y, y] as const)} onPick={(y) => y && set(y)} />}
+    <div className="year-covers">{list.map((m) => <button type="button" key={m.id} aria-label={m.title} onClick={() => { onClose(); ui.media(m.id); }}><Cover m={m} /><small>{m.title}</small></button>)}</div>
+    <p className="fine">{list.length === 1 ? '1 coisa terminada' : `${list.length} coisas terminadas`}, na ordem em que aconteceram.</p>
+  </div></Sheet>;
+}
+function QuoteBox({ m, save }: { m: Media; save: (f: Partial<Media>, msg?: string) => void }) {
+  const { today } = useNow();
+  const [text, set] = useState('');
+  const [at, setAt] = useState('');
+  const list = m.quotes ?? [];
+  const add = (e: FormEvent) => { e.preventDefault(); if (!text.trim()) return; const where = at.trim(); save({ quotes: [...list, { id: crypto.randomUUID(), text: text.trim(), at: where ? (/^\d+$/.test(where) ? `${L.unitOf(m) === 'capítulos' ? 'capítulo' : 'página'} ${where}` : where) : undefined, on: today }] }, 'Trecho guardado'); set(''); setAt(''); };
+  return <div className="stack tight"><b>Trechos</b>
+    {list.length > 0 && <ul className="quotes">{list.map((x) => <li key={x.id}><p className="pre">{x.text}</p><span><small>{x.at}</small><Mandar small label="mandar no us" image={m.image} card={() => quoteCard(m, L.shelfOf(m.shelf).one, x)} /><Button kind="text" className="mini" aria-label={`Tirar trecho ${x.text.slice(0, 30)}`} onClick={() => save({ quotes: list.filter((k) => k.id !== x.id) }, 'Trecho retirado')}>tirar</Button></span></li>)}</ul>}
+    <form className="stack tight" onSubmit={add}><textarea aria-label="Novo trecho" rows={2} maxLength={2000} placeholder="Uma frase que você quer lembrar" value={text} onChange={(e) => set(e.target.value)} />{text.trim() && <div className="inline"><input aria-label="Onde está" placeholder={L.unitOf(m) === 'capítulos' ? 'Capítulo' : 'Página'} maxLength={60} value={at} onChange={(e) => setAt(e.target.value)} /><Button type="submit">Guardar</Button></div>}</form></div>;
 }
 const Grid = ({ list, onOpen }: { list: Media[]; onOpen: (id: string) => void }) => <div className="covers">{list.map((m) => <button type="button" key={m.id} className="card media" onClick={() => onOpen(m.id)}><Cover m={m} /><span className="wish-text"><b>{m.favorite && <><Icon name="favorito" scale={1.3} /><span className="sr">Favorito: </span></>}{m.title}</b><small>{[L.SHELVES.some((x) => x.id === m.shelf) ? L.shelfOf(m.shelf).one : m.shelf, m.status === 'done' && m.rating ? `nota ${m.rating}` : L.where(m), m.ongoing && 'em publicação'].filter(Boolean).join(' · ')}</small></span></button>)}</div>;
 function Going({ m }: { m: Media }) {
@@ -167,7 +199,8 @@ export function MediaSheet({ id, onClose }: { id: string; onClose: () => void })
         {m.ongoing && m.total !== undefined && <Button onClick={() => save({ total: m.total! + 1 }, 'Total atualizado')}>Saiu mais um</Button>}
         {m.status === 'done' && <Field label="O que achou?">{() => <Pick label="Nota" clearable value={m.rating} options={[[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']]} onPick={(rating) => save({ rating })} />}</Field>}
         {link && <p><a href={link} target="_blank" rel="noreferrer noopener">Abrir a página</a></p>}
-        <Field label={m.shelf === 'book' ? 'Anotações e trechos' : 'Anotações'}>{(x) => <AutoText id={x} multiline value={m.note ?? ''} onSave={(note) => save({ note: note || undefined })} />}</Field>
+        <Field label="Anotações">{(x) => <AutoText id={x} multiline value={m.note ?? ''} onSave={(note) => save({ note: note || undefined })} />}</Field>
+        {(m.shelf === 'book' || m.shelf === 'fic') && <QuoteBox m={m} save={save} />}
         <details>
           <summary>Mais opções</summary>
           <div className="stack">

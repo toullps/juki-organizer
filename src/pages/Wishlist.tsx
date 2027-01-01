@@ -7,6 +7,7 @@ import { photoOk } from '../core/photo';
 import { suggestCosts } from '../core/shop';
 import { arrived, askAgain, findLink, grabber, isResting, REST_DAYS, restUntil, typeName, WISH_TYPES } from '../core/link';
 import { relativeDay } from '../core/dates';
+import { capLeft, wishSpent } from '../core/extras';
 import { all, get, type Jar, type Wish, type WishStatus } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { cloud } from '../data/cloud';
@@ -72,6 +73,7 @@ export function Wishlist() {
             {isOpen(w) && jar && w.cents ? <><Bar value={has} total={w.cents} label={`Guardado ${M.brl(has)}`} /><small>{has >= w.cents ? 'já dá para comprar' : `faltam ${M.brl(w.cents - has)}`}</small></> : has > 0 ? <small>{M.brl(has)} guardados</small> : null}{isResting(w, today) && !jar && <small>descansando até {relativeDay(w.restUntil!, today)}</small>}</span>
         </button>); })}</div> : <Empty icon="desejo">{past ? 'Nada por aqui ainda.' : 'Escreva só o nome. Ou cole o link da loja, e eu procuro foto e preço.'}</Empty>}
       {!past && total > 0 && <Card title="Somando"><dl className="facts"><div><dt>Tudo que tem preço</dt><dd>{M.brl(total)}</dd></div>{planned > 0 && <div><dt>Planejados</dt><dd>{M.brl(planned)}</dd></div>}<div><dt>Guardado para eles</dt><dd>{M.brl(kept)}</dd></div></dl></Card>}
+      {!past && open.length > 0 && <Cap />}
       {!past && <><FromComputer /><FromPhone /><Resting /></>}
     </>
   );
@@ -104,6 +106,18 @@ function AskAgain({ wish }: { wish: Wish }) {
         <div className="actions"><Button kind="main" onClick={() => answer({ restUntil: undefined }, 'Continua na lista')}>Ainda quero</Button><Button onClick={() => answer({ restUntil: undefined, status: 'removed' }, 'Saiu da lista')}>Não quero mais</Button><Button kind="text" onClick={() => answer({ restUntil: restUntil(today, rest || REST_DAYS) }, 'Pergunto de novo depois')}>depois</Button></div></div>
     </section>
   );
+}
+/** Um limite que a pessoa escolhe. Avisa na hora da compra, e não impede nada. */
+function Cap() {
+  const db = useDb();
+  const store = useStore();
+  const { wishCap } = useSettings();
+  const { today } = useNow();
+  const left = capLeft(db, today), spent = wishSpent(db, today);
+  return <Card title="Teto do mês"><div className="stack tight">
+    {left !== undefined && <><Bar value={spent} total={wishCap!} label={`${M.brl(spent)} de ${M.brl(wishCap!)}`} /><p className="fine">{left >= 0 ? `Cabem mais ${M.brl(left)} este mês.` : `Passou ${M.brl(-left)} este mês.`} Conta o que você registra como compra aqui.</p></>}
+    <label className="field"><span className={left === undefined ? 'fine' : 'sr'}>Quanto quer gastar por mês com desejos? É opcional.</span><MoneyInput optional label="Teto do mês" value={wishCap} onSave={(v) => store.run((d, c) => A.saveSettings(d, c, { wishCap: v || undefined }), v ? 'Teto guardado' : 'Sem teto')} /></label>
+  </div></Card>;
 }
 function Resting() {
   const store = useStore();
@@ -159,6 +173,7 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
   const jar = M.jarOfWish(db, id);
   const loose = jar ? [] : all(db, 'jar').filter((j) => !j.wishId);
   const cards = all(db, 'card');
+  const room = capLeft(db, today);
   const link = w.link && /^https?:\/\//i.test(w.link) ? w.link : undefined;
   const finish = (register: boolean) => { store.run((d, c) => { const out = M.buyWish(d, c, w, register ? { cents: w.cents!, cardId: cardId || undefined } : undefined); return !media && shelf && keep ? [...toMedia(c, { ...w, status: 'got' }, shelf.id, true), ...out.slice(1)] : out; }, register ? 'Compra registrada em Dinheiro' : 'Marcado como já tenho'); onClose(); };
   const image = async (f?: File) => { if (!f) return; try { const data = await shrink(f, 640); save({ image: data }, 'Imagem guardada'); } catch { store.say('Não consegui abrir essa imagem. Tente uma em JPG ou PNG.'); } };
@@ -182,6 +197,7 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
           ? <div className="note stack tight"><p>Este desejo está aberto para {linked.name}. Quer perguntar antes de comprar?</p><p className="fine">O app sempre pergunta isso em desejos abertos.</p><div className="actions"><Button onClick={() => setSure(true)}>Já tenho mesmo</Button><Button kind="text" onClick={() => setBuying(false)}>Vou perguntar</Button></div></div>
           : buying
           ? <div className="note stack tight"><p>{w.cents ? `Quer registrar ${M.brl(w.cents)} como gasto em Dinheiro?` : 'Sem preço, só marco como "já tenho". Para registrar o gasto, escreva o preço acima.'}</p>
+            {!!w.cents && room !== undefined && <p className="fine">{w.cents <= room ? `Cabe no teto do mês. Sobram ${M.brl(room - w.cents)}.` : `Passa ${M.brl(w.cents - Math.max(0, room))} do teto que você escolheu para o mês. Você decide.`}</p>}
             {!!w.cents && cards.length > 0 && <Pick label="Como pagou" value={cardId} options={[['', 'Na conta'], ...cards.map((k) => [k.id, k.name] as [string, string])]} onPick={(v) => setCard(v ?? '')} />}
             {!media && shelf && <Toggle label={`Pôr em ${shelf.name} na biblioteca`} on={keep} onChange={setKeep} />}
             {media && <p className="fine">Na biblioteca, vai ficar marcado como seu.</p>}

@@ -25,7 +25,7 @@ export function CardView({ card, photo, local, children }: { card: UsCard; photo
 }
 
 /** Botão "Mandar". Só existe para contas ligadas, e mostra antes o que vai junto. */
-export function Mandar({ card, image, note, label = 'Mandar' }: { card: (note: boolean) => UsCard; image?: string; /** Nome da anotação pessoal, que nunca vai sozinha. */ note?: string; label?: string }) {
+export function Mandar({ card, image, note, label = 'Mandar', small }: { card: (note: boolean) => UsCard; image?: string; /** Nome da anotação pessoal, que nunca vai sozinha. */ note?: string; label?: string; small?: boolean }) {
   const { state, name, us } = useUs();
   const store = useStore();
   const [open, set] = useState(false);
@@ -40,7 +40,7 @@ export function Mandar({ card, image, note, label = 'Mandar' }: { card: (note: b
     store.say('Foi para o us');
     set(false); setText(''); setNote(false); setPin(false); setImportant(false);
   };
-  return <><Button onClick={() => set(true)}>{label}</Button>
+  return <><Button kind={small ? 'text' : 'plain'} className={small ? 'mini' : ''} onClick={() => set(true)}>{label}</Button>
     {open && <Sheet title={`Mandar para ${name}`} onClose={() => set(false)}><div className="stack">
       <CardView card={card(withNote)} local={pic} />
       <Field label="Escrever algo junto">{(x) => <textarea id={x} rows={2} maxLength={2000} placeholder="Opcional" value={text} onChange={(e) => setText(e.target.value)} />}</Field>

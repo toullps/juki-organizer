@@ -188,8 +188,8 @@ export function Post({ p, still }: { p: UsRow; still?: boolean }) {
   return <li className="card us-post">
     <header><Who mine={p.mine} /><small>{p.openAt && p.openAt > new Date().toISOString() ? `fechado até ${when(p.openAt).split(',')[0]}` : when(shownAt(p))}</small></header>
     {data.text && <Linked text={data.text} />}
-    {data.photo && !data.card && <Photo id={data.photo} />}
-    {data.card && <CardView card={data.card} photo={data.photo}>{!p.mine && <Keep id={p.id} card={data.card} photo={data.photo} />}</CardView>}
+    {data.photo && (!data.card || data.card.type === 'win') && <Photo id={data.photo} />}
+    {data.card && <CardView card={data.card} photo={data.card.type === 'win' ? undefined : data.photo}>{!p.mine && <Keep id={p.id} card={data.card} photo={data.photo} />}</CardView>}
     {!still && <div className="us-tools">
       {reacts.map((r) => <button type="button" key={r.id} className="us-emoji" aria-pressed={r.mine} aria-label={`${r.data.emoji}, ${r.mine ? 'sua reação, tocar para tirar' : 'reagir igual'}`} onClick={() => react(r.data.emoji!)}>{r.data.emoji}</button>)}
       <span className="grow" />

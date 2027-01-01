@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import * as A from '../core/actions';
 import { itemByKey, nextStep } from '../core/items';
 import { get } from '../core/model';
+import { addTime } from '../core/timing';
 import { useDb, useStore } from '../app/store';
 import { Button, Icon, Pick, Ring } from '../ui/kit';
 import { StepsEditor } from './parts';
@@ -42,12 +43,13 @@ export function Foco() {
   const pause = () => { const at = Date.now(); setNow(at); setRun((r) => r && (r.pausedAt ? { ...r, pausedMs: r.pausedMs + at - r.pausedAt, pausedAt: undefined } : { ...r, pausedAt: at })); };
   const finish = (complete: boolean) => {
     const done = run ? Math.min(Math.round(spent(run, Date.now()) / 60_000), run.minutes) : 0;
+    const seconds = run ? spent(run, Date.now()) / 1000 : 0;
     write();
     setRun(undefined);
     store.run((d, c) => {
       const fresh = itemByKey(d, key);
       const session = A.logFocus(d, c, t.title, done, t.id);
-      return [...session, ...(complete && fresh ? A.completeTask(d, c, fresh) : [])];
+      return [...session, ...(complete && fresh ? (fresh.task.area === 'Casa' ? addTime(d, A.completeTask(d, c, fresh), fresh.task.id, seconds) : A.completeTask(d, c, fresh)) : [])];
     }, complete ? 'Feito!' : done ? `${done} min de foco anotados` : undefined);
     go('/');
   };

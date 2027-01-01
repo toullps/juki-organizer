@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as A from '../core/actions';
 import { addDays, MONTHS, relativeDay, shortDay, weekStart, type Day } from '../core/dates';
+import { goalEnd, pace } from '../core/extras';
 import * as G from '../core/goals';
 import { habits, nextItem } from '../core/items';
 import { all, get, type Goal, type GoalSource } from '../core/model';
@@ -24,7 +25,7 @@ export function GoalRow({ g }: { g: Goal }) {
   const { today } = useNow();
   const p = G.goalProgress(db, g, today);
   const next = g.status === 'open' ? G.nextAction(db, g) : undefined;
-  return <li className="row"><Link className="row-main" to={`/metas/${g.id}`}><b>{g.name}</b><small>{[progressText(p), next && `a seguir: ${next.title}`].filter(Boolean).join(' · ') || (g.status === 'open' ? 'sem próxima ação ainda' : '')}</small>{!!p?.total && <Bar value={p.now} total={p.total} label={progressText(p)} />}</Link></li>;
+  return <li className="row"><Link className="row-main" to={`/metas/${g.id}`}><b>{g.name}</b><small>{[progressText(p), pace(db, g, today), next && `a seguir: ${next.title}`].filter(Boolean).join(' · ') || (g.status === 'open' ? 'sem próxima ação ainda' : '')}</small>{!!p?.total && <Bar value={p.now} total={p.total} label={progressText(p)} />}</Link></li>;
 }
 export function Metas() {
   const db = useDb();
@@ -79,6 +80,7 @@ export function Meta() {
   const change = (f: Partial<Goal>, old: string | undefined, text: string) => (old ? store.run((d, c) => G.adapt(c, get(d, 'goal', id)!, f, `${text}, antes era ${old}`), 'Meta adaptada') : save(f));
   const setStatus = (s: Goal['status'], msg: string) => store.run((d, c) => G.setGoalStatus(d, c, get(d, 'goal', id)!, s), msg);
   const p = G.goalProgress(db, g, today);
+  const slow = pace(db, g, today);
   const tasks = G.goalTasks(db, id).map((t) => nextItem(db, t, today) ?? { key: t.id, task: t, day: t.date, done: false }).sort((a, b) => Number(a.done) - Number(b.done) || (a.day ?? '9').localeCompare(b.day ?? '9'));
   const projects = G.goalProjects(db, id);
   const mine = G.goalHabits(db, id);
@@ -90,7 +92,7 @@ export function Meta() {
       <p><Link className="btn text back" to="/metas">‹ Metas</Link></p>
       <AutoText className="big title" aria-label="Nome da meta" required value={g.name} onSave={(name) => save({ name })} />
       {(g.why || g.status !== 'open') && <p className="lead">{[g.status !== 'open' && STATUS[g.status], g.why].filter(Boolean).join('. ')}</p>}
-      {p && (p.total || p.now > 0) && <div className="progress"><Bar value={p.now} total={p.total ?? 0} label={progressText(p)} /><small>{progressText(p)}</small></div>}
+      {p && (p.total || p.now > 0) && <div className="progress"><Bar value={p.now} total={p.total ?? 0} label={progressText(p)} /><small>{progressText(p)}{slow ? ` · ${slow}, até ${shortDay(goalEnd(g, today)!)}` : ''}</small></div>}
       {!!p?.total && p.now >= p.total && g.status === 'open' && <div className="note"><p>Você chegou no que combinou. Quer marcar como alcançada?</p></div>}
       <div className="columns">
         <Card title="Próximas ações" icon="tarefas">{tasks.length ? <TaskList items={tasks} showDay /> : <p className="fine blank">Qual seria o menor primeiro passo?</p>}<Button onClick={() => ui.capture({ to: 'task', goalId: id, area: g.area })}>+ Ação</Button></Card>

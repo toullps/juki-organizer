@@ -71,11 +71,11 @@ export function Casa() {
       <PageTitle icon="casa" title="Casa"><Button kind="main" onClick={() => ui.capture({ to: 'task', area: 'Casa' })}>+ Tarefa da casa</Button></PageTitle>
       {mine.length > 0 && turn === undefined && <Button className="start" onClick={() => setTurn(0)}>Tenho 10 minutos</Button>}
       {turn !== undefined && <Card title="Cabe em 10 minutos" action={<Button kind="text" className="mini" onClick={() => setTurn(undefined)}>fechar</Button>}>
-        {quick.length ? <TaskList items={quick} /> : begin ? <><TaskList items={[begin]} /><p className="fine">Inteira não cabe, mas dá para só começar: {nextStep(begin.task)}.</p></> : <p className="fine">Nada curto por agora. Aproveite para descansar.</p>}
+        {quick.length ? <TaskList items={quick} timed /> : begin ? <><TaskList items={[begin]} timed /><p className="fine">Inteira não cabe, mas dá para só começar: {nextStep(begin.task)}.</p></> : <p className="fine">Nada curto por agora. Aproveite para descansar.</p>}
         {quick.length > 0 && <Button kind="text" className="start" onClick={() => setTurn(turn + quick.length)}>outra escolha</Button>}</Card>}
       <div className="columns">
-        <Card title="Hoje">{now.length ? <TaskList items={now} last /> : <p className="fine">A casa pode esperar hoje.</p>}</Card>
-        {later.length > 0 && <Card title="Depois"><TaskList items={later.slice(0, 12)} showDay last /></Card>}
+        <Card title="Hoje">{now.length ? <TaskList items={now} last timed /> : <p className="fine">A casa pode esperar hoje.</p>}</Card>
+        {later.length > 0 && <Card title="Depois"><TaskList items={later.slice(0, 12)} showDay last timed /></Card>}
       </div>
       {ideas.length > 0 && <details open={!mine.length} className="card"><summary>Ideias de rotina</summary><p className="fine">Toque para adicionar. Dá para mudar tudo depois.</p>
         <ul className="rows">{ideas.map(({ rule, ...r }) => <li key={r.title} className="row"><div className="row-main"><b>{r.title}</b><small>{describeRule(rule)} · {r.minutes} min</small></div><Button onClick={() => store.run((_, c) => [A.newTask(c, r.title, { ...r, rule, area: 'Casa', date: today })], 'Rotina adicionada')}>+</Button></li>)}</ul></details>}

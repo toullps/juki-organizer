@@ -14,7 +14,7 @@ function* entries(db: Db): Generator<Found & { text: string }> {
   for (const r of all(db, 'goal')) yield { id: r.id, kind: r.kind, type: 'meta', title: r.name, text: `${r.why ?? ''} ${r.success ?? ''}`, closed: r.status === 'done' || r.status === 'dropped' };
   for (const r of all(db, 'habit')) yield { id: r.id, kind: r.kind, type: 'hábito', title: r.name, text: `${r.minimum ?? ''} ${r.routine ?? ''}` };
   for (const r of all(db, 'topic')) yield { id: r.id, kind: r.kind, type: r.sphere === 'study' ? 'estudo' : 'trabalho', title: r.name, text: `${r.place ?? ''} ${r.note ?? ''}`, closed: r.status === 'done' };
-  for (const r of all(db, 'media')) yield { id: r.id, kind: r.kind, type: shelfOf(r.shelf).name.toLowerCase(), title: r.title, text: `${r.creator ?? ''} ${r.genre ?? ''} ${r.platform ?? ''} ${r.fandom ?? ''} ${r.ship ?? ''} ${r.tags ?? ''} ${r.note ?? ''}` };
+  for (const r of all(db, 'media')) yield { id: r.id, kind: r.kind, type: shelfOf(r.shelf).name.toLowerCase(), title: r.title, text: `${r.creator ?? ''} ${r.genre ?? ''} ${r.platform ?? ''} ${r.fandom ?? ''} ${r.ship ?? ''} ${r.tags ?? ''} ${r.note ?? ''} ${(r.quotes ?? []).map((q) => q.text).join(' ')}` };
   for (const r of all(db, 'wish')) if (r.status !== 'removed') yield { id: r.id, kind: r.kind, type: 'wishlist', title: r.title, text: `${r.store ?? ''} ${r.category ?? ''} ${r.why ?? ''}` };
   for (const r of all(db, 'money')) if (!r.adjust) yield { id: r.id, kind: r.kind, type: 'dinheiro', title: r.title, text: `${r.category ?? ''} ${r.note ?? ''}`, detail: r.date.split('-').reverse().join('/') };
 }

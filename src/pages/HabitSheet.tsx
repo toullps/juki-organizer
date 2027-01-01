@@ -6,7 +6,8 @@ import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch } from '../app/ui';
 import { AutoText, Button, Field, Pick, Sheet } from '../ui/kit';
-import { RuleEditor } from './parts';
+import { RuleEditor, TimesBox } from './parts';
+import { canTime } from '../core/timing';
 import { streak } from '../core/us';
 import { Mandar } from './Mandar';
 
@@ -47,6 +48,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
           <Button onClick={() => save({ paused: !h.paused }, h.paused ? 'Hábito retomado' : 'Hábito em pausa. O histórico fica.')}>{h.paused ? 'Retomar' : 'Pausar'}</Button>
           {row > 1 && <Mandar label="Mandar conquista" card={() => ({ type: 'win', title: h.name, sub: `${row} ${h.rule.freq === 'day' && h.rule.every === 1 ? 'dias seguidos' : 'vezes seguidas'}` })} />}
         </div>
+        {canTime(h) && <TimesBox of={h} itemKey={h.id} name={h.name} />}
         <details>
           <summary>Mais opções</summary>
           <div className="stack">
