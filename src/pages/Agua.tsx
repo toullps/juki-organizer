@@ -4,7 +4,7 @@ import { addDays, WEEKDAYS, weekday, type Day } from '../core/dates';
 import { HALF, monthOf, weeksOf, type Span } from '../core/meter';
 import { addWater, CUPS, liters, parseWater, setWater, setWaterGoal, waterGoal, waterOn, waterSince } from '../core/water';
 import { useDb, useNow, useStore } from '../app/store';
-import { Button, Field, Icon, Sheet, useNarrow } from '../ui/kit';
+import { Button, Field, Sheet, useNarrow } from '../ui/kit';
 import { Bars, Weeks } from './medidas';
 
 /** A garrafinha enche e acorda conforme a pessoa bebe. */
@@ -44,34 +44,69 @@ export function Water({ home }: { home?: boolean }) {
         <div className="cups">{CUPS.map((n) => <Button key={n} aria-label={`Somar ${n} mL`} onClick={() => { setSplash(splash + 1); store.run((d, c) => addWater(d, c, c.today, n), `Mais ${n} mL`); }}><Cup n={n} />{n} mL</Button>)}<Button aria-label="Outra quantidade de água" onClick={() => setOther(true)}><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.600" strokeLinecap="round" strokeLinejoin="round"><path className="wet" d="M16 4c5 7 8 11 8 15a8 8 0 0 1-16 0c0-4 3-8 8-15Z" /><path d="M16 15v8M12 19h8" /></svg>outra</Button></div>
       </div>
     </div>
-    {other && <Other ml={ml} onClose={() => setOther(false)} />}
+    {other && <Other day={today} onClose={() => setOther(false)} />}
   </>;
 }
-function Other({ ml, onClose }: { ml: number; onClose: () => void }) {
+function Other({ day, onClose }: { day: Day; onClose: () => void }) {
+  const { today } = useNow();
+  const ml = waterOn(useDb(), day), when = day === today ? 'de hoje' : 'do dia';
   const store = useStore();
   const [text, setText] = useState('');
   const n = parseWater(text);
-  const add = (e: FormEvent) => { e.preventDefault(); if (!n) return; store.run((d, c) => addWater(d, c, c.today, n), `Mais ${liters(n)}`); onClose(); };
+  const add = (e: FormEvent) => { e.preventDefault(); if (!n) return; store.run((d, c) => addWater(d, c, day, n), `Mais ${liters(n)}`); onClose(); };
   return <Sheet title="Outra quantidade" onClose={onClose}><form className="stack" onSubmit={add}>
     <Field label="Quanto foi" hint="Em mL. Também entendo 1,5 litro.">{(id) => <input id={id} autoFocus inputMode="decimal" autoComplete="off" placeholder="300" value={text} onChange={(e) => setText(e.target.value)} />}</Field>
-    <div className="actions"><Button kind="main" type="submit" disabled={!n}>Somar</Button>{ml > 0 && <Button disabled={!n} onClick={() => { store.run((d, c) => setWater(d, c, c.today, n!), 'Total corrigido'); onClose(); }}>Esse é o total de hoje</Button>}{ml > 0 && <Button kind="text" onClick={() => { store.run((d, c) => setWater(d, c, c.today, 0), 'Água zerada'); onClose(); }}>zerar hoje</Button>}</div>
+    <div className="actions"><Button kind="main" type="submit" disabled={!n}>Somar</Button>{ml > 0 && <Button disabled={!n} onClick={() => { store.run((d, c) => setWater(d, c, day, n!), 'Total corrigido'); onClose(); }}>Esse é o total {when}</Button>}{ml > 0 && <Button kind="text" onClick={() => { store.run((d, c) => setWater(d, c, day, 0), 'Água zerada'); onClose(); }}>{day === today ? 'zerar hoje' : 'zerar o dia'}</Button>}</div>
   </form></Sheet>;
 }
-/** A água em Hábitos: quantidade de hoje e o que já foi bebido, no período que a página mostra. */
-export function WaterCard({ span }: { span: Span }) {
+/** "1,5 de 2 litros": a unidade uma vez só, quando é a mesma. */
+const amountLine = (ml: number, goal: number) => `${ml >= 1000 && goal >= 1000 ? liters(ml).split(' ')[0] : liters(ml)} de ${liters(goal)}`;
+/** Somar sem abrir nada: 250, 500, 750 ou outra quantidade. */
+function Sips({ day }: { day: Day }) {
+  const store = useStore();
+  const [other, setOther] = useState(false);
+  return <span className="sips">{CUPS.map((n) => <button type="button" key={n} aria-label={`Somar ${n} mL`} title={`${n} mL`} onClick={() => store.run((d, c) => addWater(d, c, day, n), `Mais ${n} mL`)}>{n}</button>)}<button type="button" aria-label="Outra quantidade de água" title="Outra quantidade" onClick={() => setOther(true)}>+</button>{other && <Other day={day} onClose={() => setOther(false)} />}</span>;
+}
+/** A água na lista do dia, do tamanho dos outros hábitos. */
+export function WaterRow({ day }: { day: Day }) {
+  const db = useDb();
+  const [open, setOpen] = useState(false);
+  const ml = waterOn(db, day), goal = waterGoal(db);
+  return <li className={`meter m1 water-row ${ml >= goal ? 'on' : ''}`}>
+    <span className="mini-bottle"><Bottle full={ml / goal} /></span>
+    <button type="button" className="row-main" onClick={() => setOpen(true)}><b>Água</b><small>{amountLine(ml, goal)}</small><span className="bar" aria-hidden="true"><i style={{ width: `${Math.min(1, ml / goal) * 100}%` }} /></span></button>
+    <Sips day={day} />
+    {open && <WaterSheet onClose={() => setOpen(false)} />}
+  </li>;
+}
+/** A água nas grades de mês, 6 meses e ano, com a mesma altura dos outros cartões. */
+export function WaterCard({ span }: { span: Exclude<Span, 'day'> }) {
   const db = useDb();
   const { today } = useNow();
   const phone = useNarrow();
-  const [aim, setAim] = useState(false);
-  const goal = waterGoal(db), full = (d: Day) => { const ml = d > today ? 0 : waterOn(db, d); return ml ? Math.min(1, Math.max(0.15, ml / goal)) : 0; };
-  const grid = weeksOf(span === 'year' ? 'year' : 'half', today, waterSince(db, today)), n = monthOf(today).filter((d) => d <= today && waterOn(db, d) > 0).length;
-  return <article className="meter water-card m1"><header><span className="meter-icon t1"><Icon name="agua" scale={2.3} /></span><h2>Água</h2><Button kind="text" className="mini" onClick={() => setAim(true)}>mudar a meta</Button></header>
-    <Water />
-    {span === 'day' ? <ol className="water-week">{Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => <li key={d} aria-label={`${WEEKDAYS[weekday(d)]}: ${liters(waterOn(db, d))}`}><Glass full={waterOn(db, d) / goal} /><small className={d === today ? 'now' : ''}>{WEEKDAYS[weekday(d)].slice(0, 3)}</small></li>)}</ol>
-      : <span className="meter-map">{span === 'month' ? <Bars of={full} today={today} /> : span === 'year' && phone ? <><Weeks of={full} today={today} from={grid.from} weeks={HALF} pad={grid.weeks - 2 * HALF} year /><Weeks of={full} today={today} from={addDays(grid.from, HALF * 7)} weeks={grid.weeks - HALF} year /></> : <Weeks of={full} today={today} from={grid.from} weeks={grid.weeks} year={span === 'year'} />}</span>}
-    {n > 0 && <footer><small><b>{n}</b> {n === 1 ? 'dia com água' : 'dias com água'} neste mês</small></footer>}
-    {aim && <Goal goal={goal} onClose={() => setAim(false)} />}
+  const [open, setOpen] = useState(false);
+  const ml = waterOn(db, today), goal = waterGoal(db), full = (d: Day) => { const n = waterOn(db, d); return n ? Math.min(1, Math.max(0.15, n / goal)) : 0; };
+  const grid = weeksOf(span === 'year' ? 'year' : 'half', today, waterSince(db, today));
+  return <article className={`meter m1 water-row ${ml >= goal ? 'on' : ''}`}>
+    <header><span className="mini-bottle"><Bottle full={ml / goal} /></span><button type="button" className="row-main" onClick={() => setOpen(true)}><b>Água</b><small>{amountLine(ml, goal)}</small></button></header>
+    <button type="button" className="meter-map" aria-label="Abrir a água" onClick={() => setOpen(true)}>{span === 'month' ? <Bars of={full} today={today} /> : span === 'year' && phone ? <><Weeks of={full} today={today} from={grid.from} weeks={HALF} pad={grid.weeks - 2 * HALF} year /><Weeks of={full} today={today} from={addDays(grid.from, HALF * 7)} weeks={grid.weeks - HALF} year /></> : <Weeks of={full} today={today} from={grid.from} weeks={grid.weeks} year={span === 'year'} />}</button>
+    <footer><Sips day={today} /></footer>
+    {open && <WaterSheet onClose={() => setOpen(false)} />}
   </article>;
+}
+/** O que não cabe no cartão: a garrafinha grande, a semana, o mês e a meta. */
+function WaterSheet({ onClose }: { onClose: () => void }) {
+  const db = useDb();
+  const { today } = useNow();
+  const [aim, setAim] = useState(false);
+  const goal = waterGoal(db), n = monthOf(today).filter((d) => d <= today && waterOn(db, d) > 0).length;
+  if (aim) return <Goal goal={goal} onClose={() => setAim(false)} />;
+  return <Sheet title="Água" onClose={onClose}><div className="stack">
+    <Water />
+    <ol className="water-week">{Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)).map((d) => <li key={d} aria-label={`${WEEKDAYS[weekday(d)]}: ${liters(waterOn(db, d))}`}><Glass full={waterOn(db, d) / goal} /><small className={d === today ? 'now' : ''}>{WEEKDAYS[weekday(d)].slice(0, 3)}</small></li>)}</ol>
+    {n > 0 && <p className="fine"><b>{n}</b> {n === 1 ? 'dia com água' : 'dias com água'} neste mês</p>}
+    <div className="actions"><Button onClick={() => setAim(true)}>Mudar a meta</Button></div>
+  </div></Sheet>;
 }
 /** Conta convidada escolhe: um toque põe o cartão em Hábitos. */
 export function AddWater() {

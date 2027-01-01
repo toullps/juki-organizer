@@ -13,7 +13,7 @@ import { useUi } from '../app/ui';
 import { Button, Card, Empty, Icon, Pick, useNarrow } from '../ui/kit';
 import { lookOf } from '../ui/look-habit';
 import { EmViagem } from './Viagem';
-import { AddWater, WaterCard } from './Agua';
+import { AddWater, WaterCard, WaterRow } from './Agua';
 import { Bars, fill, Weeks } from './medidas';
 import { PageTitle, TimeButton } from './parts';
 
@@ -35,9 +35,8 @@ export function Habitos() {
       <PageTitle icon="habitos" title="Cuidados e hábitos">{(water || live.length > 0) && <Pick className="period" label="Período" value={span} options={SPANS} onPick={pick} />}{!water && <AddWater />}<Button kind="main" className="wide-only" onClick={() => ui.capture({ to: 'habit' })}>+ Hábito</Button></PageTitle>
       <EmViagem />
       {!water && !list.length && <Empty icon="habitos">Comece com um só. Cada hábito pode ter uma versão mínima, que conta igual.</Empty>}
-      {span === 'day' && water && <WaterCard span={span} />}
-      {span === 'day' && live.length > 0 && <DayView list={live} groups={groups} today={today} />}
-      {span !== 'day' && <div className={`meters by-${span}`}>{water && <WaterCard span={span} />}{families(live).map((f) => <Meter key={f.id} f={f} span={span} today={today} first={first} />)}</div>}
+      {span === 'day' && (water || live.length > 0) && <DayView list={live} groups={groups} today={today} water={water} />}
+      {span !== 'day' && <div className={`meters by-${span}`}>{families(live).map((f) => <Meter key={f.id} f={f} span={span} today={today} first={first} />)}{water && <WaterCard span={span} />}</div>}
       {paused.length > 0 && <Card title="Em pausa"><ul className="rows">{paused.map((h) => <li key={h.id} className="row"><button type="button" className="row-main" onClick={() => ui.habit(h.id)}><b>{h.name}</b></button></li>)}</ul></Card>}
     </>
   );
@@ -61,7 +60,7 @@ function Act({ h, m }: { h: Habit; m: Mark }) {
 const subOf = (h: Habit, m: Mark, rule: boolean) => [counted(h) ? `${m.amount} de ${h.target} ${h.unit ?? ''}`.trim() : '', m.rest ? 'descanso' : '', rule && describeRule(h.rule), !m.on && !m.rest && h.after && afterText(h.after)].filter(Boolean).join(' · ');
 
 /** Um dia só: a semana em cima para escolher, e o que cabe nele embaixo. */
-function DayView({ list, groups, today }: { list: Habit[]; groups: string[]; today: Day }) {
+function DayView({ list, groups, today, water }: { list: Habit[]; groups: string[]; today: Day; water: boolean }) {
   const db = useDb();
   const goth = useSettings().palette === 'gotico';
   const [day, setDay] = useState(today);
@@ -81,8 +80,8 @@ function DayView({ list, groups, today }: { list: Habit[]; groups: string[]; tod
         return <button type="button" key={d} aria-pressed={d === day} aria-label={longDay(d)} disabled={d > today} className={d === today ? 'now' : ''} onClick={() => setDay(d)}><small>{WEEKDAYS[weekday(d)].slice(0, 3)}</small><b>{Number(d.slice(8))}</b>
           <span aria-hidden="true">{due.slice(0, 10).map((f) => <i key={f.id} className={`m${habitTone(faceOf(f), goth)} ${d <= today && fillOf(db, f.parts, d) ? 'on' : ''}`} />)}</span></button>;
       })}</div>
-      {!mine.length && <p className="fine">Nenhum hábito neste dia.</p>}
-      {groups.map((g) => { const some = mine.filter((h) => (h.routine ?? '') === g); return some.length > 0 && <section key={g} className="stack tight" aria-label={g || 'Hábitos'}>{groups.length > 1 && <h3>{g || 'Outros'}</h3>}<ul className="hlist">{some.map((h) => <DayRow key={h.id} h={h} face={face.get(h.id) ?? h} name={groups.length > 1 && h.routine ? names.get(h.id) ?? h.name : h.name} day={day} today={today} />)}</ul></section>; })}
+      {!mine.length && !water && <p className="fine">Nenhum hábito neste dia.</p>}
+      {(water && !groups.includes('') ? [...groups, ''] : groups).map((g) => { const some = mine.filter((h) => (h.routine ?? '') === g); const sip = water && !g, many = groups.some(Boolean); return (some.length > 0 || sip) && <section key={g} className="stack tight" aria-label={g || 'Hábitos'}>{many && (groups.length > 1 || sip) && <h3>{g || (some.length ? 'Outros' : 'Durante o dia')}</h3>}<ul className="hlist">{some.map((h) => <DayRow key={h.id} h={h} face={face.get(h.id) ?? h} name={groups.length > 1 && h.routine ? names.get(h.id) ?? h.name : h.name} day={day} today={today} />)}{sip && <WaterRow key={day} day={day} />}</ul></section>; })}
     </div>
   );
 }
