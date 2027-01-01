@@ -439,6 +439,8 @@ export interface Settings extends Base {
   noteCats?: { name: string; tone: number }[];
   /** Dias que um desejo novo descansa antes da pergunta. 0 desliga. */
   rest?: number;
+  /** Contar calorias na alimentação. Sem escolha, conta; desligado, nada aparece e o que foi anotado fica guardado. */
+  calories?: boolean;
   /** Cartões da tela Hoje, na ordem. Sem isto, valem os do começo. */
   home?: Widget[];
   /** Os cartões do celular, com ordem e tamanho próprios (1 ou 2 colunas). */
