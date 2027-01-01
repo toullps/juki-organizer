@@ -1,24 +1,23 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import * as A from '../core/actions';
-import { dayMoney, subscriptions } from '../core/extras';
 import * as M from '../core/money';
 import * as S from '../core/statement';
-import { MONTHS, relativeDay, shortDay, type Day } from '../core/dates';
+import { relativeDay, shortDay } from '../core/dates';
 import { all, type CreditCard, type Debt, type Jar } from '../core/model';
-import { useDb, useNow, useSettings, useStore } from '../app/store';
+import { useDb, useNow, useStore } from '../app/store';
 import { useUi } from '../app/ui';
-import { Button, Card, Check, Empty, Pick, Toggle } from '../ui/kit';
-import { Bar, Cash, MoneyInput } from './moneyparts';
+import { Button, Card, Empty, Pick, Toggle } from '../ui/kit';
+import { Bar, Cash } from './moneyparts';
 import { Conferir } from './Conferir';
 import { GroupSheet } from './MoneySheet';
+import { MonthNav, monthName, Painel } from './Painel';
 import { PageTitle } from './parts';
 
 type Tab = 'now' | 'cards' | 'debts' | 'jars' | 'list';
 const TABS: [Tab, string][] = [['now', 'Resumo'], ['cards', 'Cartões'], ['debts', 'Dívidas'], ['jars', 'Reservas'], ['list', 'Histórico']];
 type Flow = 'spent' | 'toPay' | 'got' | 'toGet';
 const FLOWS: [Flow, string][] = [['spent', 'Gastei'], ['toPay', 'Vou pagar'], ['got', 'Recebi'], ['toGet', 'Vou receber']];
-const monthName = (m: string) => `${MONTHS[Number(m.slice(5)) - 1]} de ${m.slice(0, 4)}`;
 
 export function Dinheiro() {
   const db = useDb();
@@ -26,11 +25,10 @@ export function Dinheiro() {
   const [open, setOpen] = useState<{ kind: 'card' | 'debt' | 'jar'; id: string }>();
   return (
     <>
-      <PageTitle icon="moeda" title="Dinheiro" />
+      <PageTitle icon="moeda" title="Dinheiro"><Pick className="period" label="Ver" value={tab} options={TABS} onPick={(t) => setTab(t ?? 'now')} /></PageTitle>
       <Conferir />
       <QuickMoney />
-      <Pick className="one-row" label="Ver" value={tab} options={TABS} onPick={(t) => setTab(t ?? 'now')} />
-      {tab === 'now' && <Summary onCards={() => setTab('cards')} />}
+      {tab === 'now' && <Painel onCards={() => setTab('cards')} onList={() => setTab('list')} />}
       {tab === 'cards' && <Cards onEdit={(id) => setOpen({ kind: 'card', id })} />}
       {tab === 'debts' && <Debts onEdit={(id) => setOpen({ kind: 'debt', id })} />}
       {tab === 'jars' && <Jars onEdit={(id) => setOpen({ kind: 'jar', id })} />}
@@ -60,8 +58,8 @@ function QuickMoney() {
     if (m) set('');
   };
   return (
-    <Card>
-      <form className="stack tight" onSubmit={save}>
+    <Card className="money-quick">
+      <form onSubmit={save}>
         <Pick className="one-row" label="Tipo" value={flow} options={FLOWS} onPick={(f) => setFlow(f ?? 'spent')} />
         <div className="quick solo"><span aria-hidden="true">+</span><input aria-label="Nome e valor" placeholder={flow === 'spent' ? 'mercado 45,90' : flow === 'toPay' ? 'luz 120 dia 10/01' : 'salário 2.000'} enterKeyHint="done" autoComplete="off" value={text} onChange={(e) => set(e.target.value)} /><Button kind="main" type="submit" disabled={!text.trim()}>Pôr</Button></div>
         {flow === 'spent' && cards.length > 0 && (text.trim() || card) && <Pick label="Como pagou" value={cardId} options={[['', 'Na conta'], ...cards.map((k) => [k.id, k.name] as [string, string])]} onPick={(v) => setCard(v ?? '')} />}
@@ -69,72 +67,6 @@ function QuickMoney() {
       </form>
     </Card>
   );
-}
-function Due({ children, title, note, cents, paid, label, onToggle, onOpen, extra }: { children?: ReactNode; title: string; note: string; cents: number; paid: boolean; label: string; onToggle: () => void; onOpen: () => void; extra?: ReactNode }) {
-  return <li className={`row ${paid ? 'done' : ''}`}><Check on={paid} label={label} onClick={onToggle} /><button type="button" className="row-main" onClick={onOpen}><b>{title}</b><small>{note}</small></button>{extra}<Cash cents={cents} />{children}</li>;
-}
-function Summary({ onCards }: { onCards: () => void }) {
-  const db = useDb();
-  const store = useStore();
-  const ui = useUi();
-  const { budgets } = useSettings();
-  const { today } = useNow();
-  const o = M.overview(db, today);
-  // Sem nunca ter dito o saldo, um gasto deixaria o disponível negativo sem sentido.
-  const unknown = !all(db, 'money').some((m) => m.adjust) && o.free <= 0;
-  const day = dayMoney(db, today);
-  const [fix, setFix] = useState(false);
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const spent = M.spentIn(db, month, today);
-  const total = spent.reduce((n, s) => n + s.cents, 0);
-  const cats = M.byCategory(spent);
-  const when = (d: Day) => (d < today ? `venceu ${relativeDay(d, today)}` : `vence ${relativeDay(d, today)}`);
-  const pay = o.lines.filter((l) => l.money.flow === 'out');
-  const get = o.lines.filter((l) => l.money.flow === 'in');
-  const line = (l: M.Line) => <Due key={l.key} title={l.money.title} note={l.money.flow === 'in' ? `previsto para ${relativeDay(l.date, today)}` : when(l.date)} cents={l.cents} paid={false} label={`${l.money.flow === 'in' ? 'Recebi' : 'Paguei'} ${l.money.title}`} onToggle={() => store.run((d, c) => M.payLine(d, c, l), l.money.flow === 'in' ? 'Recebido' : 'Pago')} onOpen={() => ui.money(l.money.id)}
-    extra={l.occ && l.date < today ? <Button kind="text" className="mini" aria-label={`Pular ${l.money.title} deste mês`} onClick={() => store.run((_, c) => M.skipLine(c, l), 'Pulado desta vez')}>pular</Button> : undefined} />;
-  return (
-    <div className="columns">
-      <Card title="Disponível" icon="moeda" action={!unknown && <Button kind="text" onClick={() => setFix(!fix)}>acertar saldo</Button>}>
-        {unknown || fix ? <div className="stack tight"><p>Quanto você tem na conta agora?</p><MoneyInput label="Saldo na conta agora" value={fix ? o.account : undefined} onSave={(v) => { if (v !== undefined) { store.run((d, c) => M.setAccount(d, c, v), 'Saldo acertado'); setFix(false); } }} />{fix && <p className="fine">Contando o que está nas reservas.</p>}</div>
-          : <p className="number">{M.brl(o.free)}</p>}
-        {!unknown && !fix && <p className="today-money">{day.cents > 0 ? <>Hoje dá para gastar <b>{M.brl(day.cents)}</b></> : day.spent > 0 ? 'O de hoje já foi usado. Amanhã a conta recomeça.' : 'O que tem até o fim do mês já está comprometido.'}{day.cents > 0 && <small>{day.days > 1 ? `o que deve sobrar, dividido por ${day.days} dias` : 'hoje é o último dia do mês'}{day.spent > 0 ? `, já sem os ${M.brl(day.spent)} de hoje` : ''}</small>}</p>}
-        <dl className="facts"><div><dt>Guardado</dt><dd>{M.brl(o.reserved)}</dd></div><div><dt>A pagar até o fim do mês</dt><dd>{M.brl(o.toPay)}</dd></div><div><dt>A receber</dt><dd>{M.brl(o.toGet)}</dd></div><div className="sum"><dt>Deve sobrar</dt><dd>{M.brl(o.after)}</dd></div></dl>
-      </Card>
-      <Card title="Contas do mês" icon="agenda">
-        {pay.length + o.bills.length + get.length > 0 ? <ul className="rows">
-          {o.bills.map((b) => <Due key={b.key} title={`Fatura ${b.card.name}`} note={`${when(b.due)}${b.closed ? '' : ', ainda aberta'}`} cents={b.left} paid={false} label={`Paguei a fatura ${b.card.name}`} onToggle={() => store.run((d, c) => M.payBill(d, c, b), 'Fatura paga')} onOpen={onCards} />)}
-          {pay.map(line)}{get.map(line)}
-        </ul> : <p className="fine blank">Nada pendente até o fim do mês.</p>}
-      </Card>
-      <Card className="wide" title="Para onde foi" icon="busca" action={<MonthNav month={month} onPick={setMonth} max={today.slice(0, 7)} />}>
-        {cats.length ? <ul className="rows">{cats.map(([name, cents]) => { const cap = budgets[name]; return (
-          <li key={name} className="row"><div className="row-main"><b>{name}</b><Bar value={cents} total={cap || total} label={`${name}: ${M.brl(cents)}`} />{cap ? <small>{cents <= cap ? `restam ${M.brl(cap - cents)} de ${M.brl(cap)}` : `passou ${M.brl(cents - cap)} de ${M.brl(cap)}`}</small> : null}</div><Cash cents={cents} /></li>); })}
-          <li className="row"><b className="grow">Total</b><Cash cents={total} /></li></ul> : <p className="fine blank">Nenhum gasto anotado em {monthName(month)}.</p>}
-        <Budgets />
-        <Subs />
-      </Card>
-    </div>
-  );
-}
-const MonthNav = ({ month, onPick, max }: { month: string; onPick: (m: string) => void; max: string }) => <div className="month-nav"><Button kind="text" className="mini" aria-label="Mês anterior" onClick={() => onPick(M.shiftMonth(month, -1))}>‹</Button><span>{monthName(month)}</span><Button kind="text" className="mini" aria-label="Próximo mês" disabled={month >= max} onClick={() => onPick(M.shiftMonth(month, 1))}>›</Button></div>;
-function Budgets() {
-  const store = useStore();
-  const s = useSettings();
-  return <details className="plain-details"><summary>Limite por categoria</summary><p className="fine">Opcional. Deixe vazio o que não quiser limitar.</p><div className="rewards">{[...s.spend, 'Outros'].map((k) => <label key={k} className="field"><b>{k}</b><MoneyInput optional label={`Limite de ${k}`} value={s.budgets[k]} onSave={(v) => store.run((d, c) => { const next = { ...s.budgets }; if (v) next[k] = v; else delete next[k]; return A.saveSettings(d, c, { budgets: next }); })} /></label>)}</div></details>;
-}
-const OFTEN = { day: ['dia', 'dias'], week: ['semana', 'semanas'], month: ['mês', 'meses'], year: ['ano', 'anos'] } as const;
-/** Tudo o que cobra sozinho, e quanto isso dá em um ano. */
-function Subs() {
-  const db = useDb();
-  const ui = useUi();
-  const { today } = useNow();
-  const list = subscriptions(db, today);
-  if (!list.length) return null;
-  const year = list.reduce((n, s) => n + s.year, 0);
-  const often = (s: (typeof list)[number]) => { const r = s.money.rule; if (!r) return 'parece cobrar todo mês'; const [one, many] = OFTEN[r.freq as keyof typeof OFTEN] ?? ['vez', 'vezes']; return r.every > 1 ? `a cada ${r.every} ${many}` : `${one === 'semana' ? 'toda' : 'todo'} ${one}`; };
-  return <details className="plain-details"><summary>Assinaturas e contas fixas ({list.length})</summary><ul className="rows">{list.map((s) => <li key={s.money.id} className="row"><button type="button" className="row-main" onClick={() => ui.money(s.money.id)}><b>{s.money.title}</b><small>{often(s)} · {M.brl(s.year)} por ano</small></button><Cash cents={s.cents} /></li>)}
-    <li className="row"><b className="grow">Em um ano</b><Cash cents={year} /></li></ul></details>;
 }
 /** Nome e valor em um formulário curto, usado por cartão, dívida e reserva. */
 function Maker({ label, placeholder, cents, need, button, onMake, children }: { label: string; placeholder: string; cents?: string; need?: boolean; button: string; onMake: (name: string, cents?: number) => boolean | void; children?: ReactNode }) {
