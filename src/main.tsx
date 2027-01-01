@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/inter';
 import './styles.css';
 import './themes.css';
+import { keepFresh } from './app/fresh';
 import { App } from './app/App';
 import { applySize } from './ui/size';
 import { recall } from './ui/look';
@@ -15,4 +16,5 @@ if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAg
 applySize();
 recall();
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+if (import.meta.env.PROD) keepFresh();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js'); });
