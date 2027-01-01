@@ -62,6 +62,18 @@ export function finish(db: Db, c: Ctx, m: Media): Change {
   const [moved = m, ...logs] = total && m.at !== undefined && m.at < total ? setAt(db, c, m, total) : [];
   return [{ ...(moved as Media), status: 'done', season: m.seasons ?? m.season, finishes: [...m.finishes, c.today] }, ...logs, ...grant(db, c, 'hobby', source(m, m.finishes.length + 1), m.title, c.today)];
 }
+/** O que marcar em cada dia do calendário. Toque corrigido se anula, e o que voltou para "quero" não conta como começado. */
+export function playedDays(db: Db, list: Media[]): Map<Day, Media> {
+  const by = new Map(list.filter((m) => m.status !== 'want' && m.status !== 'waiting').map((m) => [m.id, m])), sums = new Map<string, { m: Media; day: Day; n: number }>();
+  for (const l of [...all(db, 'mediaLog')].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    const m = by.get(l.mediaId), k = `${l.date}|${l.mediaId}`, n = (sums.get(k)?.n ?? 0) + l.amount;
+    if (m) { sums.delete(k); sums.set(k, { m, day: l.date, n }); }
+  }
+  const days = new Map<Day, Media>();
+  for (const x of sums.values()) if (x.n > 0) days.set(x.day, x.m);
+  for (const m of list) for (const d of m.finishes) days.set(d, m);
+  return days;
+}
 export const releasesOn = (db: Db, day: Day): Media[] => all(db, 'media').filter((m) => m.follow && m.release === day);
 
 export type Mood = 'play' | 'watch' | 'read' | 'make' | 'any';

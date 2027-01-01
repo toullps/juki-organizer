@@ -181,10 +181,7 @@ function Month({ list, today }: { list: Media[]; today: Day }) {
   const db = useDb();
   const ui = useUi();
   const [from, set] = useState(monthStart(today));
-  const by = new Map(list.map((m) => [m.id, m]));
-  const days = new Map<Day, Media>();
-  for (const l of [...all(db, 'mediaLog')].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) { const m = by.get(l.mediaId); if (m && l.amount > 0) days.set(l.date, m); }
-  for (const m of list) for (const d of m.finishes) days.set(d, m);
+  const days = L.playedDays(db, list);
   const month = from.slice(0, 7), count = [...days.keys()].filter((d) => d.startsWith(month)).length;
   return <Card title={`${MONTHS[Number(from.slice(5, 7)) - 1]} de ${from.slice(0, 4)}`} icon="agenda" action={<span className="day-nav"><button type="button" className="icon-btn" aria-label="Mês anterior" onClick={() => set(addMonths(from, -1))}><Icon name="antes" /></button><button type="button" className="icon-btn" aria-label="Próximo mês" disabled={month >= today.slice(0, 7)} onClick={() => set(addMonths(from, 1))}><Icon name="depois" /></button></span>}>
     <div className="lib-month">{['d', 's', 't', 'q', 'q', 's', 's'].map((d, i) => <small key={i} aria-hidden="true">{d}</small>)}
