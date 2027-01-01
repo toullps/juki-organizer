@@ -18,6 +18,7 @@ export interface Data {
   start?: string; end?: string; yes?: boolean; /** Quem propôs o horário atual: é a outra pessoa que aceita. */ by?: string; off?: boolean; spans?: [string, string][]; until?: string; minutes?: number;
   /** Plano que acontece toda semana, e as vezes que ficaram de fora. */ weekly?: boolean; skips?: string[]; /** Ocasião do desejo. */ occasion?: string;
   /** No perfil: mostrar a foto no lugar do bonequinho. */ pic?: boolean; /** No caminho das metas: onde a pessoa está, sem dizer quais são. */ steps?: number;
+  /** Refeição mandada para o feed: o nome dela e o que tinha, sem calorias nem quantidade. */ meal?: { name: string; what?: string };
 }
 export interface UsRow { id: string; kind: UsKind; mine: boolean; data: Data; openAt?: string | null; parent?: string | null; ep?: number | null; total?: number; at: string; updatedAt: string; deleted?: boolean }
 export interface Person { id: string; name: string; symbol: string; groups: string; utts: string }
