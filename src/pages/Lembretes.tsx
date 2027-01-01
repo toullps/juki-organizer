@@ -85,6 +85,7 @@ export function Lembretes() {
         <li>O que você muda sem internet só vale para os avisos quando o app sincronizar.</li>
         <li>Podem atrasar um ou dois minutos. Modo Foco, Não Perturbe e economia de bateria do aparelho podem segurar.</li>
         <li>Os botões Feito e Daqui a 1 h aparecem no Android e no computador. No iPhone e no iPad, toque no aviso para responder.</li>
+        <li>Do us chegam recados importantes, planos, respostas aos seus posts e coisas novas em projetos, drs e listas. Posts comuns e reações não avisam.</li>
         <li>O computador só recebe com o navegador aberto, ainda que em segundo plano.</li>
         <li>Para remédios ou algo que não pode falhar, use também o alarme do aparelho.</li>
       </ul></details></>}
