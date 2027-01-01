@@ -4,6 +4,7 @@ import { addDays, WEEKDAYS, weekday } from '../core/dates';
 import { addWater, CUPS, liters, parseWater, setWater, setWaterGoal, waterGoal, waterOn } from '../core/water';
 import { useDb, useNow, useStore } from '../app/store';
 import { Button, Card, Field, Sheet } from '../ui/kit';
+import { Diary } from './Comida';
 import { PageTitle } from './parts';
 
 /** A garrafinha enche conforme a pessoa bebe. */
@@ -56,7 +57,8 @@ export function Alimentacao() {
     <PageTitle icon="comida" title="Alimentação" />
     <div className="columns">
       <Card title="Água" icon="agua"><Water /></Card>
-      <Card title="Últimos 7 dias"><ol className="water-week">{days.map(({ day, ml }) => <li key={day} aria-label={`${WEEKDAYS[weekday(day)]}: ${liters(ml)}`}><small>{ml ? liters(ml).split(' ')[0] : ''}</small><span><i className={ml >= goal ? 'all' : ''} style={{ height: `${(ml / most) * 100}%` }} /></span><small className={day === today ? 'now' : ''}>{WEEKDAYS[weekday(day)].slice(0, 3)}</small></li>)}</ol></Card>
+      <Diary />
+      <Card title="Água nos últimos 7 dias"><ol className="water-week">{days.map(({ day, ml }) => <li key={day} aria-label={`${WEEKDAYS[weekday(day)]}: ${liters(ml)}`}><small>{ml ? liters(ml).split(' ')[0] : ''}</small><span><i className={ml >= goal ? 'all' : ''} style={{ height: `${(ml / most) * 100}%` }} /></span><small className={day === today ? 'now' : ''}>{WEEKDAYS[weekday(day)].slice(0, 3)}</small></li>)}</ol></Card>
       <Card title="Meta de água"><form className="stack" onSubmit={(e) => { e.preventDefault(); if (n) { store.run((d, c) => setWaterGoal(d, c, n), `Meta: ${liters(n)}`); setText(''); } }}><Field label="Quanto por dia" hint={`Agora é ${liters(goal)}.`}>{(id) => <input id={id} inputMode="decimal" autoComplete="off" placeholder={liters(goal)} value={text} onChange={(e) => setText(e.target.value)} />}</Field><Button type="submit" className="start" disabled={!n}>Mudar</Button></form></Card>
     </div>
   </>;

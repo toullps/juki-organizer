@@ -326,6 +326,9 @@ export interface Topic extends Base { kind: 'topic'; sphere: Sphere; type: Topic
 export interface Flash extends Base { kind: 'flash'; topicId: string; front: string; back: string; box: number; due: Day; last?: Day }
 /** Item da coleção de K-pop: o que tem ou o que procura. Sem `member`, é do grupo todo. */
 export interface Piece extends Base { kind: 'piece'; group: string; member?: string; title: string; type: 'album' | 'card' | 'other'; have: boolean; image?: string; wishId?: string }
+export type MealTime = 'morning' | 'lunch' | 'snack' | 'dinner';
+/** Algo que a pessoa comeu, com as palavras dela. */
+export interface Meal extends Base { kind: 'meal'; text: string; date: Day; at: MealTime; image?: string }
 export interface Win extends Base { kind: 'win'; sphere: Sphere; text: string; date: Day; topicId?: string }
 export type Period = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export interface Review extends Base { kind: 'review'; period: Period; start: Day; text?: string; feel?: number; done?: boolean }
@@ -426,7 +429,7 @@ export interface Widget {
   links?: { name: string; url: string }[];
 }
 export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings | Photo
-  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review | Nudge | Bank | Flash | Piece;
+  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review | Nudge | Bank | Flash | Piece | Meal;
 export type Kind = Rec['kind'];
 export type Of<K extends Kind> = Extract<Rec, { kind: K }>;
 export type Db = ReadonlyMap<string, Rec>;

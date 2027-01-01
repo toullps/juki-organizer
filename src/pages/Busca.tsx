@@ -9,7 +9,7 @@ import type { IconName } from '../ui/kit';
 import { Card, Empty, Icon } from '../ui/kit';
 import { PageTitle } from './parts';
 
-const ICON: Partial<Record<Found['kind'], IconName>> = { kpop: 'musica', piece: 'musica', flash: 'estudos', us: 'us', task: 'tarefas', event: 'agenda', note: 'nota', inbox: 'nota', project: 'projetos', goal: 'meta', habit: 'habitos', topic: 'estudos', media: 'biblioteca', wish: 'desejo', money: 'moeda' };
+const ICON: Partial<Record<Found['kind'], IconName>> = { kpop: 'musica', piece: 'musica', meal: 'comida', flash: 'estudos', us: 'us', task: 'tarefas', event: 'agenda', note: 'nota', inbox: 'nota', project: 'projetos', goal: 'meta', habit: 'habitos', topic: 'estudos', media: 'biblioteca', wish: 'desejo', money: 'moeda' };
 export function Busca() {
   const db = useDb();
   const ui = useUi();
