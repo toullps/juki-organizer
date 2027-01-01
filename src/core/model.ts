@@ -90,19 +90,34 @@ export interface HabitLog extends Base {
   level: 'none' | 'minimum' | 'full' | 'rest';
   amount?: number;
 }
-export interface Project extends Base {
+export type BlockType = 'words' | 'docs' | 'links' | 'song' | 'can' | 'why' | 'photos' | 'buy' | 'sizes' | 'list' | 'notes';
+/** Uma peça do cantinho do projeto. Guardada (`off`), o que estava nela espera. */
+export interface Block { id: string; type: BlockType; name?: string; off?: boolean }
+/** Uma coisa dentro de uma peça: palavra, link, item de lista, frase. */
+export interface Entry {
+  id: string; block: string; title: string; note?: string; link?: string; done?: boolean; pos?: number;
+  /** Como se fala uma palavra. */ say?: string;
+  /** Quantas vezes seguidas lembrou, e quando foi a última. */ hits?: number; seen?: Day;
+  /** Em projeto dos dois: quem ficou com isto. */ who?: string;
+  photo?: string;
+}
+/** O alto de um projeto, igual no pessoal e no dos dois. */
+export interface Head {
+  name: string; status: 'open' | 'paused' | 'done' | 'archived';
+  tone?: number; icon?: string;
+  /** Palavra que aparece na capa. */ mark?: string;
+  kit?: string; blocks?: Block[];
+  left?: string; leftOn?: Day;
+}
+export interface Project extends Base, Head {
   kind: 'project';
-  name: string;
-  status: 'open' | 'paused' | 'done' | 'archived';
   description?: string;
   deadline?: Day;
   area?: string;
   goalId?: string;
   doneOn?: Day;
-  /** Onde parei: uma linha para quem volta depois. */
-  left?: string;
-  leftOn?: Day;
   stages: Step[];
+  entries?: Entry[];
 }
 export interface CalEvent extends Base {
   kind: 'event';
@@ -151,6 +166,7 @@ export interface Nudge extends Base { kind: 'nudge'; ref: string; seen?: boolean
 export interface Focus extends Base {
   kind: 'focus';
   taskId?: string;
+  projectId?: string;
   label: string;
   date: Day;
   start: string;
@@ -178,7 +194,7 @@ export interface Ledger extends Base {
   points: number;
 }
 /** Foto escolhida pela pessoa para um lugar do app, já reduzida. */
-export type PhotoSlot = 'topo' | 'menu' | 'cartao' | 'us' | `w-${string}` | `k-${string}`;
+export type PhotoSlot = 'topo' | 'menu' | 'cartao' | 'us' | `w-${string}` | `k-${string}` | `p-${string}`;
 export interface Photo extends Base {
   kind: 'photo';
   slot: PhotoSlot;

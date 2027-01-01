@@ -22,7 +22,7 @@ import { Habitos } from '../pages/Habitos';
 import { Casa } from '../pages/Listas';
 import { Tarefas } from '../pages/Tarefas';
 import { blankNote, Nota, Notas } from '../pages/Notas';
-import { Projeto, Projetos } from '../pages/Projetos';
+import { Projeto, ProjetoJunto, Projetos } from '../pages/Projetos';
 import { Tudo } from '../pages/Tudo';
 import { Retorno } from '../pages/Retorno';
 import { UsDot, UsPage } from '../pages/Us';
@@ -143,6 +143,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/kpop" element={<Kpop />} />
             <Route path="/us" element={<UsPage />} />
             <Route path="/us/:part" element={<UsPage />} />
+            <Route path="/us/projetos/:id" element={<ProjetoJunto />} />
             <Route path="/interesse/:name" element={<Interesse />} />
             <Route path="/loja" element={<Loja />} />
             <Route path="/biblioteca" element={<Biblioteca />} />

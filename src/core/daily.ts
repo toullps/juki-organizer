@@ -3,6 +3,7 @@ import { addDays, daysBetween, type Day } from './dates';
 import { worksOn } from './folgas';
 import { blockers, habitCounts, habitDue, habits, isLive, itemsOn, lastDay, logOf, nextItem, nextStep, notDone, tripOn, type TaskItem } from './items';
 import { all, get, type Db, type Habit, type Note, type Project, type Settings, type Task } from './model';
+import { nowIn } from './projects';
 import { occursOn } from './recurrence';
 
 /** Hora em que a tela Hoje oferece fechar o dia. */
@@ -46,10 +47,7 @@ export const ago = (day: Day, today: Day): string => { const n = daysBetween(day
 export const afterText = (after: string): string => { const t = after.trim().replace(/^depois\s+/i, ''); return `depois ${/^(de|do|da|dos|das|que)\s/i.test(t) ? t : `de ${t}`}`; };
 
 /** O que vem a seguir em um projeto: a primeira tarefa aberta que não espera outra, ou a primeira etapa. */
-export function nextInProject(db: Db, p: Project, today: Day): string | undefined {
-  const open = all(db, 'task').filter((t) => t.projectId === p.id && isLive(t) && !blockers(db, t).length).map((t) => nextItem(db, t, today)).filter((i) => !!i && !i.done) as TaskItem[];
-  return open.sort((a, b) => Number(b.task.status === 'doing') - Number(a.task.status === 'doing') || (a.day ?? '9').localeCompare(b.day ?? '9'))[0]?.task.title ?? p.stages.find((s) => !s.done)?.title;
-}
+export const nextInProject = (db: Db, p: Project, today: Day): string | undefined => nowIn(db, p, today)?.title;
 /** Uma coisa só para fazer em uma área da vida. */
 export function nextInArea(db: Db, area: string, today: Day): { title: string; item?: TaskItem; habit?: Habit; project?: Project } | undefined {
   const tasks = all(db, 'task').filter((t) => t.area === area && isLive(t) && !blockers(db, t).length).map((t) => nextItem(db, t, today)).filter((i) => !!i && !i.done) as TaskItem[];

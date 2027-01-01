@@ -45,3 +45,11 @@ export async function pullInfo(store: Store, id: string, auto?: string, html?: s
   store.say(info.read === false ? 'Essa loja não deixa ler a página. Complete o que faltar.'
     : `${got.length ? `Preenchi ${got.join(', ')}. ` : ''}${missing.length ? `Não achei ${missing.join(' nem ')}.` : 'Confira se está certo.'}`);
 }
+/** Só o nome da página, para um link guardado em um projeto. */
+export async function pageTitle(link: string): Promise<string | undefined> {
+  try {
+    const r = await api(link);
+    if (!r.ok || !/json/.test(r.headers.get('content-type') ?? '')) return undefined;
+    return ((await r.json()) as PageInfo).title?.trim().slice(0, 200) || undefined;
+  } catch { return undefined; }
+}
