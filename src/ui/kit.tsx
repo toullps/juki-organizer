@@ -3,6 +3,7 @@ import { DropIcon, BarcodeIcon, ForkKnifeIcon, ToothIcon, PillIcon, BarbellIcon,
 
 import type { Emblem } from '../core/model';
 import { PixelCells, pixelRows } from './pixel';
+import { MyDoll } from './doll';
 
 const ICONS = { agua: DropIcon, comida: ForkKnifeIcon, codigo: BarcodeIcon, dente: ToothIcon, remedio: PillIcon, treino: BarbellIcon, sono: BedIcon, cuidado: HandHeartIcon, us: UsersIcon, reagir: SmileyIcon, conversa: ChatCircleIcon, apagar: TrashSimpleIcon, lista: ListBulletsIcon, antes: CaretLeftIcon, depois: CaretRightIcon, arrumar: SlidersHorizontalIcon, foto: ImageIcon, frase: QuotesIcon, timer: TimerIcon, link: LinkSimpleIcon, fixar: PushPinIcon, enfeite: StickerIcon, falta: CalendarHeartIcon, pegar: DotsSixVerticalIcon, aviso: BellSimpleIcon, tulipa: FlowerTulipIcon, energia: LightningIcon, seta: ArrowBendDownRightIcon, olho: EyeIcon, anotar: PlusCircleIcon, sol: SunIcon, agenda: CalendarBlankIcon, casa: HouseSimpleIcon, moeda: WalletIcon, projetos: FolderSimpleIcon, livro: BookOpenIcon, jogo: GameControllerIcon, morango: ArchiveIcon, xicara: CoffeeIcon, mais: SquaresFourIcon, nota: NotePencilIcon, habitos: PlantIcon, tarefas: CheckSquareIcon, ajustes: GearSixIcon, pontos: SparkleIcon, busca: MagnifyingGlassIcon, relogio: ClockIcon, lua: MoonIcon, dia: SunIcon, soma: PlusIcon, cartao: CreditCardIcon, desejo: HeartIcon, favorito: StarIcon, loja: GiftIcon, presente: GiftIcon, biblioteca: BooksIcon, trabalho: BriefcaseIcon, coroa: CrownSimpleIcon, pena: FeatherIcon, meta: FlagIcon, estudos: GraduationCapIcon, revisao: HourglassMediumIcon, tela: MonitorPlayIcon, musica: MusicNotesIcon, criar: PaintBrushIcon, laco: FlowerLotusIcon, areas: SquareSplitHorizontalIcon } satisfies Record<string, Glyph>;
 export type IconName = keyof typeof ICONS;
@@ -34,7 +35,7 @@ export const Card = ({ title, icon, action, children, className = '' }: { title?
   <section className={`card ${className}`}>{(title || action) && <header>{title && <h2>{icon && <Icon name={icon} />}{title}</h2>}{action}</header>}{children}</section>
 );
 export const Nook = ({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) => <section className={`nook ${className}`}><div><h2>{title}</h2><div className="nook-in">{children}</div></div></section>;
-export const Empty = ({ icon, children }: { icon: IconName; children: ReactNode }) => <div className="empty"><Icon name={icon} scale={4} /><p>{children}</p></div>;
+export const Empty = ({ icon, children }: { icon: IconName; children: ReactNode }) => <div className="empty"><Icon name={icon} scale={4} /><MyDoll /><p>{children}</p></div>;
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
   const id = useId();
