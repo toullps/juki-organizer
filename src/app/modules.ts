@@ -24,7 +24,7 @@ export const MODULES: Module[] = [
   { id: 'pontos', path: '/evolucao', name: 'Evolução', icon: 'pontos' },
 ];
 /** O us é uma categoria: cada parte é uma página. */
-export const US_PAGES: { path: string; name: string; icon: IconName }[] = [{ path: '/us', name: 'Feed', icon: 'us' }, { path: '/us/planos', name: 'Planos', icon: 'agenda' }, { path: '/us/musicas', name: 'Músicas', icon: 'musica' }, { path: '/us/projetos', name: 'Projetos', icon: 'projetos' }, { path: '/us/listas', name: 'Listas', icon: 'lista' }, { path: '/us/desejos', name: 'Desejos', icon: 'presente' }];
+export const US_PAGES: { path: string; name: string; icon: IconName }[] = [{ path: '/us', name: 'Feed', icon: 'us' }, { path: '/us/planos', name: 'Planos', icon: 'agenda' }, { path: '/us/musicas', name: 'Músicas', icon: 'musica' }, { path: '/us/projetos', name: 'Projetos', icon: 'projetos' }, { path: '/us/drs', name: 'Nossas drs', icon: 'pena' }, { path: '/us/listas', name: 'Listas', icon: 'lista' }, { path: '/us/desejos', name: 'Desejos', icon: 'presente' }];
 /** Os grupos do menu. A ordem escolhida pela pessoa vale dentro de cada um. */
 export const GROUPS: [string, string[]][] = [['', ['hoje', 'notas', 'agenda', 'tarefas']], ['us', ['us']], ['Minha vida', ['casa', 'habitos', 'alimentacao', 'projetos', 'metas', 'dinheiro', 'areas', 'estudos', 'trabalho']], ['Para mim', ['kpop', 'biblioteca', 'wishlist', 'loja', 'pontos']]];
 /** A loja só existe com XP e pontos ligados; o us, só para contas ligadas a outra. */

@@ -5,6 +5,7 @@ import { worksOn } from './folgas';
 import { eventsOn } from './items';
 import { newMedia } from './library';
 import { goalWalk } from './walk';
+import type { DrBit, DrHead } from './drs';
 import { settingsOf, type Entry, type Head, topicArea, type CalEvent, type Db, type Media, type Rec, type Rule, type Wish } from './model';
 
 /** "us": o que duas contas mandam uma para a outra. Fica fora dos registros pessoais; aqui só chegam cópias do que alguém quis mandar. */
@@ -17,6 +18,7 @@ export interface Data {
   title?: string; link?: string; note?: string; list?: string; done?: boolean; shelf?: string; unit?: string; target?: number; price?: string; used?: boolean;
   start?: string; end?: string; yes?: boolean; /** Quem propôs o horário atual: é a outra pessoa que aceita. */ by?: string; off?: boolean; spans?: [string, string][]; until?: string; minutes?: number;
   /** Projeto dos dois: o alto dele ou uma coisa de dentro. */ head?: Omit<Head, 'name'>; entry?: Partial<Omit<Entry, 'id' | 'title' | 'photo'>>;
+  /** Dr dos dois: o alto dela ou uma coisa de dentro. */ dr?: DrHead; bit?: DrBit;
   /** Plano que acontece toda semana, e as vezes que ficaram de fora. */ weekly?: boolean; skips?: string[]; /** Ocasião do desejo. */ occasion?: string;
   /** No perfil: mostrar a foto no lugar do bonequinho. */ pic?: boolean; /** No caminho das metas: onde a pessoa está, sem dizer quais são. */ steps?: number;
   /** Refeição mandada para o feed: o nome dela e o que tinha, sem calorias nem quantidade. */ meal?: { name: string; what?: string };

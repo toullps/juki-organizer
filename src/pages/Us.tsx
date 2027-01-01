@@ -5,6 +5,7 @@ import { addDays, niceTime, relativeDay, weekday, WEEKDAYS, weekStart } from '..
 import { findLink } from '../core/link';
 import { settingsOf } from '../core/model';
 import { agreed, calm, faceId, faces, firstEmoji, instant, LASTFM, LISTENBRAINZ, LISTS, local, nextTime, of, profiles, questionOf, seenByOther, shownAt, waiting, weeklyId, weekOf, weeksWith, type UsCard, type UsRow } from '../core/us';
+import { drsOf } from '../core/drs';
 import { sharedHeads } from '../core/projects';
 import { US_PAGES } from '../app/modules';
 import { useNow, useSettings, useStore } from '../app/store';
@@ -13,6 +14,7 @@ import { Button, Card, Check, DateInput, Empty, Field, Icon, Pick, Sheet, Toggle
 import { faceOf, useWho } from '../ui/doll';
 import { ImageButton, PhotoPicker, usePhoto } from '../ui/photos';
 import { CardView, Extras, Keep, MusicPicker, songCard } from './Mandar';
+import { Drs } from './Drs';
 import { Listening, Musicas } from './Ouvindo';
 import { PageTitle } from './parts';
 import { Juntos } from './Projetos';
@@ -29,7 +31,7 @@ export function UsPage() {
   const { part = '' } = useParams();
   const [sheet, setSheet] = useState(false);
   if (u.state !== 'on') return <><PageTitle icon="us" title="us" /><Door /></>;
-  const page = US_PAGES.find((p) => p.path === `/us/${part}`), body = part === 'planos' ? <Planos /> : part === 'projetos' ? <Juntos /> : part === 'listas' ? <Listas /> : part === 'desejos' ? <Desejos /> : null;
+  const page = US_PAGES.find((p) => p.path === `/us/${part}`), body = part === 'planos' ? <Planos /> : part === 'projetos' ? <Juntos /> : part === 'drs' ? <Drs /> : part === 'listas' ? <Listas /> : part === 'desejos' ? <Desejos /> : null;
   const sub = <nav className="us-nav" aria-label="Partes do us">{US_PAGES.map((p) => <NavLink key={p.path} to={p.path} end>{p.name}{p.path === '/us/planos' && <UsDot at="planos" />}</NavLink>)}</nav>;
   const offline = u.offline && <p className="fine">Sem conexão. O que você escrever sobe depois.</p>;
   if (part === 'musicas') return <Musicas nav={<>{sub}{offline}</>} />;
@@ -249,7 +251,7 @@ function Limits({ onClose }: { onClose: () => void }) {
   const [look, setLook] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const open = seenByOther(items, new Date().toISOString()), seen = open.filter((i) => i.kind === 'post').reverse();
-  const also = ([['wish', 'desejos'], ['busy', 'horários ocupados'], ['plan', 'planos'], ['item', 'itens de lista']] as const).filter(([k]) => open.some((i) => i.kind === k && (k !== 'item' || LISTS.includes(i.data.list ?? '')))).map(([, n]): string => n).concat(profiles(items, LISTENBRAINZ).mine || profiles(items, LASTFM).mine ? ['o que você ouve'] : [], faces(items).mine ? ['sua foto e como você está'] : [], mine?.walk ? ['onde você está no caminho das metas'] : [], sharedHeads(items).length ? ['projetos dos dois'] : []);
+  const also = ([['wish', 'desejos'], ['busy', 'horários ocupados'], ['plan', 'planos'], ['item', 'itens de lista']] as const).filter(([k]) => open.some((i) => i.kind === k && (k !== 'item' || LISTS.includes(i.data.list ?? '')))).map(([, n]): string => n).concat(profiles(items, LISTENBRAINZ).mine || profiles(items, LASTFM).mine ? ['o que você ouve'] : [], faces(items).mine ? ['sua foto e como você está'] : [], mine?.walk ? ['onde você está no caminho das metas'] : [], sharedHeads(items).length ? ['projetos dos dois'] : [], drsOf(items).length ? ['as drs de vocês'] : []);
   const file = async () => {
     const photos: Record<string, string> = {};
     for (const i of items) if (i.data.photo) { const d = await us.photo(i.data.photo); if (d) photos[i.data.photo] = d; }

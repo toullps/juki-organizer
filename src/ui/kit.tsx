@@ -60,7 +60,7 @@ export function AutoText({ value, onSave, multiline, required, ...p }: { value: 
   useEffect(() => () => flushRef.current(), []);
   const blur = () => { flush(); if (required && !text.trim()) set(saved.current); };
   return multiline
-    ? <textarea id={p.id} placeholder={p.placeholder} aria-label={p['aria-label']} rows={Math.min(12, Math.max(3, text.split('\n').length + 1))} value={text} onChange={(e) => set(e.target.value)} onBlur={blur} />
+    ? <textarea id={p.id} maxLength={p.maxLength} placeholder={p.placeholder} aria-label={p['aria-label']} rows={Math.min(12, Math.max(3, text.split('\n').length + 1))} value={text} onChange={(e) => set(e.target.value)} onBlur={blur} />
     : <input {...p} value={text} onChange={(e) => set(e.target.value)} onBlur={blur} />;
 }
 export function Pick<T extends string | number>({ label, value, options, onPick, clearable, className = '' }: { label: string; value: T | undefined; options: readonly (readonly [T, string])[]; onPick: (v: T | undefined) => void; clearable?: boolean; className?: string }) {
