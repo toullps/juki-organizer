@@ -24,10 +24,9 @@ public sealed class Shell : IDisposable
     private readonly ClockViewModel _clock = new();
     private readonly DispatcherTimer _tick = new();
     private readonly DispatcherTimer _sync = new() { Interval = TimeSpan.FromSeconds(60) };
-    private readonly DispatcherTimer _fullscreenCheck = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer _fullscreen = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly Dictionary<string, DesktopWindow> _windows = [];
     private readonly Native.WinEventProc _foregroundProc;
-    private readonly DispatcherTimer _fullscreenCheck = new() { Interval = TimeSpan.FromSeconds(2) };
     private IntPtr _hook;
     private DockView _dock = null!;
     private MusicCard _music = null!;
@@ -76,7 +75,7 @@ public sealed class Shell : IDisposable
         _day = Tasks.Today;
         _tick.Tick += (_, _) => Tick();
         _sync.Tick += async (_, _) => await Juki.SyncAsync();
-        _fullscreenCheck.Tick += (_, _) => CheckFullscreen();
+        _fullscreen.Tick += (_, _) => CheckFullscreen();
         Juki.Changed += OnJukiChanged;
         Media.Changed += OnMedia;
         SystemEvents.DisplaySettingsChanged += OnDisplays;
@@ -84,8 +83,6 @@ public sealed class Shell : IDisposable
         SystemEvents.TimeChanged += OnTimeChanged;
         NetworkChange.NetworkAvailabilityChanged += OnNetwork;
         SystemParameters.StaticPropertyChanged += OnSystemParameter;
-        _fullscreenCheck.Tick += (_, _) => { if (!Editing) CheckFullscreen(); };
-        _fullscreenCheck.Start();
         _hook = Native.SetWinEventHook(3, 3, IntPtr.Zero, _foregroundProc, 0, 0, 0); // EVENT_SYSTEM_FOREGROUND
 
         if (!Settings.FirstRunDone)
@@ -96,7 +93,7 @@ public sealed class Shell : IDisposable
         ShowWidgets();
         Tick();
         _sync.Start();
-        _fullscreenCheck.Start();
+        _fullscreen.Start();
         _ = Media.StartAsync();
         if (Settings.ChatAlerts) _ = Alerts.StartAsync(ask: false);
         _ = Juki.SyncAsync();
