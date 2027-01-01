@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { findLink } from '../core/link';
 import { makeCtx } from '../core/actions';
+import type { Wanted } from '../core/capas';
 import type { Media, Wish } from '../core/model';
 import { photoOk } from '../core/photo';
 import { keep, keptId, type UsCard } from '../core/us';
@@ -9,6 +10,7 @@ import { useUs, useUsPhoto } from '../app/us';
 import { cloud } from '../data/cloud';
 import { Button, Field, Icon, Sheet, Toggle, type IconName } from '../ui/kit';
 import { shrink } from '../ui/photos';
+import { Capa } from './Capa';
 
 export interface Song { type: 'track' | 'album' | 'artist'; title: string; artist: string; image?: string; link: string }
 const ICON: Record<UsCard['type'], IconName> = { media: 'biblioteca', wish: 'desejo', event: 'agenda', kpop: 'musica', music: 'musica', win: 'pontos' };
@@ -16,10 +18,14 @@ const NAMES: Record<UsCard['type'], string> = { media: 'Da biblioteca', wish: 'U
 /** Capa de fora do app: só a do Spotify. */
 export const coverUrl = (u?: string) => (u && /^https:\/\/(i\.scdn\.co|image-cdn-[a-z]+\.spotifycdn\.com)\//.test(u) ? u : undefined);
 
+export const artistOf = (c: UsCard) => (c.copy as { creator?: string } | undefined)?.creator ?? c.sub?.split(' · ')[1] ?? '';
+/** O que procurar quando a música chegou sem capa, como as mandadas pelo coração. */
+export const wantOf = (c: UsCard): Wanted => ({ kind: c.sub?.startsWith('Álbum') ? 'album' : 'song', title: c.title, artist: artistOf(c) });
+
 export function CardView({ card, photo, local, children }: { card: UsCard; photo?: string; local?: string; children?: ReactNode }) {
   const got = useUsPhoto(local ? undefined : photo), src = local ?? got ?? coverUrl(card.cover);
   const spotify = card.type === 'music' && /^https:\/\/open\.spotify\.com\//.test(card.link ?? '');
-  return <div className="us-card">{src ? <img src={src} alt="" referrerPolicy="no-referrer" /> : <span className="us-pic" aria-hidden="true"><Icon name={ICON[card.type]} scale={2.6} /></span>}
+  return <div className="us-card">{src ? <img src={src} alt="" referrerPolicy="no-referrer" /> : card.type === 'music' && !photo ? <span className="us-art" aria-hidden="true"><Capa want={wantOf(card)} /></span> : <span className="us-pic" aria-hidden="true"><Icon name={ICON[card.type]} scale={2.6} /></span>}
     <div><small>{NAMES[card.type]}</small><b>{card.title}</b>{card.sub && <span>{card.sub}</span>}
       {(card.link || children) && <div className="us-links">{card.link && <a href={card.link} target="_blank" rel="noreferrer noopener">{spotify ? 'Ouvir no Spotify' : 'Abrir'}</a>}{children}</div>}</div></div>;
 }
