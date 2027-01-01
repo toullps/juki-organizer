@@ -29,6 +29,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
       <div className="stack">
         <AutoText className="big" aria-label="Nome" required value={h.name} onSave={(name) => save({ name })} />
         <Field label="Versão mínima" hint="O menor jeito de fazer. Conta igual.">{(x) => <AutoText id={x} placeholder="Ex.: 30 segundos" value={h.minimum ?? ''} onSave={(v) => save({ minimum: v.trim() || undefined })} />}</Field>
+        <Field label="Depois de quê" hint="Junta com algo que você já faz">{(x) => <AutoText id={x} placeholder="Ex.: do café" value={h.after ?? ''} onSave={(v) => save({ after: v.trim() || undefined })} />}</Field>
         <div>
           <h3>{done === 0 ? 'Últimas 4 semanas' : done === 1 ? '1 vez nas últimas 4 semanas' : `${done} vezes nas últimas 4 semanas`}</h3>
           <div className="dots">

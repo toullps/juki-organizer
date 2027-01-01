@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import * as A from '../core/actions';
 import { niceTime, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { blockers, habitCounts, logOf, nextStep, type TaskItem } from '../core/items';
+import { afterText, ago, lastDone } from '../core/daily';
 import type { Freq, Habit, Remind, Rule, Step } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
@@ -19,7 +20,7 @@ export function useTaskActions() {
 }
 /** Cor da etiqueta: sempre a mesma para o mesmo nome. */
 export const tone = (name: string) => `t${[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 5}`;
-export function TaskRow({ item, showDay, star, tag }: { item: TaskItem; showDay?: boolean; star?: boolean; tag?: boolean }) {
+export function TaskRow({ item, showDay, star, tag, last }: { item: TaskItem; showDay?: boolean; star?: boolean; tag?: boolean; last?: boolean }) {
   const db = useDb();
   const ui = useUi();
   const store = useStore();
@@ -28,6 +29,7 @@ export function TaskRow({ item, showDay, star, tag }: { item: TaskItem; showDay?
   const t = item.task;
   const closed = t.status === 'archived' || t.status === 'cancelled';
   const wait = item.done ? undefined : blockers(db, t)[0];
+  const before = last ? lastDone(db, t) : undefined;
   const facts = [
     t.status === 'doing' && !item.done && 'em andamento',
     showDay && item.day && relativeDay(item.day, today),
@@ -36,6 +38,7 @@ export function TaskRow({ item, showDay, star, tag }: { item: TaskItem; showDay?
     t.minutes && `${t.minutes} min`,
     wait && `depois de "${wait.title}"`,
     t.status === 'cancelled' && 'cancelada',
+    before && !item.done && `última vez ${ago(before, today)}`,
   ].filter(Boolean).join(' · ');
   const project = t.projectId ? db.get(t.projectId) : undefined;
   const label = tag ? (project?.kind === 'project' ? project.name : t.area) : undefined;
@@ -48,7 +51,7 @@ export function TaskRow({ item, showDay, star, tag }: { item: TaskItem; showDay?
     </li>
   );
 }
-export const TaskList = ({ items, showDay, star, tag }: { items: TaskItem[]; showDay?: boolean; star?: boolean; tag?: boolean }) => <ul className="rows">{items.map((i) => <TaskRow key={i.key} item={i} showDay={showDay} star={star} tag={tag} />)}</ul>;
+export const TaskList = ({ items, showDay, star, tag, last }: { items: TaskItem[]; showDay?: boolean; star?: boolean; tag?: boolean; last?: boolean }) => <ul className="rows">{items.map((i) => <TaskRow key={i.key} item={i} showDay={showDay} star={star} tag={tag} last={last} />)}</ul>;
 
 export function HabitRow({ habit, date }: { habit: Habit; date: Day }) {
   const db = useDb();
@@ -57,7 +60,8 @@ export function HabitRow({ habit, date }: { habit: Habit; date: Day }) {
   const log = logOf(db, habit.id, date);
   const done = habitCounts(log);
   const amount = log?.amount ?? 0;
-  const facts = log?.level === 'rest' ? 'descanso' : habit.target ? `${amount} de ${habit.target} ${habit.unit ?? ''}` : done ? (log?.level === 'minimum' ? 'versão mínima, conta igual' : '') : habit.minimum ? `${habit.minimum} já conta` : '';
+  const base = log?.level === 'rest' ? 'descanso' : habit.target ? `${amount} de ${habit.target} ${habit.unit ?? ''}` : done ? (log?.level === 'minimum' ? 'versão mínima, conta igual' : '') : habit.minimum ? `${habit.minimum} já conta` : '';
+  const facts = [!done && log?.level !== 'rest' && habit.after && afterText(habit.after), base].filter(Boolean).join(' · ');
   const set = (level: 'none' | 'minimum' | 'full') => store.run((d, c) => A.setHabit(d, c, habit, date, level, habit.target && level === 'full' ? habit.target : undefined), level === 'none' ? 'Desmarcado' : 'Feito! Conta igual');
   return (
     <li className={`row ${done ? 'done' : ''}`}>
