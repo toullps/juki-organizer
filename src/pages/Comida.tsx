@@ -5,13 +5,11 @@ import { amountOf, findFood, goodCode, kcalOf, NUTRI, nutriOf, nutriText, type F
 import { mealNutri, MEALS, mealsOn, mealWords, newMeal, sumKcal, sumNutri, usual } from '../core/meals';
 import { get, type Meal, type MealTime } from '../core/model';
 import { photoOk } from '../core/photo';
-import { doodleOf, plateOf, type DoodleId } from '../core/plate';
+import { doodleOf, type DoodleId } from '../core/plate';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUs } from '../app/us';
 import { AutoText, Button, DateInput, Field, Icon, Pick, Sheet, Toggle } from '../ui/kit';
-import { ImageButton } from '../ui/photos';
 import { Dish, Doodle, flatten, useGoth } from '../ui/plate';
-import { Choose, MontarPrato } from './Prato';
 
 const Scanner = lazy(() => import('./Scanner'));
 /** Pergunta ao servidor do app, que procura no Open Food Facts. */
@@ -96,12 +94,10 @@ function SendMeal({ at, name, list, onClose }: { at: MealTime; name: string; lis
 function Add({ at, day, table, onClose }: { at: MealTime; day: Day; table: Table; onClose: () => void }) {
   const db = useDb();
   const store = useStore();
-  const goth = useGoth();
   const count = useCount();
   const [text, setText] = useState('');
   const [food, setFood] = useState<Food>();
   const [scan, setScan] = useState(false);
-  const [photo, setPhoto] = useState<string>();
   const [web, setWeb] = useState<{ q: string; list?: Food[]; bad?: boolean }>();
   const asked = useRef('');
   const q = text.trim(), here = mealsOn(db, day).filter((m) => m.at === at), again = usual(db, at, day), found = q ? findFood(table, q) : [], more = web?.q === q ? web : undefined;
@@ -114,12 +110,10 @@ function Add({ at, day, table, onClose }: { at: MealTime; day: Day; table: Table
   // Sem contar, tocar na comida já anota: não precisa dizer a quantidade.
   const choose = (f: Food) => (count ? setFood(f) : add(f.name));
   const choice = (f: Food) => <li key={`${f.from}${f.name}`}><button type="button" onClick={() => choose(f)}><Doodle id={doodleOf(f.name)} /><span><b>{f.name}</b>{count && <small>{f.kcal} kcal em 100 g</small>}</span></button></li>;
-  if (photo) return <MontarPrato photo={photo} at={at} onClose={() => setPhoto(undefined)} onDone={(p) => { add(text, p); onClose(); }} />;
   if (scan) return <Code onClose={() => setScan(false)} onFood={(f) => { setScan(false); choose(f); }} />;
   if (food) return <Portion f={food} onClose={() => setFood(undefined)} onAdd={(amount) => { add(food.name, { amount, kcal: kcalOf(food, amount), ...(food.per ? { per: food.per } : {}) }); setFood(undefined); }} />;
   return <Sheet title={MEALS.find(([id]) => id === at)![1]} onClose={onClose}><form className="stack" onSubmit={submit}>
-    <div className="adding"><Dish at={at} names={here.map((m) => m.text).filter(Boolean)} /><div><ImageButton label="Foto do prato" max={1000} onPick={setPhoto} /><Button onClick={() => setScan(true)}><Icon name="codigo" />Código de barras</Button><small>{goth ? 'A foto é recortada e vai para um prato desenhado.' : 'A foto é recortada e vai para um pratinho desenhado.'}</small></div></div>
-    <input aria-label="O que você comeu" placeholder="ou escreva: arroz, café, maçã" autoComplete="off" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} />
+    <div className="adding"><Dish at={at} names={here.map((m) => m.text).filter(Boolean)} /><div><input aria-label="O que você comeu" placeholder="arroz, café, maçã" autoComplete="off" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} /><Button onClick={() => setScan(true)}><Icon name="codigo" />Código de barras</Button></div></div>
     {q && <div className="foods">
       {found.length > 0 && <ul>{found.map(choice)}</ul>}
       {more?.list && (more.list.length ? <><h3>Produtos</h3><ul>{more.list.map(choice)}</ul></> : <p className="fine">Nenhum produto com esse nome.</p>)}
@@ -163,17 +157,15 @@ function Edit({ m, nutri, today, onClose }: { m: Meal; nutri?: Per; today: strin
   const put = (patch: Partial<Meal>, say?: string) => store.run((d) => { const r = get(d, 'meal', m.id); return r ? [{ ...r, ...patch }] : []; }, say);
   // Mudar a quantidade refaz a conta na mesma proporção.
   const resize = (t: string) => { const n = amountOf(t); if (n && m.amount) put({ amount: n, ...(m.kcal !== undefined ? { kcal: Math.round((m.kcal * n) / m.amount) } : {}) }); };
-  const count = useCount(), goth = useGoth(), look = plateOf(m.at, goth, m);
-  const [photo, setPhoto] = useState<string>();
-  if (photo) return <MontarPrato photo={photo} at={m.at} was={m} onClose={() => setPhoto(undefined)} onDone={(p) => { put(p, 'Pratinho guardado'); setPhoto(undefined); }} />;
+  const count = useCount();
   return <Sheet title="O que eu comi" onClose={onClose}><div className="stack">
-    {photoOk(m.image) && <><div className="plating"><Dish at={m.at} of={m} /></div><Choose goth={goth} plate={look.plate} scene={look.scene} setPlate={(plate) => put({ plate, scene: look.scene })} setScene={(scene) => put({ scene, plate: look.plate })} /></>}
+    {photoOk(m.image) && <div className="plating"><Dish at={m.at} of={m} /></div>}
     <Field label="O que foi">{(id) => <AutoText id={id} multiline required={!m.image} value={m.text} onSave={(text) => put({ text: text.trim().slice(0, 500) })} />}</Field>
     {count && <div className="two">{m.amount && <Field label="Quantidade em g">{(id) => <AutoText id={id} inputMode="decimal" required value={String(m.amount).replace('.', ',')} onSave={resize} />}</Field>}
       <Field label="Calorias" hint={m.amount ? undefined : 'Opcional'}>{(id) => <AutoText key={m.kcal} id={id} inputMode="decimal" value={m.kcal === undefined ? '' : String(m.kcal)} onSave={(t) => { const n = amountOf(t, 10_000); if (!t.trim()) put({ kcal: undefined }); else if (n || t.trim() === '0') put({ kcal: Math.round(n ?? 0) }); }} />}</Field></div>}
     {count && nutri && <Nutri v={nutri} />}
     <Field label="Refeição">{() => <Pick label="Refeição" value={m.at} options={MEALS} onPick={(at) => at && put({ at })} />}</Field>
     <Field label="Dia">{(id) => <DateInput id={id} max={today} value={m.date} onPick={(date) => date && date <= today && put({ date })} />}</Field>
-    <div className="actions"><ImageButton label={m.image ? 'Trocar foto' : 'Pôr foto'} max={1000} onPick={setPhoto} />{photoOk(m.image) && !m.cut && <Button onClick={() => setPhoto(m.image)}>Recortar a comida</Button>}{m.image && m.text && <Button kind="text" onClick={() => put({ image: undefined, cut: undefined }, 'Foto retirada')}>Tirar foto</Button>}<Button kind="text" onClick={() => { onClose(); store.run((_, c) => remove(c, m), 'Apagado'); }}>Apagar</Button></div>
+    <div className="actions">{m.image && m.text && <Button kind="text" onClick={() => put({ image: undefined, cut: undefined }, 'Foto retirada')}>Tirar foto</Button>}<Button kind="text" onClick={() => { onClose(); store.run((_, c) => remove(c, m), 'Apagado'); }}>Apagar</Button></div>
   </div></Sheet>;
 }
