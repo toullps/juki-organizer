@@ -113,6 +113,7 @@ public partial class PanelWindow : Window, IDisposable
         Seconds.IsChecked = s.ShowSeconds;
         Magnify.IsChecked = s.DockMagnify;
         Autostart.IsChecked = Startup.Enabled;
+        DefaultFilesBox.IsChecked = s.DefaultFiles;
         LoadWidgets();
         LoadDock();
         ReduceBox.IsChecked = s.ReduceMotion;
@@ -262,6 +263,16 @@ public partial class PanelWindow : Window, IDisposable
     private void OpenData(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo(_shell.DataFolder) { UseShellExecute = true })?.Dispose();
     private void RecoverClick(object sender, RoutedEventArgs e) => _shell.Recover();
     private void EditClick(object sender, RoutedEventArgs e) { WindowState = WindowState.Minimized; _shell.BeginEdit(); }
+    private void DefaultFilesClick(object sender, RoutedEventArgs e)
+    {
+        var wanted = DefaultFilesBox.IsChecked == true;
+        if (DefaultFiles.Apply(wanted, _shell.DataFolder)) _shell.Settings.DefaultFiles = wanted;
+        else MessageBox.Show(this, "O Windows não deixou alterar essa opção.", "Lume");
+        _shell.Save();
+        DefaultFilesBox.IsChecked = _shell.Settings.DefaultFiles;
+    }
+
+    private void HubClick(object sender, RoutedEventArgs e) => _shell.OpenHub("widgets");
     private void AutostartClick(object sender, RoutedEventArgs e) => Startup.Enabled = Autostart.IsChecked == true;
     private void FilterClick(object sender, RoutedEventArgs e) => _list.Filter = Enum.Parse<ListFilter>((string)((Button)sender).Tag);
 

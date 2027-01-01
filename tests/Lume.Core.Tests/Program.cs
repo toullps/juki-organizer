@@ -313,7 +313,7 @@ Test("tempo real: atualiza ao assinar e a cada aviso, e reconecta se cair", () =
 
 Test("temas: texto legível em todos os looks, claro e escuro", () =>
 {
-    Eq("rosa,perola,baunilha,lavanda,ceu,jardim,lago", string.Join(",", Looks.All.Select(l => l.Id)));
+    Eq("rosa,perola,baunilha,lavanda,ceu,jardim,lago,meianoite", string.Join(",", Looks.All.Select(l => l.Id)));
     foreach (var look in Looks.All)
         foreach (var (p, mode) in new[] { (look.Light, "claro"), (look.Dark, "escuro") })
             foreach (var behind in new[] { "#000000", "#FFFFFF" })
@@ -568,6 +568,49 @@ Test("letras: só a duração próxima serve e vídeo longo não é consultado",
     Eq(0, Lyrics.Pick(json, TimeSpan.FromSeconds(140)).Count);
     Eq(false, Lyrics.Worth("Aula", "Canal", TimeSpan.FromMinutes(40)));
     Eq(true, Lyrics.Worth("Faixa", "Artista", TimeSpan.FromMinutes(3)));
+});
+
+Test("widgets: água zera no dia seguinte, hábitos e contagem", () =>
+{
+    var desk = new DeskData();
+    var day = new DateOnly(2026, 12, 31);
+    desk.AddCup(day, 3); desk.AddCup(day, 20);
+    Eq(8, desk.CupsOn(day));
+    Eq(0, desk.CupsOn(day.AddDays(1)));
+    desk.Toggle(desk.Habits[0], day);
+    Eq(1, desk.Habits[0].Days.Count);
+    desk.Toggle(desk.Habits[0], day);
+    Eq(0, desk.Habits[0].Days.Count);
+    Eq(new DateOnly(2026, 12, 28), DeskData.Monday(day));
+    desk.CountdownDate = "2027-01-24";
+    Eq(24, desk.DaysLeft(day)!.Value);
+});
+
+Test("widgets: fase da lua e relógio pontilhado", () =>
+{
+    Eq("Lua nova", Moon.Name(Moon.Phase(new DateTime(2000, 1, 6, 18, 14, 0, DateTimeKind.Utc))));
+    Eq("Lua cheia", Moon.Name(Moon.Phase(new DateTime(2000, 1, 21, 5, 0, 0, DateTimeKind.Utc))));
+    var (dots, width) = DotFont.Layout("11:11");
+    Eq(true, dots.Count > 30 && dots.All(d => d.X < width && d.Y < 7));
+});
+
+Test("widgets: alinhar abre nova coluna quando não cabe", () =>
+{
+    var places = LayoutMath.Columns([(200, 300), (180, 300), (200, 300)], 800);
+    Eq((56d, 52d), places[0]);
+    Eq((56d, 368d), places[1]);
+    Eq((272d, 52d), places[2]);
+});
+
+Test("visuais: um clique sempre aponta para cores e efeito que existem", () =>
+{
+    foreach (var scene in Scenes.All)
+    {
+        Eq(scene.Look, Looks.Find(scene.Look).Id);
+        Eq(true, Scenes.Effects.Any(e => e.Id == scene.Effect));
+    }
+    Eq(Scenes.All[0], Scenes.Next(Scenes.All[^1].Id));
+    Eq(Scenes.All[0], Scenes.Next(""));
 });
 
 Test("ilha: cor da capa mantém o texto legível", () =>

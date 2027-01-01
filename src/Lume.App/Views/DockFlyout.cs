@@ -67,7 +67,7 @@ internal sealed class DockFlyout : DesktopWindow
         Body = _card;
         BindGlass(() => _card);
         ConfigureGlass(settings.Acrylic && !settings.Solid, settings.DarkControls ||
-            Looks.IsDark(settings.ThemeMode, DateTime.Now) || settings.Look == "lago");
+            Looks.IsDark(settings.ThemeMode, DateTime.Now) || Looks.AlwaysDark(settings.Look));
         SizeChanged += (_, _) => Reposition();
         Loaded += (_, _) =>
         {

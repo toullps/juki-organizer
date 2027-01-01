@@ -15,7 +15,7 @@ using Microsoft.Win32;
 namespace Lume.Desktop.Services;
 
 /// <summary>Junta tudo: preferências, tarefas, janelas do desktop, bandeja e temporizadores.</summary>
-public sealed class Shell : IDisposable
+public sealed partial class Shell : IDisposable
 {
     private readonly Application _app;
     private readonly SettingsFile _settingsFile;
@@ -76,8 +76,11 @@ public sealed class Shell : IDisposable
         Motion.UserReduced = Settings.ReduceMotion;
         Motion.Bouncy = Settings.LiquidMotion;
         Settings.Widget(AppSettings.Dock).AlwaysOnTop = Settings.DockMode != "atras";
+        // o programa pode ter mudado de pasta desde a última vez
+        if (Settings.DefaultFiles && !_capturing) DefaultFiles.Apply(true, App.DataFolder);
         BuildWindows();
         _tray = new TrayIcon(this);
+        Clipboard.Enable(Settings.ClipboardHistory);
         _day = Tasks.Today;
         _tick.Tick += (_, _) => Tick();
         _sync.Tick += async (_, _) => await Juki.SyncAsync();
@@ -148,6 +151,7 @@ public sealed class Shell : IDisposable
         Add(AppSettings.Music, _music);
         Add(AppSettings.Dock, _dock);
         Add(AppSettings.TopBar, _topBar);
+        BuildDesk();
         ApplyTheme();
     }
 
@@ -191,6 +195,7 @@ public sealed class Shell : IDisposable
             Place(w);
             w.ApplyZOrder();
         }
+        SyncDesk();
         CheckFullscreen();
     }
 
@@ -228,7 +233,8 @@ public sealed class Shell : IDisposable
         foreach (var (id, _) in _windows)
         {
             var p = Settings.Widget(id);
-            (p.Monitor, p.Visible) = (null, true);
+            p.Monitor = null;
+            if (!DeskIds.Contains(id)) p.Visible = true;
         }
         Save();
         ShowWidgets();
@@ -349,6 +355,7 @@ public sealed class Shell : IDisposable
             if (full && w.IsVisible) w.Hide();
             else if (!full && !w.IsVisible) { w.Reveal(); Place(w); w.ApplyZOrder(); }
         }
+        SyncEffects();
         SyncTaskbar();
     }
 
@@ -365,7 +372,7 @@ public sealed class Shell : IDisposable
     }
 
     // ---------- edição de posição ----------
-    private static readonly string[] Editable = [AppSettings.Clock, AppSettings.Today, AppSettings.Music, AppSettings.Dock];
+    private static readonly string[] Editable = [AppSettings.Clock, AppSettings.Today, AppSettings.Music, AppSettings.Dock, .. DeskIds];
 
     public void BeginEdit()
     {
@@ -493,6 +500,7 @@ public sealed class Shell : IDisposable
         _clock.Update(Settings, now);
         if (Settings.ThemeMode == "auto" && Looks.IsDark("auto", now) != _dark) ApplyTheme();
         _dock.SetClock(now);
+        RefreshDesk(now);
         if (Tasks.Today != _day) { _day = Tasks.Today; Tasks.Refresh(); }
         if (Focus.Tick())
         {
@@ -550,7 +558,7 @@ public sealed class Shell : IDisposable
     {
         _dark = Looks.IsDark(Settings.ThemeMode, DateTime.Now);
         var look = Looks.Find(Settings.Look);
-        var dark = _dark || look.Id == "lago";
+        var dark = _dark || Looks.AlwaysDark(look.Id);
         WriteColors(_app.Resources, dark ? look.Dark : look.Light, dark);
         _files?.ApplyMaterial();
         foreach (var (id, window) in _windows)
@@ -558,7 +566,7 @@ public sealed class Shell : IDisposable
             var controls = id is AppSettings.Dock or AppSettings.TopBar;
             var useDark = dark || (controls && Settings.DarkControls);
             if (controls) WriteColors(window.Resources, useDark ? look.Dark : look.Light, useDark);
-            window.ConfigureGlass(!_capturing && Settings.Acrylic && !Settings.Solid, useDark);
+            window.ConfigureGlass(id != AppSettings.Cat && !_capturing && Settings.Acrylic && !Settings.Solid, useDark);
         }
     }
 
@@ -805,6 +813,12 @@ public sealed class Shell : IDisposable
         Take("2");
         _topBar.ShowTab(4);
         Take("3");
+        foreach (var tab in new[] { 5, 6, 7, 3, 2 })
+        {
+            _topBar.ShowTab(tab);
+            Take("ilha-" + tab);
+        }
+        report.AddRange(PreviewDesk(shot));
         foreach (var section in new[] { "aparencia", "dock", "juki", "avisos" })
         {
             OpenPanel(section);
@@ -832,6 +846,9 @@ public sealed class Shell : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _catClock.Stop();
+        _effects?.Close();
+        Clipboard.Dispose();
         _liveStop.Cancel();
         WatchBar(false);
         _tick.Stop(); _sync.Stop(); _fullscreen.Stop();

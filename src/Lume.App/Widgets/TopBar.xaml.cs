@@ -52,6 +52,7 @@ public partial class TopBar : UserControl
             _close.Stop();
             // não recolhe durante uso por teclado ou com menu aberto
             if (IsMouseOver) return;
+            if (Environment.TickCount64 - _dragging < 600) { _close.Start(); return; }
             if (Mouse.Captured != null) { _close.Start(); return; }
             if (!IsKeyboardFocusWithin || InputManager.Current.MostRecentInputDevice is not KeyboardDevice) Collapse();
         };
@@ -68,6 +69,7 @@ public partial class TopBar : UserControl
         shell.Alerts.Changed += Flash;
         _flashOff.Tick += (_, _) => { _flashOff.Stop(); _flash = null; Update(); };
         ShowAlerts();
+        AttachExtras();
         ShowTab(0);
         Update();
     }
@@ -110,6 +112,7 @@ public partial class TopBar : UserControl
             Update();
             ShowTab(_summaryTab);
         }
+        else if (opening) Fill(_tab);
         Expanded = true;
         if (opening && Pill.Visibility == Visibility.Visible && Pill.ActualWidth > 0) _pill = new Size(Pill.ActualWidth, Pill.ActualHeight);
         Panel.Visibility = Visibility.Visible;
@@ -186,7 +189,7 @@ public partial class TopBar : UserControl
         Player.Update();
 
         FocusTime.Text = f.Active ? Time(f.Remaining) : "25:00";
-        FocusTime.FontSize = FocusTime.Text.Length > 5 ? 24 : 34;
+        FocusTime.Cell = FocusTime.Text.Length > 5 ? 3.6 : 5;
         FocusStatus.Text = f.Finished ? "Acabou o tempo. Continue com +5 min ou encerre." : f.Paused ? "Pausado" : f.Active ? "Focando" : "Escolha quantos minutos.";
         FocusControls.Visibility = f.Active ? Visibility.Visible : Visibility.Collapsed;
         FocusPause.Content = f.Paused ? "Retomar" : "Pausar";
@@ -195,10 +198,10 @@ public partial class TopBar : UserControl
     private void Tab(object sender, RoutedEventArgs e) => ShowTab(int.Parse((string)((Button)sender).Tag));
     public void ShowTab(int index)
     {
-        if (_tab == index || index is < 0 or > 4) return;
+        if (_tab == index || index is < 0 or > 7) return;
         _tab = index;
         var previousHeight = Pages.ActualHeight;
-        var tabs = new[] { TabMusic, TabTasks, TabFocus, TabMore, TabAlerts };
+        var tabs = new[] { TabMusic, TabTasks, TabFocus, TabMore, TabAlerts, TabMixer, TabClip, TabShelf };
         for (var i = 0; i < tabs.Length; i++)
         {
             tabs[i].SetResourceReference(ForegroundProperty, i == index ? "TextBrush" : "Text2Brush");
@@ -206,7 +209,8 @@ public partial class TopBar : UserControl
             else tabs[i].Background = Brushes.Transparent;
         }
         LayoutActions.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
-        var pages = new FrameworkElement[] { MusicPage, TasksPage, FocusPage, MorePage, AlertsPage };
+        var pages = new FrameworkElement[] { MusicPage, TasksPage, FocusPage, MorePage, AlertsPage, MixerPage, ClipPage, ShelfPage };
+        Fill(index);
         for (var i = 0; i < pages.Length; i++)
         {
             if (Expanded && i == index) Motion.Appear(pages[i], 5);
@@ -228,7 +232,7 @@ public partial class TopBar : UserControl
         _cover = cover;
         AlbumWash.Background = null;
         if (!enabled || cover is not BitmapSource bitmap || bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0) return;
-        var dark = _shell.Settings.DarkControls || Looks.IsDark(_shell.Settings.ThemeMode, DateTime.Now) || _shell.Settings.Look == "lago";
+        var dark = _shell.Settings.DarkControls || Looks.IsDark(_shell.Settings.ThemeMode, DateTime.Now) || Looks.AlwaysDark(_shell.Settings.Look);
         var tint = (Color)ColorConverter.ConvertFromString(Tint(bitmap, dark));
         AlbumWash.Background = new LinearGradientBrush(Color.FromArgb(0x30, tint.R, tint.G, tint.B), Color.FromArgb(0xF2, tint.R, tint.G, tint.B), 90);
     }

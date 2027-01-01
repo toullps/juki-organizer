@@ -32,6 +32,25 @@ public static class LayoutMath
         return new Box(x, y, w, h);
     }
 
+    /// <summary>Empilha widgets em colunas, a partir da direita. Devolve o recuo da direita e do topo de cada um.</summary>
+    public static List<(double Right, double Top)> Columns(IReadOnlyList<(double W, double H)> sizes, double height, double margin = 56, double top = 52, double gap = 16)
+    {
+        var result = new List<(double, double)>();
+        double right = margin, y = top, column = 0;
+        foreach (var (w, h) in sizes)
+        {
+            if (y > top && y + h > height - 100)
+            {
+                right += column + gap;
+                (y, column) = (top, 0);
+            }
+            result.Add((right, y));
+            y += h + gap;
+            column = Math.Max(column, w);
+        }
+        return result;
+    }
+
     /// <summary>Converte um retângulo arrastado de volta para âncora + deslocamento.</summary>
     public static void Capture(Placement p, Box box, IReadOnlyList<MonitorArea> monitors)
     {

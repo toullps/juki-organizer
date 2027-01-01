@@ -43,7 +43,7 @@
     <TextBlock x:Name="Status" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Text2Brush}" FontSize="12" Margin="8,7" AutomationProperties.LiveSetting="Polite"/>
    </Border>
    <Grid>
-   <ListBox x:Name="Tiles" Visibility="Collapsed" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="TileClick" ScrollViewer.ScrollChanged="OnScroll" AutomationProperties.Name="Grade de arquivos">
+   <ListBox x:Name="Tiles" SelectionMode="Extended" Visibility="Collapsed" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" MouseDoubleClick="TileClick" ScrollViewer.ScrollChanged="OnScroll" AutomationProperties.Name="Grade de arquivos">
     <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
     <ListBox.ItemContainerStyle>
      <Style TargetType="ListBoxItem">
@@ -77,7 +77,7 @@
    </ListBox>
    <DataGrid x:Name="Items" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
      GridLinesVisibility="None" BorderThickness="0" RowHeight="35" Background="Transparent"
-     SelectionMode="Single" SelectionUnit="FullRow" EnableRowVirtualization="True" CanUserReorderColumns="False"
+     SelectionMode="Extended" SelectionUnit="FullRow" EnableRowVirtualization="True" CanUserReorderColumns="False"
      VirtualizingPanel.VirtualizationMode="Recycling" MouseDoubleClick="DoubleClick" AutomationProperties.Name="Itens da pasta">
     <DataGrid.Columns>
      <DataGridTemplateColumn Header="Nome" SortMemberPath="Name" Width="*" MinWidth="115">

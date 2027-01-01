@@ -92,7 +92,7 @@ public partial class FilesWindow : Window
         if (handle == 0) return;
         var settings = _shell.Settings;
         var look = Looks.Find(settings.Look);
-        var dark = look.Id == "lago" || Looks.IsDark(settings.ThemeMode, DateTime.Now);
+        var dark = Looks.AlwaysDark(look.Id) || Looks.IsDark(settings.ThemeMode, DateTime.Now);
         var high = SystemParameters.HighContrast;
         var solid = settings.Solid || high;
         var acrylic = GlassHost.SetBackdrop(handle, dark, !solid && settings.Acrylic && GlassHost.CanBlur);
@@ -391,6 +391,8 @@ public partial class FilesWindow : Window
     private void Keys(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        // dentro de uma caixa de texto, copiar, colar e apagar são do próprio texto
+        if (Keyboard.FocusedElement is not TextBox && Active.Command(key, Keyboard.Modifiers)) { e.Handled = true; return; }
         if (Keyboard.Modifiers == ModifierKeys.Control && key == Key.T) NewTab(this, e);
         else if (Keyboard.Modifiers == ModifierKeys.Control && key == Key.W) CloseTab(_page);
         else if (Keyboard.Modifiers == ModifierKeys.Control && key == Key.Tab)

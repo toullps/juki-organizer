@@ -19,6 +19,8 @@ public static class Looks
 
     private static readonly Palette Lago = new("#D618232F", "#18232F", "#22FFFFFF", "#2BFFFFFF", "#F7FAFC", "#CDDAE5", "#FFC1AA", "#2A1B16", "#2EFFFFFF");
 
+    private static readonly Palette Noite = new("#E6141A36", "#141A36", "#24AFC0FF", "#30AFC0FF", "#F4F6FF", "#C3CBEA", "#A9BBFF", "#10153A", "#33AFC0FF");
+
     public static readonly IReadOnlyList<Look> All =
     [
         new("rosa", "Rosinha", Light("F8ECEF", "F4EEEF", "322F2F", "5F5A5B", "7F535D", "F5DDE3", "EFD1D9"), Dark("232121", "282626", "ECE7E5", "B8AEAC", "D3AAB4", "383132", "2C171E")),
@@ -28,7 +30,10 @@ public static class Looks
         new("ceu", "Céu", Light("E9F1F7", "ECF0F4", "2E3032", "585B5F", "47647C", "D7E6F4", "CADDEE"), Dark("212223", "262728", "E5E9EC", "ABB1B7", "A0BAD2", "2F3438", "11202D")),
         new("jardim", "Jardim", Light("EBF2EC", "EDF1ED", "2F302F", "585B59", "4C6651", "DAE9DD", "CEE0D1"), Dark("212221", "262726", "E6E9E6", "ADB2AD", "A5BEAA", "303431", "142217")),
         new("lago", "Lago", Lago, Lago),
+        new("meianoite", "Meia-noite", Noite, Noite),
     ];
+
+    public static bool AlwaysDark(string id) => id is "lago" or "meianoite";
 
     public static Look Find(string? id) => All.FirstOrDefault(l => l.Id == id) ?? All[0];
 

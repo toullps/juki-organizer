@@ -29,6 +29,8 @@ public sealed class DockEntry
 
 public sealed class AppSettings
 {
+    public const string Dots = "pontos", Habits = "habitos", Water = "agua", MoonCard = "lua",
+        Countdown = "contagem", Photos = "fotos", NoteCard = "nota", Cat = "gato";
     public const string Clock = "relogio", Today = "hoje", Dock = "dock", TopBar = "faixa", Music = "musica";
 
     public int Schema { get; set; } = 1;
@@ -60,6 +62,21 @@ public sealed class AppSettings
     public bool ChatAlerts { get; set; }
     /// <summary>Buscar letras sincronizadas (envia faixa e artista ao LRCLIB).</summary>
     public bool Lyrics { get; set; } = true;
+    /// <summary>Histórico do que foi copiado, só na memória. Desligado até a pessoa ligar.</summary>
+    public bool ClipboardHistory { get; set; }
+    /// <summary>Arquivos deixados na prateleira da ilha (só os caminhos).</summary>
+    public List<string> Shelf { get; set; } = [];
+    public string Scene { get; set; } = "";
+    /// <summary>"nenhum", "chuva", "neve", "vagalumes" ou "estrelas".</summary>
+    public string Effect { get; set; } = "nenhum";
+    /// <summary>Papel de parede que havia antes do Lume trocar.</summary>
+    public string? PreviousWallpaper { get; set; }
+    /// <summary>Abrir pastas e Win+E no Arquivos do Lume.</summary>
+    public bool DefaultFiles { get; set; }
+    public string CatColor { get; set; } = "preto";
+    /// <summary>"olha", "passeia" ou "soneca".</summary>
+    public string CatMode { get; set; } = "olha";
+    public int CatSize { get; set; } = 1;
     public string LastSection { get; set; } = "aparencia";
     public List<string> FileFavorites { get; set; } = [];
     public List<DockEntry> DockItems { get; set; } = [];
@@ -72,6 +89,14 @@ public sealed class AppSettings
         [Dock] = new() { H = HAlign.Center, V = VAlign.Bottom, Y = 16 },
         [Music] = new() { H = right ? HAlign.Right : HAlign.Left, X = 56, Y = 490 },
         [TopBar] = new() { H = HAlign.Center, Y = 0, AlwaysOnTop = true },
+        [Dots] = new() { H = HAlign.Left, X = 360, Y = 52, Visible = false },
+        [Habits] = new() { H = HAlign.Left, X = 360, Y = 250, Visible = false },
+        [Photos] = new() { H = HAlign.Right, X = 56, Y = 52, Visible = false },
+        [MoonCard] = new() { H = HAlign.Right, X = 232, Y = 300, Visible = false },
+        [Countdown] = new() { H = HAlign.Right, X = 56, Y = 300, Visible = false },
+        [Water] = new() { H = HAlign.Right, X = 56, Y = 500, Visible = false },
+        [NoteCard] = new() { H = HAlign.Right, X = 232, Y = 500, Visible = false },
+        [Cat] = new() { H = HAlign.Center, V = VAlign.Bottom, X = 240, Y = 76, Visible = false, AlwaysOnTop = true },
     };
 
     public Placement Widget(string id)

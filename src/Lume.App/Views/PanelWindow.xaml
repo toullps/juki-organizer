@@ -47,6 +47,7 @@
         <StackPanel x:Name="widgets" MinWidth="420">
           <TextBlock Text="Widgets" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,14"/>
           <StackPanel x:Name="WidgetList"/>
+          <Button Content="Mais widgets (Central do Lume)" HorizontalAlignment="Left" Margin="0,12,0,0" Click="HubClick"/>
           <Button Content="Editar posição no desktop" Style="{DynamicResource Primary}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="EditClick"/>
         </StackPanel>
 
@@ -128,6 +129,9 @@
         <StackPanel x:Name="ajustes" MinWidth="360">
           <TextBlock Text="Ajustes" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,14"/>
           <CheckBox x:Name="Autostart" Content="Iniciar com o Windows" Click="AutostartClick"/>
+          <CheckBox x:Name="DefaultFilesBox" Content="Abrir pastas no Arquivos do Lume (inclui Win+E)" Click="DefaultFilesClick" Margin="0,12,0,4"/>
+          <TextBlock TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" FontSize="12" Margin="0,0,0,6" Foreground="{DynamicResource Text2Brush}"
+                     Text="Vale só para a sua conta e desliga aqui mesmo. As janelas de abrir e salvar e alguns programas continuam usando o Explorador. Antes de mover ou apagar o Lume, desmarque; se ele já não abrir, execute restaurar-explorador.cmd na pasta de dados."/>
           <WrapPanel Margin="0,10">
             <Button Content="Recuperar janelas" Click="RecoverClick"/>
             <Button Content="Abrir pasta de dados" Click="OpenData"/>

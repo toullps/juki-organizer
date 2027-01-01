@@ -31,6 +31,7 @@ public sealed class TrayIcon : IDisposable
         menu.Items.Add("Mostrar ou ocultar widgets", null, (_, _) => shell.ToggleWidgets());
         menu.Items.Add("Editar posição", null, (_, _) => shell.BeginEdit());
         menu.Items.Add("Abrir faixa superior", null, (_, _) => shell.OpenTopBar());
+        menu.Items.Add("Central do Lume", null, (_, _) => shell.OpenHub());
         menu.Items.Add("Configurações", null, (_, _) => shell.OpenPanel());
         menu.Items.Add("Recuperar janelas", null, (_, _) => shell.Recover());
         menu.Items.Add(new Forms.ToolStripSeparator());

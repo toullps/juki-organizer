@@ -43,6 +43,7 @@ public partial class FilesPane : UserControl
             TileWidth = FilesLayout.TileWidth(Tiles.ActualWidth, SystemParameters.VerticalScrollBarWidth);
         };
         Display();
+        InitializeOperations();
     }
 
     public void SetActive(bool active)
@@ -75,6 +76,8 @@ public partial class FilesPane : UserControl
     {
         _version++;
         Navigation.Cancel();
+        _watcher?.Dispose();
+        _watcher = null;
     }
 
     private static ScrollViewer? Scroller(DependencyObject element)
@@ -135,6 +138,7 @@ public partial class FilesPane : UserControl
             if (changedView && Selected != null) ScrollToSelection();
             else Scroller(Listing)?.ScrollToVerticalOffset(changedView ? 0 : visit?.Offset ?? 0);
         }
+        Watch();
         Changed?.Invoke(this);
     }
 
@@ -154,7 +158,8 @@ public partial class FilesPane : UserControl
             0 => Filter.Trim().Length == 0 ? "Esta pasta está vazia." : "Nenhum nome encontrado nesta pasta.",
             1 => "1 item", var n => $"{n:N0} itens"
         };
-        if (Selected is { } row) Status.Text += "   |   1 selecionado" + (row.Folder ? "" : $"   |   {row.Size}");
+        if (SelectedRows.Count > 1) Status.Text += $"   |   {SelectedRows.Count} selecionados";
+        else if (Selected is { } row) Status.Text += "   |   1 selecionado" + (row.Folder ? "" : $"   |   {row.Size}");
     }
 
     public void OpenSelected()
@@ -178,7 +183,11 @@ public partial class FilesPane : UserControl
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         { Status.Text = "O item não está mais disponível."; }
     }
-    public void OpenExplorer() { if (Here != null) Launch(Here); }
+    public void OpenExplorer()
+    {
+        // chama o explorer.exe direto: com o Lume como padrão, abrir a pasta voltaria para cá
+        if (Here != null) Safely(() => System.Diagnostics.Process.Start("explorer.exe", $"\"{Here}\"")?.Dispose());
+    }
     private void Open(FileRow row) { if (row.Folder) Navigate(row.FullName); else Launch(row.FullName); }
     private void DoubleClick(object sender, MouseButtonEventArgs e)
     {

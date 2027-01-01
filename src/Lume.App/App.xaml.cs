@@ -28,10 +28,24 @@ public partial class App : Application
             return;
         }
         if (e.Args is ["--vigia", var pid, var data]) { Taskbar.Watch(int.Parse(pid), data); Shutdown(); return; }
+        var open = e.Args is ["--abrir", ..];
+        var target = e.Args is ["--abrir", var raw] ? FolderArgument(raw) : null;
         // Uma instância só: abrir de novo traz o painel existente.
         _mutex = new Mutex(true, $@"Local\{Branding.DataFolder}", out var first);
         _show = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{Branding.DataFolder}.Painel");
-        if (!first) { _show.Set(); Shutdown(); return; }
+        var openRequest = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{Branding.DataFolder}.Abrir");
+        var requestFile = Path.Combine(DataFolder, "abrir.txt");
+        if (!first)
+        {
+            if (open)
+            {
+                try { Directory.CreateDirectory(DataFolder); File.WriteAllText(requestFile, target ?? ""); openRequest.Set(); }
+                catch (IOException) { }
+            }
+            else _show.Set();
+            Shutdown();
+            return;
+        }
 
         // A barra do Windows volta se o Lume cair ou a sessão acabar.
         Taskbar.Restore(DataFolder);
@@ -58,6 +72,24 @@ public partial class App : Application
         }
         var waiter = new Thread(() => { while (_show.WaitOne()) Dispatcher.BeginInvoke(() => _shell?.OpenPanel()); }) { IsBackground = true };
         waiter.Start();
+        new Thread(() =>
+        {
+            while (openRequest.WaitOne())
+                Dispatcher.BeginInvoke(() =>
+                {
+                    try { var path = File.ReadAllText(requestFile); _shell?.OpenFiles(path.Length > 0 ? path : null); }
+                    catch (IOException) { _shell?.OpenFiles(); }
+                });
+        }) { IsBackground = true }.Start();
+        if (open) _shell.OpenFiles(target);
+    }
+
+    /// <summary>O Windows passa "C:\" entre aspas, e a barra final acaba virando uma aspa.</summary>
+    private static string? FolderArgument(string raw)
+    {
+        var path = raw.TrimEnd('"');
+        if (path.Length == 2 && path[1] == ':') path += "\\";
+        return Path.IsPathFullyQualified(path) ? path : null;
     }
 
     private static string? _dataOverride;
