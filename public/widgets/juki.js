@@ -9,8 +9,8 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
   const load = (n, or) => { try { return fm.fileExists(file(n)) ? JSON.parse(fm.readString(file(n))) : or; } catch (e) { return or; } };
   const keep = (n, v) => { try { fm.writeString(file(n), JSON.stringify(v)); } catch (e) { /* sem espaço: segue sem guardar */ } };
   const state = load('estado', {});
-  const NAMES = { agora: 'Uma coisa agora', cuidados: 'Cuidados', habitos: 'Hábitos', agua: 'Água', hoje: 'Hoje', semana: 'Semana', kpop: 'K-pop', dinheiro: 'Dinheiro', conferir: 'Para conferir', desejo: 'Um desejo', continuar: 'Continuar', recado: 'Recado', frase: 'Frase', foto: 'Foto', us: 'us', plano: 'Próximo plano' };
-  const PAGE = { cuidados: '/habitos', habitos: '/habitos', agua: '/habitos', hoje: '/', agora: '/', semana: '/agenda', kpop: '/kpop', dinheiro: '/dinheiro', conferir: '/dinheiro', desejo: '/wishlist', continuar: '/biblioteca', us: '/us', plano: '/us/planos' };
+  const NAMES = { agora: 'Uma coisa agora', cuidados: 'Cuidados', habitos: 'Hábitos', agua: 'Água', hoje: 'Hoje', casa: 'Casa', semana: 'Semana', kpop: 'K-pop', dinheiro: 'Dinheiro', conferir: 'Para conferir', desejo: 'Um desejo', continuar: 'Continuar', recado: 'Recado', frase: 'Frase', foto: 'Foto', us: 'us', plano: 'Próximo plano' };
+  const PAGE = { cuidados: '/habitos', habitos: '/habitos', agua: '/habitos', hoje: '/', agora: '/', casa: '/casa', semana: '/agenda', kpop: '/kpop', dinheiro: '/dinheiro', conferir: '/dinheiro', desejo: '/wishlist', continuar: '/biblioteca', us: '/us', plano: '/us/planos' };
 
   /* ---------- conversa com o pearl ---------- */
   const ask = async (body, image) => {
@@ -219,6 +219,8 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
     },
     /** Em Parameter, "hábitos" mostra os primeiros; "hábitos skincare, ler" mostra os escolhidos. */
     habitos(w, b, k, f, names) {
+      // A água tem contas em mL e cartão próprio: pedir só ela em "hábitos" abre a garrafinha.
+      if (names.length === 1 && /^((beber|tomar) )?agua$/.test(names[0]) && !(b.meters || []).some((h) => flat(h.name).includes(names[0]))) return VIEWS.agua(w, b, k, f === 'large' ? 'medium' : f);
       if (!b.meters) { head(w, k, 'cuidado', 'hábitos'); return nothing(w, k, 'Não consegui ler os hábitos agora.'); }
       const wanted = names.map((n) => b.meters.find((h) => flat(h.name).includes(n))).filter((h, i, l) => h && l.indexOf(h) === i);
       const list = (wanted.length ? wanted : b.meters).slice(0, f === 'small' ? 1 : f === 'medium' ? 2 : 4);
@@ -275,6 +277,22 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
       if (!b.tasks.length) nothing(w, k, none, 'xicara'); else b.tasks.slice(0, b.care.length ? 5 : 8).forEach((x, i) => { if (i) rule(w, k, inner); task(w, x, k, b, { width: inner, h: 30 }); });
       w.addSpacer();
       if (b.care.length) rounds(w, b.care.slice(0, 5), k, { b, width: inner, per: Math.min(5, Math.max(4, b.care.length)), size: 42 });
+      return undefined;
+    },
+    /** O que a casa pede hoje, com o cômodo de cada coisa. Sem nada para hoje, mostra o que vem depois, sem cobrar. */
+    casa(w, b, k, f) {
+      const h = b.house || { items: [], left: 0, shining: 0 }, small = f === 'small', now = h.items.filter((x) => x.now), list = (now.length && f !== 'large' ? now : h.items).slice(0, small ? 2 : f === 'large' ? 6 : slim ? 2 : 3);
+      head(w, k, 'casa', 'casa', small || !h.shining ? '' : `${h.shining} ${h.shining === 1 ? 'cômodo brilhando' : 'cômodos brilhando'}`);
+      if (!now.length) { text(w, h.items.length ? 'Nada para hoje. Se quiser:' : 'A casa não pede nada.', 11, k.soft, { lines: 2 }); w.addSpacer(4); }
+      if (small && list.length && !state.direct) w.url = runUrl({ o: 'menu', de: 'casa' });
+      list.forEach((x, i) => {
+        if (i && !small) rule(w, k, inner);
+        const width = small ? half : inner, s = row(w, { gap: 8 }); s.size = new Size(width, small ? 36 : 34);
+        const c = box(s, 16, 16, 5); c.borderWidth = 1.5; c.borderColor = k.edge;
+        const t = row(s, { down: true, gap: 0 }); text(t, x.title, small ? 12 : 13, k.ink); text(t, [x.room, now.length && !x.now ? 'pode ser depois' : x.time].filter(Boolean).join(', '), 10, k.soft); s.addSpacer();
+        if (!small || state.direct) tap(s, `Feito: ${x.title}`, { o: 'feito', id: x.key });
+      });
+      w.addSpacer();
       return undefined;
     },
     semana(w, b, k, f) {
@@ -394,7 +412,7 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
   const flat = (t) => String(t || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   /** "hábitos skincare, ler" e "hábito: skincare" valem igual. */
   const namesOf = (t) => { const m = flat(t).match(/^habitos?\b[\s:,]*(.+)$/); return m ? m[1].split(/\s*,\s*/).filter(Boolean) : []; };
-  const kindOf = (t) => { const s = flat(t); if (/^habitos?\b/.test(s)) return 'habitos'; return s === 'teste' || s === 'anotar' ? s : NAMES[s] ? s : Object.keys(NAMES).find((n) => s && NAMES[n].toLowerCase().includes(s)) || 'agora'; };
+  const kindOf = (t) => { const s = flat(t); if (/^habitos?\b/.test(s)) return 'habitos'; return s === 'teste' || s === 'anotar' ? s : NAMES[s] ? s : Object.keys(NAMES).find((n) => s && flat(NAMES[n]).includes(s)) || 'agora'; };
 
   /* ---------- quando roda ---------- */
   if (config.runsInWidget || config.runsInAccessoryWidget) {
@@ -417,7 +435,7 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
       const b = await board();
       if (!b) return await tell(trouble);
       const x = fresh(b)[0], g = b.bank.first;
-      what = q.de === 'agua' ? await pick('Água', b.water ? `${b.water.now} de ${b.water.of}` : '', [250, 500, 750].map((n) => [`Mais ${n} mL`, { o: 'agua', ml: String(n) }])) : q.de === 'habitos' ? await pick('Hábitos', '', (b.meters || b.care).map((h) => [`${h.done ? '✓ ' : ''}${h.name}`, { o: 'cuidado', id: h.id, virar: '1' }])) : q.de === 'cuidados' ? await pick('Cuidados', '', b.care.map((h) => [`${h.done ? '✓ ' : ''}${h.name}`, { o: 'cuidado', id: h.id, virar: '1' }]))
+      what = q.de === 'agua' ? await pick('Água', b.water ? `${b.water.now} de ${b.water.of}` : '', [250, 500, 750].map((n) => [`Mais ${n} mL`, { o: 'agua', ml: String(n) }])) : q.de === 'habitos' ? await pick('Hábitos', '', (b.meters || b.care).map((h) => [`${h.done ? '✓ ' : ''}${h.name}`, { o: 'cuidado', id: h.id, virar: '1' }])) : q.de === 'casa' ? await pick('Casa', '', ((b.house || {}).items || []).map((x) => [`${x.title}, ${x.room}`, { o: 'feito', id: x.key }])) : q.de === 'cuidados' ? await pick('Cuidados', '', b.care.map((h) => [`${h.done ? '✓ ' : ''}${h.name}`, { o: 'cuidado', id: h.id, virar: '1' }]))
         : q.de === 'conferir' ? g && (await pick(g.title, g.value, [['Está certo', { o: 'ok', id: g.id }]]))
           : x && (await pick(x.title, x.step || '', [['Feito', { o: 'feito', id: x.key }], ['Outra', { o: 'outra', id: x.key }]]));
       if (!what) return Script.complete();
@@ -432,7 +450,7 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
     }
     const kind = await pick('pearl', 'Escolha um cartão para ver como fica. Na tela de início, escreva o nome dele em Parameter.', [...Object.entries(NAMES).map(([id, n]) => [n, id]), ['Conferir a ligação', 'ligacao']]);
     if (kind === 'ligacao') { const b = await board(); await tell(b && !trouble ? `Tudo certo. Hoje é ${b.today}.` : trouble); } else if (kind) {
-      const sizes = ['hoje', 'cuidados', 'habitos', 'semana', 'kpop'].includes(kind) ? [['Pequeno', 'small'], ['Médio', 'medium'], ['Grande', 'large']] : ['us', 'agora', 'agua'].includes(kind) ? [['Pequeno', 'small'], ['Médio', 'medium']] : undefined, f = sizes ? await pick(NAMES[kind], 'Qual tamanho?', sizes) : 'small'; if (!f) return Script.complete(); const w = await draw(kind, f, await board());
+      const sizes = ['hoje', 'casa', 'cuidados', 'habitos', 'semana', 'kpop'].includes(kind) ? [['Pequeno', 'small'], ['Médio', 'medium'], ['Grande', 'large']] : ['us', 'agora', 'agua'].includes(kind) ? [['Pequeno', 'small'], ['Médio', 'medium']] : undefined, f = sizes ? await pick(NAMES[kind], 'Qual tamanho?', sizes) : 'small'; if (!f) return Script.complete(); const w = await draw(kind, f, await board());
       await (f === 'large' ? w.presentLarge() : f === 'medium' ? w.presentMedium() : w.presentSmall());
     }
   } catch (e) { await tell(String(e.message || e)); }

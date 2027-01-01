@@ -49,9 +49,9 @@ public class Setup extends Activity {
         final Button go = Ui.button(box, "Ligar", true); final TextView say = Ui.note(box, "");
         go.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             final String k = key.getText().toString().replaceAll("(?i)^\\s*bearer\\s+", "").replaceAll("\\s", ""), at = site.getText().toString().trim().replaceAll("/+$", "");
-            if (!k.matches("juki_[0-9a-f]{48}")) { say.setText("Essa chave parece incompleta. Copie de novo no site."); return; }
-            if (!at.matches("https://[A-Za-z0-9.-]+")) { say.setText("O endereço precisa começar com https://"); return; }
-            go.setEnabled(false); say.setText("Conferindo");
+            if (!k.matches("juki_[0-9a-f]{48}")) { say.setText(Widgets.low("Essa chave parece incompleta. Copie de novo no site.")); return; }
+            if (!at.matches("https://[A-Za-z0-9.-]+")) { say.setText(Widgets.low("O endereço precisa começar com https://")); return; }
+            go.setEnabled(false); say.setText(Widgets.low("Conferindo"));
             new Thread(new Runnable() { @Override public void run() {
                 s.connect(k, at); String problem = null;
                 try {
@@ -60,7 +60,7 @@ public class Setup extends Activity {
                 } catch (IOException e) { problem = "Sem internet agora."; } catch (JSONException e) { problem = "Esse endereço não é o do pearl."; }
                 if (problem != null) s.connect("", at);
                 final String bad = problem;
-                runOnUiThread(new Runnable() { @Override public void run() { if (isDestroyed()) return; if (bad != null) { say.setText(bad); go.setEnabled(true); } else { Sync.soon(Setup.this); Widgets.draw(Setup.this); show(); } } });
+                runOnUiThread(new Runnable() { @Override public void run() { if (isDestroyed()) return; if (bad != null) { say.setText(Widgets.low(bad)); go.setEnabled(true); } else { Sync.soon(Setup.this); Widgets.draw(Setup.this); show(); } } });
             } }).start();
         } });
     }

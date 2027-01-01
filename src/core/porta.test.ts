@@ -113,3 +113,18 @@ describe('a porta', () => {
   });
   it('agenda com chave errada', async () => { bank(() => ({ code: '28000' }), 400); expect((await agenda({ params: { chave: 'x.ics' } })).status).toBe(401); });
 });
+
+describe('casa, semana e turnê nos cartões', () => {
+  it('a casa mostra o cômodo, e a rotina de todo dia só aparece em hoje', () => {
+    const daily = newTask(c, 'Lavar a louça', { id: 'd', date: '2027-01-01', time: '20:00', area: 'Casa', rule: { freq: 'day', every: 1 } }), once = newTask(c, 'Consertar o portão', { id: 'o', date: '2027-01-04', area: 'Casa' });
+    const b = P.board(db(daily, once), c, SP, false, null);
+    expect(b.house.items[0]).toMatchObject({ key: 'd@2027-01-02', room: 'Cozinha', now: true, time: '20h' });
+    expect(b.house).toMatchObject({ left: 1 });
+    expect(b.house.items.find((x) => x.key === 'o')).toMatchObject({ now: false, room: 'Entrada' });
+    expect(b.week.map((d) => d.items.map((x) => x.id))).toEqual([['d@2027-01-02'], [], ['o'], [], [], [], []]);
+  });
+  it('uma turnê ocupa uma linha', () => {
+    const k = P.board(new Map(), c, SP, false, null).kpop.map((x) => `${x.who}|${x.name.split(',')[0]}`);
+    expect(new Set(k).size).toBe(k.length);
+  });
+});

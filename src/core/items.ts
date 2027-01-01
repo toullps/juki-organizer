@@ -128,6 +128,7 @@ export function leaveAt(e: Pick<CalEvent, 'time' | 'travel'>): string | undefine
 }
 export const deadlinesOn = (db: Db, day: Day): Task[] => all(db, 'task').filter((t) => isLive(t) && t.deadline === day && t.date !== day);
 export const projectDeadlinesOn = (db: Db, day: Day) => all(db, 'project').filter((p) => (p.status === 'open' || p.status === 'paused') && p.deadline === day);
+export const goalDeadlinesOn = (db: Db, day: Day) => all(db, 'goal').filter((g) => (g.status === 'open' || g.status === 'paused') && g.deadline === day);
 export function nextEvent(db: Db, today: Day, time: string, horizon = 60): { event: CalEvent; day: Day } | undefined {
   for (let i = 0; i <= horizon; i++) {
     const day = addDays(today, i);

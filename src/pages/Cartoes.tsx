@@ -7,7 +7,8 @@ import { parseCapture } from '../core/capture';
 import { addDays, addMonths, daysBetween, longDay, MONTHS, monthStart, niceTime, range, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { goalProgress } from '../core/goals';
 import { counted, deadlinesOn, eventsOn, habitCounts, habitsOn, itemsOn, leaveAt, logOf, nextEvent, projectDeadlinesOn, projectProgress } from '../core/items';
-import { kpopItems, upcoming } from '../core/kpop';
+import { houseOf, turnIn } from '../core/house';
+import { kpopItems, tours, upcoming } from '../core/kpop';
 import { active, where } from '../core/library';
 import { brl, nextDue, overview } from '../core/money';
 import { all, type Energy, type Habit, type Mode, type Widget, type WidgetType } from '../core/model';
@@ -133,8 +134,14 @@ function Wishes() {
 function KpopNext() {
   const db = useDb();
   const { today } = useNow();
-  const list = upcoming(kpopItems(db), today).slice(0, 3);
+  const list = tours(upcoming(kpopItems(db), today)).slice(0, 3).map((t) => t.item);
   return <><Head title="K-pop"><More to="/kpop" /></Head>{list.length ? <ul className="rows">{list.map((i) => <KpopRow key={i.id} item={i} />)}</ul> : <p className="fine">Nenhuma data por enquanto.</p>}</>;
+}
+function House() {
+  const db = useDb();
+  const { today } = useNow();
+  const list = houseOf(db, today).filter((r) => r.today).map((r) => turnIn(db, r)).filter((i) => !!i).slice(0, 3);
+  return <><Head title="Casa"><More to="/casa" /></Head>{list.length ? <TaskList items={list} /> : <p className="fine">A casa não pede nada hoje.</p>}</>;
 }
 function MoneyLeft() {
   const db = useDb();
@@ -187,7 +194,7 @@ function Timer() {
 }
 
 const VIEWS: Record<WidgetType, (p: Props) => ReactNode> = {
-  start: ({ now }) => <Spot key={now.minutes ?? 0} {...now} />, today: Today, care: Care, water: () => <Water home />, calendar: Calendar, next: Next, projects: Projects, goals: Goals, media: Library, wish: Wishes, money: MoneyLeft, kpop: KpopNext,
+  start: ({ now }) => <Spot key={now.minutes ?? 0} {...now} />, today: Today, care: Care, water: () => <Water home />, calendar: Calendar, next: Next, projects: Projects, goals: Goals, media: Library, wish: Wishes, money: MoneyLeft, kpop: KpopNext, house: House,
   memo: Memo, photo: Photo, quote: Quote, clock: Clock, count: Count, links: Links, timer: Timer, sticker: ({ w }) => <Pixel name={w.sticker} />,
 };
 export function Body(p: Props) { const View = VIEWS[p.w.type]; return <View {...p} />; }

@@ -22,9 +22,9 @@ import org.json.JSONObject;
 /** Os cartões da tela de início. Todos desenham a mesma resposta guardada; nenhum calcula nada aqui. */
 public abstract class Widgets extends AppWidgetProvider {
     public static class Today extends Widgets { } public static class Now extends Widgets { } public static class Care extends Widgets { } public static class Us extends Widgets { }
-    public static class Plan extends Widgets { } public static class Kpop extends Widgets { } public static class Money extends Widgets { } public static class Quick extends Widgets { }
-    static final Class<?>[] ALL = { Today.class, Now.class, Care.class, Us.class, Plan.class, Kpop.class, Money.class, Quick.class };
-    static final String[] NAMES = { "Hoje", "Uma coisa agora", "Hábitos", "us", "Próximo plano", "K-pop", "Dinheiro", "Anotar" };
+    public static class Plan extends Widgets { } public static class Kpop extends Widgets { } public static class Money extends Widgets { } public static class Quick extends Widgets { } public static class Water extends Widgets { } public static class House extends Widgets { }
+    static final Class<?>[] ALL = { Today.class, Now.class, Care.class, Us.class, Plan.class, Kpop.class, Money.class, Quick.class, Water.class, House.class };
+    static final String[] NAMES = { "Hoje", "Uma coisa agora", "Hábitos", "us", "Próximo plano", "K-pop", "Dinheiro", "Anotar", "Água", "Casa" };
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { for (int id : ids) m.updateAppWidget(id, view(c, getClass(), m.getAppWidgetOptions(id))); Sync.soon(c); }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { m.updateAppWidget(id, view(c, getClass(), o)); }
@@ -34,6 +34,9 @@ public abstract class Widgets extends AppWidgetProvider {
         if (m == null) return;
         for (Class<?> w : ALL) for (int id : m.getAppWidgetIds(new ComponentName(c, w))) m.updateAppWidget(id, view(c, w, m.getAppWidgetOptions(id)));
     }
+
+    /** O pearl é todo em minúsculas. Só o que aparece muda; o que foi escrito continua guardado como está. */
+    static String low(String t) { return t.toLowerCase(new Locale("pt", "BR")); }
 
     static RemoteViews view(Context c, Class<?> w, Bundle o) { return new Card(c, w, o).build(); }
 
@@ -51,7 +54,7 @@ public abstract class Widgets extends AppWidgetProvider {
             JSONObject b = s.board();
             if (b == null) { title("pearl", ""); big(s.note().isEmpty() ? "Buscando" : s.note(), s.note().isEmpty() ? "" : "Toque para tentar"); v.setOnClickPendingIntent(android.R.id.background, tap("tela", "", null)); return v; }
             if (w == Today.class) today(b); else if (w == Now.class) now(b); else if (w == Care.class) care(b); else if (w == Us.class) us(b);
-            else if (w == Plan.class) plan(b); else if (w == Kpop.class) kpop(b); else money(b);
+            else if (w == Plan.class) plan(b); else if (w == Kpop.class) kpop(b); else if (w == Water.class) water(b); else if (w == House.class) house(b); else money(b);
             return v;
         }
 
@@ -61,9 +64,7 @@ public abstract class Widgets extends AppWidgetProvider {
             int left = Math.max(1, (room - (next != null ? 38 : 0)) / 34), n = t == null ? 0 : t.length();
             if (n == 0 && next == null) { big(b.optBoolean("any") ? "Tudo feito" : "Nada marcado", ""); return; }
             for (int i = 0; i < n && i < left; i++) {
-                JSONObject x = t.optJSONObject(i); RemoteViews r = part(R.layout.task);
-                r.setTextViewText(R.id.text, x.optString("title")); r.setTextViewText(R.id.when, busy("feito", x.optString("key")) ? "…" : x.optString("time"));
-                r.setContentDescription(R.id.check, "Marcar como feito: " + x.optString("title")); r.setOnClickPendingIntent(R.id.check, tap("feito", x.optString("key"), null)); add(r);
+                JSONObject x = t.optJSONObject(i); check(x.optString("key"), x.optString("title"), x.optString("time"));
             }
             if (next != null && (room >= 70 || n == 0)) line(next.optString("title"), next.optString("when"), "");
         }
@@ -85,12 +86,30 @@ public abstract class Widgets extends AppWidgetProvider {
             for (int i = 0; i < n && i < max; i++) {
                 JSONObject x = h.optJSONObject(i); boolean done = x.optBoolean("done"); if (i % cols == 0) p = part(R.layout.pair);
                 RemoteViews r = part(done ? R.layout.chip_on : R.layout.chip);
-                r.setTextViewText(R.id.text, x.optString("name")); r.setTextViewText(R.id.when, busy("cuidado", x.optString("id")) ? "…" : x.has("target") ? x.optInt("amount") + "/" + x.optInt("target") : done ? "✓" : "");
+                r.setTextViewText(R.id.text, low(x.optString("name"))); r.setTextViewText(R.id.when, busy("cuidado", x.optString("id")) ? "…" : x.has("target") ? x.optInt("amount") + "/" + x.optInt("target") : done ? "✓" : "");
                 r.setContentDescription(R.id.row, x.optString("name") + (done ? ", feito" : ", ainda não")); r.setOnClickPendingIntent(R.id.row, tap("cuidado", x.optString("id"), null));
                 p.addView(R.id.row, r);
                 if (i % cols == cols - 1) { add(p); p = null; }
             }
             if (p != null) { p.addView(R.id.row, part(R.layout.blank)); add(p); }
+        }
+        void water(JSONObject b) {
+            JSONObject a = b.optJSONObject("water"); title("Água", ""); open("/habitos");
+            if (a == null || !a.optBoolean("ready")) { big("Anote o primeiro copo", "em Hábitos, no pearl"); return; }
+            int ml = a.optInt("ml"), goal = Math.max(1, a.optInt("goal")); boolean full = ml >= goal;
+            // Baixinho demais para os botões: fica só a conta, e o toque abre Hábitos.
+            big(a.optString("now"), full ? "meta completa" : "de " + a.optString("of"));
+            if (room < 90) return;
+            RemoteViews bar = part(R.layout.bar); bar.setProgressBar(R.id.bar, goal, Math.min(ml, goal), false); add(bar);
+            RemoteViews p = part(R.layout.pair); int[] cups = { 250, 500, 750 };
+            for (int i = 0; i < (width >= 200 ? 3 : 2); i++) button(p, busy("agua", "") ? "…" : cups[i] + " ml", tap("agua", "", String.valueOf(cups[i])), false);
+            add(p);
+        }
+        void house(JSONObject b) {
+            JSONObject h = b.optJSONObject("house"); JSONArray t = h == null ? null : h.optJSONArray("items"); int n = t == null ? 0 : t.length(), left = h == null ? 0 : h.optInt("left");
+            title("Casa", ""); open("/casa");
+            if (left == 0) { JSONObject x = n == 0 ? null : t.optJSONObject(0); big("Nada para hoje", x == null ? "" : "depois vem: " + x.optString("title")); return; }
+            for (int i = 0, used = 0; i < n && used < Math.max(1, room / 34); i++) { JSONObject x = t.optJSONObject(i); if (x.optBoolean("now")) { check(x.optString("key"), x.optString("title"), width >= 200 ? x.optString("room") : ""); used++; } }
         }
         void us(JSONObject b) {
             JSONObject u = b.optJSONObject("us"), post = u == null ? null : u.optJSONObject("post"); open("/us");
@@ -99,7 +118,7 @@ public abstract class Widgets extends AppWidgetProvider {
             if (post == null) { big("Nada novo", ""); }
             else {
                 RemoteViews r = part(R.layout.post); File f = Sync.photoFile(c, post.optString("photo", "")); boolean pic = width >= 200 && post.has("photo") && f.exists(); String text = post.optString("text");
-                r.setTextViewText(R.id.text, text.isEmpty() ? "Mandou uma foto" : text);
+                r.setTextViewText(R.id.text, low(text.isEmpty() ? "Mandou uma foto" : text));
                 if (pic) { r.setImageViewBitmap(R.id.photo, BitmapFactory.decodeFile(f.getPath())); r.setViewVisibility(R.id.photo, View.VISIBLE); }
                 add(r);
             }
@@ -133,12 +152,17 @@ public abstract class Widgets extends AppWidgetProvider {
         void title(String t, String side) {
             String note = s.note(); long old = System.currentTimeMillis() - s.at();
             if (!note.isEmpty()) side = note; else if (side.isEmpty() && s.at() > 0 && old > 3 * 3_600_000L) side = "de " + new SimpleDateFormat(old > 20 * 3_600_000L ? "dd/MM" : "HH'h'mm", Locale.ROOT).format(new Date(s.at()));
-            v.setTextViewText(R.id.title, t); v.setTextViewText(R.id.side, side);
+            v.setTextViewText(R.id.title, low(t)); v.setTextViewText(R.id.side, low(side));
             if (s.ready() && w != Quick.class) v.setOnClickPendingIntent(R.id.head, tap("tela", "", null));
         }
-        void big(String text, String sub) { RemoteViews r = part(R.layout.big); r.setTextViewText(R.id.text, text); r.setTextViewText(R.id.sub, sub); r.setViewVisibility(R.id.sub, sub.isEmpty() ? View.GONE : View.VISIBLE); if (room < 60) r.setInt(R.id.text, "setMaxLines", 1); add(r); }
-        void line(String text, String sub, String when) { RemoteViews r = part(R.layout.line); r.setTextViewText(R.id.text, text); r.setTextViewText(R.id.sub, sub); r.setViewVisibility(R.id.sub, sub.isEmpty() ? View.GONE : View.VISIBLE); r.setTextViewText(R.id.when, when); add(r); }
-        void button(RemoteViews into, String text, PendingIntent go, boolean main) { RemoteViews r = part(main ? R.layout.button_main : R.layout.button); r.setTextViewText(R.id.text, text); r.setOnClickPendingIntent(R.id.row, go); into.addView(R.id.row, r); }
+        /** Uma tarefa com o círculo que marca como feita. */
+        void check(String key, String text, String side) {
+            RemoteViews r = part(R.layout.task); r.setTextViewText(R.id.text, low(text)); r.setTextViewText(R.id.when, busy("feito", key) ? "…" : low(side));
+            r.setContentDescription(R.id.check, "Marcar como feito: " + text); r.setOnClickPendingIntent(R.id.check, tap("feito", key, null)); add(r);
+        }
+        void big(String text, String sub) { RemoteViews r = part(R.layout.big); r.setTextViewText(R.id.text, low(text)); r.setTextViewText(R.id.sub, low(sub)); r.setViewVisibility(R.id.sub, sub.isEmpty() ? View.GONE : View.VISIBLE); if (room < 60) r.setInt(R.id.text, "setMaxLines", 1); add(r); }
+        void line(String text, String sub, String when) { RemoteViews r = part(R.layout.line); r.setTextViewText(R.id.text, low(text)); r.setTextViewText(R.id.sub, low(sub)); r.setViewVisibility(R.id.sub, sub.isEmpty() ? View.GONE : View.VISIBLE); r.setTextViewText(R.id.when, low(when)); add(r); }
+        void button(RemoteViews into, String text, PendingIntent go, boolean main) { RemoteViews r = part(main ? R.layout.button_main : R.layout.button); r.setTextViewText(R.id.text, low(text)); r.setOnClickPendingIntent(R.id.row, go); into.addView(R.id.row, r); }
         RemoteViews part(int layout) { return new RemoteViews(c.getPackageName(), layout); }
         void add(RemoteViews r) { v.addView(R.id.body, r); }
         boolean busy(String what, String id) { return s.busy().equals(what + id); }

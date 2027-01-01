@@ -91,3 +91,44 @@ describe('busca', () => {
     expect(search(db, ' ')).toEqual([]);
   });
 });
+
+describe('o que entrou em 2027', () => {
+  const D = '2027-01-06';
+  const tags = (db: Db) => R.queue(db, now).map((q) => `${q.message.tag.split('|')[0]} ${new Date(q.at).getDate()} ${new Date(q.at).getHours()}`);
+  it('data sem hora avisa na véspera, e rotina de toda semana não', () => {
+    const show = A.newEvent(c, 'Show', D, { area: 'K-pop', endDate: '2027-01-07' });
+    expect(tags(put(base(), [show]))).toEqual(['day 5 9']);
+    expect(tags(put(base({ events: false }), [show]))).toEqual([]);
+    expect(tags(put(base(), [A.newEvent(c, 'Feira', D, { rule: { freq: 'week', every: 1 } })]))).toEqual([]);
+    expect(R.noticeOf(put(base(), [show]), `day|${show.id}|${D}`)).toMatchObject({ kind: 'event', title: 'Show' });
+  });
+  it('anotação com dia marcado volta sem mostrar o texto', () => {
+    const n = { ...A.newNote(c, 'segredo'), showOn: D } as Rec;
+    const [q] = R.queue(put(base(), [n]), now);
+    expect(new Date(q.at).getDate()).toBe(6);
+    expect(JSON.stringify(q.message)).not.toContain('segredo');
+  });
+  it('água lembra de dia, para na meta e o toque soma um copo', () => {
+    expect(tags(base())).toEqual([]);
+    let db = base({ water: 4 });
+    expect(tags(db).slice(0, 5)).toEqual(['water 4 9', 'water 4 13', 'water 4 17', 'water 4 21', 'water 5 9']);
+    db = put(db, R.markDone(db, c, `water|agua|${T}|09:00`));
+    expect(get(db, 'habitLog', `log:agua:${T}`)).toMatchObject({ amount: 250 });
+    expect(tags(db)[0]).toBe('water 4 13');
+    db = put(db, [{ ...get(db, 'habitLog', `log:agua:${T}`)!, amount: 2000 }]);
+    expect(tags(db)[0]).toBe('water 5 9');
+  });
+  it('tarefa pulada só desta vez não avisa nem abre como pendente', () => {
+    const t = A.newTask(c, 'Louça', { date: T, time: '18:00', rule: { freq: 'day', every: 1 } });
+    const skip = { ...c.base(`occ:${t.id}:${T}`), kind: 'occurrence', taskId: t.id, date: T, status: 'skipped' } as Rec;
+    const db = put(base({ insist: false }), [t, skip]);
+    expect(tags(db)[0]).toBe('task 5 18');
+    expect(R.noticeOf(db, `task|${t.id}@${T}|${T}|18:00`)).toBeUndefined();
+  });
+  it('fila cheia perde repetições distantes, nunca o primeiro aviso', () => {
+    const many = Array.from({ length: 12 }, (_, i) => A.newTask(c, `t${i}`, { date: T, time: '20:00', rule: { freq: 'day', every: 1 } }));
+    const q = R.queue(put(base({ times: 12 }), many), now);
+    expect(q).toHaveLength(500);
+    expect(q.filter((x) => x.id.endsWith('#0'))).toHaveLength(12 * 31);
+  });
+});

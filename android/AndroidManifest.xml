@@ -16,15 +16,15 @@
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
             <meta-data android:name="android.service.notification.default_filter_types" android:value="conversations|alerting|silent" />
         </service>
-        <receiver android:name=".Widgets$Today" android:exported="true" android:label="Hoje">
+        <receiver android:name=".Widgets$Today" android:exported="true" android:label="hoje">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_today" />
         </receiver>
-        <receiver android:name=".Widgets$Now" android:exported="true" android:label="Uma coisa agora">
+        <receiver android:name=".Widgets$Now" android:exported="true" android:label="uma coisa agora">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_now" />
         </receiver>
-        <receiver android:name=".Widgets$Care" android:exported="true" android:label="Hábitos">
+        <receiver android:name=".Widgets$Care" android:exported="true" android:label="hábitos">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_care" />
         </receiver>
@@ -32,21 +32,29 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_us" />
         </receiver>
-        <receiver android:name=".Widgets$Plan" android:exported="true" android:label="Próximo plano">
+        <receiver android:name=".Widgets$Plan" android:exported="true" android:label="próximo plano">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_plan" />
         </receiver>
-        <receiver android:name=".Widgets$Kpop" android:exported="true" android:label="K-pop">
+        <receiver android:name=".Widgets$Kpop" android:exported="true" android:label="k-pop">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_kpop" />
         </receiver>
-        <receiver android:name=".Widgets$Money" android:exported="true" android:label="Dinheiro">
+        <receiver android:name=".Widgets$Money" android:exported="true" android:label="dinheiro">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_money" />
         </receiver>
-        <receiver android:name=".Widgets$Quick" android:exported="true" android:label="Anotar">
+        <receiver android:name=".Widgets$Quick" android:exported="true" android:label="anotar">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_quick" />
+        </receiver>
+        <receiver android:name=".Widgets$Water" android:exported="true" android:label="água">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_water" />
+        </receiver>
+        <receiver android:name=".Widgets$House" android:exported="true" android:label="casa">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_house" />
         </receiver>
     </application>
 </manifest>
