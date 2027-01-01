@@ -288,3 +288,30 @@ describe('uma vez só de uma repetição', () => {
     expect([f('day'), f('week', 1, [1, 2, 3, 4, 5]), f('day', 2), f('week', 1, [1, 3, 5]), f('week', 2, [1, 2, 3, 4]), f('month'), I.frequent({})]).toEqual([true, true, false, false, false, false, false]);
   });
 });
+
+describe('duplicar tarefa', () => {
+  const base: Task = { ...A.newTask(c, 'Levar o casaco', { date: '2027-01-06', time: '10:00', area: 'Casa', description: 'azul' }), steps: [{ id: 's1', title: 'Separar', done: true }] };
+  const copyOf = (t: Task, key = t.id) => A.duplicateTask(c, I.itemByKey(put(empty, [t]), key)!);
+  it('leva tudo junto, em outro registro e com as etapas abertas', () => {
+    const d = copyOf(base);
+    expect(d).toMatchObject({ title: 'Levar o casaco', date: '2027-01-06', time: '10:00', area: 'Casa', description: 'azul', status: 'open' });
+    expect(d.id).not.toBe(base.id);
+    expect(d.steps).toMatchObject([{ title: 'Separar', done: false }]);
+    expect(d.steps![0].id).not.toBe('s1');
+    expect(base.steps![0].done).toBe(true);
+  });
+  it('a cópia de uma feita volta aberta, e o que passou vai para hoje', () => {
+    const d = copyOf({ ...base, status: 'done', doneOn: '2027-01-02', date: '2027-01-01', endDate: '2027-01-03', deadline: '2027-01-03' });
+    expect(d).toMatchObject({ status: 'open', date: '2027-01-04', endDate: '2027-01-06', deadline: undefined });
+    expect('doneOn' in d).toBe(false);
+    expect(copyOf({ ...base, date: undefined }).date).toBeUndefined();
+  });
+  it('a repetição continua no mesmo ritmo, sem encher os dias que passaram', () => {
+    const t: Task = { ...base, date: '2026-12-01', rule: { freq: 'day', every: 3 } };
+    expect(copyOf(t, `${t.id}@2027-01-03`)).toMatchObject({ date: '2027-01-06', rule: t.rule });
+    expect(copyOf(t, `${t.id}@2027-01-09`).date).toBe('2027-01-09');
+    expect(copyOf({ ...t, rule: { ...t.rule!, until: '2026-12-31' } })).toMatchObject({ date: '2027-01-04', rule: undefined });
+    const end: Task = { ...base, date: '2026-12-31', rule: { freq: 'month', every: 1 } };
+    expect(copyOf(end, `${end.id}@2027-02-28`).date).toBe('2027-03-31');
+  });
+});
