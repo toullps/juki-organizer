@@ -5,14 +5,17 @@ import { addDays, niceTime, relativeDay, weekday, WEEKDAYS, weekStart } from '..
 import { findLink } from '../core/link';
 import { settingsOf } from '../core/model';
 import { agreed, calm, faceId, faces, firstEmoji, instant, LASTFM, LISTENBRAINZ, LISTS, local, nextTime, of, profiles, questionOf, seenByOther, shownAt, waiting, weeklyId, weekOf, weeksWith, type UsCard, type UsRow } from '../core/us';
+import { sharedHeads } from '../core/projects';
 import { US_PAGES } from '../app/modules';
 import { useNow, useSettings, useStore } from '../app/store';
 import { useUs, useUsPhoto } from '../app/us';
-import { Button, Card, Check, DateInput, Empty, Field, Icon, Sheet, Toggle } from '../ui/kit';
+import { Button, Card, Check, DateInput, Empty, Field, Icon, Pick, Sheet, Toggle } from '../ui/kit';
+import { faceOf, useWho } from '../ui/doll';
 import { ImageButton, PhotoPicker, usePhoto } from '../ui/photos';
 import { CardView, Extras, Keep, MusicPicker, songCard } from './Mandar';
 import { Listening, Musicas } from './Ouvindo';
 import { PageTitle } from './parts';
+import { Juntos } from './Projetos';
 import { Desejos, Listas, PlanSheet } from './UsJuntos';
 import { Planos } from './UsPlanos';
 
@@ -26,7 +29,7 @@ export function UsPage() {
   const { part = '' } = useParams();
   const [sheet, setSheet] = useState(false);
   if (u.state !== 'on') return <><PageTitle icon="us" title="us" /><Door /></>;
-  const page = US_PAGES.find((p) => p.path === `/us/${part}`), body = part === 'planos' ? <Planos />  : part === 'listas' ? <Listas /> : part === 'desejos' ? <Desejos /> : null;
+  const page = US_PAGES.find((p) => p.path === `/us/${part}`), body = part === 'planos' ? <Planos /> : part === 'projetos' ? <Juntos /> : part === 'listas' ? <Listas /> : part === 'desejos' ? <Desejos /> : null;
   const sub = <nav className="us-nav" aria-label="Partes do us">{US_PAGES.map((p) => <NavLink key={p.path} to={p.path} end>{p.name}{p.path === '/us/planos' && <UsDot at="planos" />}</NavLink>)}</nav>;
   const offline = u.offline && <p className="fine">Sem conexão. O que você escrever sobe depois.</p>;
   if (part === 'musicas') return <Musicas nav={<>{sub}{offline}</>} />;
@@ -34,12 +37,11 @@ export function UsPage() {
   return <><Profile onLimits={() => setSheet(true)} />{sub}{offline}<Feed />{sheet && <Limits onClose={() => setSheet(false)} />}</>;
 }
 
-/** A foto de alguém, ou a primeira letra do nome. */
+/** O bonequinho de alguém, ou a foto, se a pessoa preferiu. */
 export function Face({ mine, className = '' }: { mine: boolean; className?: string }) {
-  const { items, name } = useUs();
-  const s = useSettings();
-  const row = faces(items)[mine ? 'mine' : 'theirs'], src = useUsPhoto(row?.data.photo), n = mine ? s.name || 'Você' : name;
-  return <i className={`face ${mine ? 't0' : 't5'} ${className}`} aria-hidden="true">{src ? <img src={src} alt="" /> : n === 'a outra conta' ? '·' : n.slice(0, 1).toUpperCase()}</i>;
+  const { items } = useUs();
+  const row = faces(items)[mine ? 'mine' : 'theirs'], photo = useUsPhoto(row?.data.pic ? row.data.photo : undefined), who = useWho(mine);
+  return <i className={`face ${mine ? 't0' : 't5'} ${className}`} aria-hidden="true"><img src={photo ?? faceOf(who)} alt="" /></i>;
 }
 /** O alto do feed: capa, os dois e como cada um está. A capa é só de quem vê. */
 function Profile({ onLimits }: { onLimits: () => void }) {
@@ -52,7 +54,7 @@ function Profile({ onLimits }: { onLimits: () => void }) {
   const says = [mine?.data.text && `${me}: ${mine.data.text}`, theirs?.data.text && `${name}: ${theirs.data.text}`].filter(Boolean).join(' · ');
   return <header className="us-top-card">
     <div className="us-cover" data-sky={s.palette === 'gotico' ? 'noite' : 'ceu'} {...cover} />
-    <div className="us-pair"><button type="button" aria-label="Sua foto e como você está" title="Sua foto e como você está" onClick={() => setEdit(true)}><Face mine />{!mine?.data.photo && <span className="us-add"><Icon name="foto" /></span>}</button><Face mine={false} /></div>
+    <div className="us-pair"><button type="button" aria-label="Sua foto e como você está" title="Sua foto e como você está" onClick={() => setEdit(true)}><Face mine /></button><Face mine={false} /></div>
     <div className="us-names"><h1>{me} e {name}</h1><button type="button" className="linkish" onClick={() => setEdit(true)}>{says || 'Escrever como você está'}</button></div>
     <div className="us-do"><button type="button" className="icon-btn" aria-label={`O que ${name} vê`} title={`O que ${name} vê`} onClick={onLimits}><Icon name="olho" /></button><Button onClick={() => setPlan(true)}><Icon name="agenda" />Combinar</Button></div>
     {edit && <FaceSheet onClose={() => setEdit(false)} />}
@@ -62,14 +64,14 @@ function Profile({ onLimits }: { onLimits: () => void }) {
 function FaceSheet({ onClose }: { onClose: () => void }) {
   const { us, items, name } = useUs();
   const me = useMe();
-  const row = faces(items).mine, old = useUsPhoto(row?.data.photo);
+  const row = faces(items).mine, doll = faceOf(useWho()), old = useUsPhoto(row?.data.photo);
   const [text, setText] = useState(row?.data.text ?? '');
   const [photo, setPhoto] = useState<string>();
-  const [off, setOff] = useState(false);
-  const pic = photo ?? (off ? undefined : old);
-  const save = (e: FormEvent) => { e.preventDefault(); us.put('item', { list: 'face', text: text.trim() || undefined, photo: photo ? us.addPhoto(photo) : off ? undefined : row?.data.photo }, {}, faceId(me)); onClose(); };
+  const [own, setOwn] = useState(!!row?.data.pic);
+  const pic = photo ?? old;
+  const save = (e: FormEvent) => { e.preventDefault(); us.put('item', { list: 'face', text: text.trim() || undefined, photo: photo ? us.addPhoto(photo) : row?.data.photo, pic: (own && !!pic) || undefined }, {}, faceId(me)); onClose(); };
   return <Sheet title="Seu perfil no us" onClose={onClose}><form className="stack" onSubmit={save}>
-    <div className="us-pick"><i className="face t0" aria-hidden="true">{pic ? <img src={pic} alt="" /> : <Icon name="foto" />}</i><ImageButton label={pic ? 'Trocar a foto' : 'Escolher uma foto'} max={360} onPick={setPhoto} />{pic && <Button kind="text" onClick={() => { setPhoto(undefined); setOff(true); }}>tirar</Button>}</div>
+    <div className="us-pick"><i className="face t0" aria-hidden="true"><img src={own && pic ? pic : doll} alt="" /></i>{pic && <Pick label="O que aparece no perfil" value={own ? 'photo' : 'doll'} options={[['doll', 'Bonequinho'], ['photo', 'Minha foto']]} onPick={(v) => setOwn(v === 'photo')} />}<ImageButton label={pic ? 'Trocar a foto' : 'Escolher uma foto'} max={360} onPick={(x) => { setPhoto(x); setOwn(true); }} /></div>
     <Field label="Como você está" hint={`${name} vê no alto do feed`}>{(x) => <input id={x} maxLength={60} placeholder="de folga, estudando, com sono" value={text} onChange={(e) => setText(e.target.value)} />}</Field>
     <PhotoPicker slot="us" label="Capa, só na sua tela" />
     <div className="actions"><Button kind="main" type="submit">Guardar</Button></div>
@@ -202,6 +204,8 @@ export function Photo({ id }: { id: string }) {
   const [big, set] = useState(false);
   return src ? <><button type="button" className="us-photo" aria-label="Ver a foto maior" onClick={() => set(true)}><img src={src} alt="Foto" /></button>{big && <Sheet title="Foto" onClose={() => set(false)}><img className="us-full" src={src} alt="Foto" /></Sheet>}</> : <span className="us-photo wait" />;
 }
+/** Um pratinho do diário, com o nome da refeição e o que tinha. */
+export const MealPost = ({ id, meal }: { id: string; meal: NonNullable<UsRow['data']['meal']> }) => <figure className="us-meal"><Photo id={id} /><figcaption><b>{meal.name}</b>{meal.what && <span>{meal.what}</span>}</figcaption></figure>;
 export const Who = ({ mine }: { mine: boolean }) => { const { name } = useUs(); const s = useSettings(); const n = mine ? s.name || 'Você' : name; return <><Face mine={mine} /><b>{n}</b></>; };
 
 export function Post({ p, still }: { p: UsRow; still?: boolean }) {
@@ -218,7 +222,7 @@ export function Post({ p, still }: { p: UsRow; still?: boolean }) {
   return <li className="card us-post">
     <header><Who mine={p.mine} /><small>{p.openAt && p.openAt > new Date().toISOString() ? `fechado até ${when(p.openAt).split(',')[0]}` : when(shownAt(p))}</small></header>
     {data.text && <Linked text={data.text} />}
-    {data.photo && (!data.card || data.card.type === 'win') && <Photo id={data.photo} />}
+    {data.photo && (!data.card || data.card.type === 'win') && (data.meal ? <MealPost id={data.photo} meal={data.meal} /> : <Photo id={data.photo} />)}
     {data.card && <CardView card={data.card} photo={data.card.type === 'win' ? undefined : data.photo}>{!p.mine && <Keep id={p.id} card={data.card} photo={data.photo} />}</CardView>}
     {!still && <div className="us-tools">
       {reacts.map((r) => <button type="button" key={r.id} className="us-emoji" aria-pressed={r.mine} aria-label={`${r.data.emoji}, ${r.mine ? 'sua reação, tocar para tirar' : 'reagir igual'}`} onClick={() => react(r.data.emoji!)}>{r.data.emoji}</button>)}
@@ -245,7 +249,7 @@ function Limits({ onClose }: { onClose: () => void }) {
   const [look, setLook] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const open = seenByOther(items, new Date().toISOString()), seen = open.filter((i) => i.kind === 'post').reverse();
-  const also = ([['wish', 'desejos'], ['busy', 'horários ocupados'], ['plan', 'planos'], ['item', 'itens de lista']] as const).filter(([k]) => open.some((i) => i.kind === k && (k !== 'item' || LISTS.includes(i.data.list ?? '')))).map(([, n]): string => n).concat(profiles(items, LISTENBRAINZ).mine || profiles(items, LASTFM).mine ? ['o que você ouve'] : [], faces(items).mine ? ['sua foto e como você está'] : []);
+  const also = ([['wish', 'desejos'], ['busy', 'horários ocupados'], ['plan', 'planos'], ['item', 'itens de lista']] as const).filter(([k]) => open.some((i) => i.kind === k && (k !== 'item' || LISTS.includes(i.data.list ?? '')))).map(([, n]): string => n).concat(profiles(items, LISTENBRAINZ).mine || profiles(items, LASTFM).mine ? ['o que você ouve'] : [], faces(items).mine ? ['sua foto e como você está'] : [], mine?.walk ? ['onde você está no caminho das metas'] : [], sharedHeads(items).length ? ['projetos dos dois'] : []);
   const file = async () => {
     const photos: Record<string, string> = {};
     for (const i of items) if (i.data.photo) { const d = await us.photo(i.data.photo); if (d) photos[i.data.photo] = d; }
@@ -256,6 +260,7 @@ function Limits({ onClose }: { onClose: () => void }) {
     <p>Só o que você manda pelo us. Dinheiro, hábitos, anotações, tarefas e nível não têm como abrir.</p>
     <Toggle label="Modo quietinho" hint={`Segura avisos e novidades. ${name} não fica sabendo`} on={!!quiet} onChange={(v) => void us.setQuiet(v)} />
     <Toggle label="Horários ocupados" hint="Agenda e trabalho fixo: só início e fim, nunca o motivo" on={!!mine?.busy} onChange={(busy) => { patch({ busy }); void us.sync(); }} />
+    <Toggle label="Caminho das metas" hint="Só onde seu bonequinho está, nunca quais são as metas" on={!!mine?.walk} onChange={(walk) => { patch({ walk }); void us.sync(); }} />
     <Button onClick={() => setLook(!look)}>{look ? 'Fechar a prévia' : `Ver como ${name} vê`}</Button>
     {look && also.length > 0 && <p className="fine">Também: {also.join(', ')}.</p>}
     {look && (seen.length ? <ul className="us-wall">{seen.map((p) => <Post key={p.id} p={{ ...p }} still />)}</ul> : <p className="fine">Nenhum recado seu está aberto agora.</p>)}
@@ -272,7 +277,7 @@ export function UsPins(): ReactNode {
   const patch = usePatchUs();
   if (state !== 'on') return null;
   const pins = calm(of(items, 'post'), us?.quietAt).filter((p) => !p.mine && p.data.pin && !us?.unpinned?.includes(p.id)).slice(-2);
-  return pins.map((p) => <section key={p.id} className="tile us-pin"><header><small>{name} deixou aqui</small><Button kind="text" className="mini" aria-label="Tirar da tela Hoje" onClick={() => patch({ unpinned: [...(us?.unpinned ?? []), p.id].slice(-50) })}>tirar</Button></header>{p.data.text && <Linked text={p.data.text} />}{p.data.photo && !p.data.card && <Photo id={p.data.photo} />}{p.data.card && <CardView card={p.data.card} photo={p.data.photo}><Keep id={p.id} card={p.data.card} photo={p.data.photo} /></CardView>}</section>);
+  return pins.map((p) => <section key={p.id} className="tile us-pin"><header><small>{name} deixou aqui</small><Button kind="text" className="mini" aria-label="Tirar da tela Hoje" onClick={() => patch({ unpinned: [...(us?.unpinned ?? []), p.id].slice(-50) })}>tirar</Button></header>{p.data.text && <Linked text={p.data.text} />}{p.data.photo && !p.data.card && (p.data.meal ? <MealPost id={p.data.photo} meal={p.data.meal} /> : <Photo id={p.data.photo} />)}{p.data.card && <CardView card={p.data.card} photo={p.data.photo}><Keep id={p.id} card={p.data.card} photo={p.data.photo} /></CardView>}</section>);
 }
 /** Um ponto no menu, sem número, quando há algo novo no feed ou uma proposta nova em Planos. */
 export function UsDot({ at }: { at?: 'feed' | 'planos' }) {

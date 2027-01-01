@@ -90,9 +90,9 @@ export function setProjectStatus(db: Db, c: Ctx, p: Project, status: Project['st
   return [{ ...p, status, doneOn: status === 'done' ? c.today : status === 'archived' ? p.doneOn : undefined }, ...pts];
 }
 /** Sessões de 5 minutos ou mais pontuam. Terminar o tempo nunca conclui a tarefa. */
-export function logFocus(db: Db, c: Ctx, label: string, minutes: number, taskId?: string): Change {
+export function logFocus(db: Db, c: Ctx, label: string, minutes: number, taskId?: string, projectId?: string): Change {
   if (minutes < 1) return [];
-  const f: Focus = { ...c.base(), kind: 'focus', label, taskId, date: c.today, start: c.time, minutes: Math.round(minutes) };
+  const f: Focus = { ...c.base(), kind: 'focus', label, taskId, projectId, date: c.today, start: c.time, minutes: Math.round(minutes) };
   return [f, ...(minutes >= 5 ? grant(db, c, 'focus', `focus:${f.id}`, `Foco: ${label}`, c.today) : [])];
 }
 

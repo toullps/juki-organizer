@@ -22,15 +22,15 @@ import { Habitos } from '../pages/Habitos';
 import { Casa } from '../pages/Listas';
 import { Tarefas } from '../pages/Tarefas';
 import { blankNote, Nota, Notas } from '../pages/Notas';
-import { Projeto, Projetos } from '../pages/Projetos';
+import { Projeto, ProjetoJunto, Projetos } from '../pages/Projetos';
 import { Tudo } from '../pages/Tudo';
 import { Retorno } from '../pages/Retorno';
 import { UsDot, UsPage } from '../pages/Us';
-import { Pixel } from '../ui/pixel';
 import { isDark } from '../core/themes';
 import { ownList } from '../core/kpop';
 import { Alimentacao } from '../pages/Agua';
-import { LineBow, Button, Card, Icon } from '../ui/kit';
+import { Doll, faceOf, lastWho, MyDoll, useWho } from '../ui/doll';
+import { Button, Card, Icon } from '../ui/kit';
 import { remember } from '../ui/look';
 import { usePhoto } from '../ui/photos';
 import { TimerBar } from '../pages/parts';
@@ -40,7 +40,7 @@ import { UiProvider, useUi, type CaptureOptions } from './ui';
 
 export function App() {
   const { account, stayLocal, goLogin } = useAccount();
-  const wait = <main className="lone"><LineBow className="big-bow" /><p>Abrindo</p></main>;
+  const wait = <main className="lone"><Doll who={lastWho()} act="walk" size={96} /><p>Abrindo</p></main>;
   if (account.state === 'loading') return wait;
   if (account.state === 'out' || account.state === 'recover') return <Login key={account.state} recover={account.state === 'recover'} stayLocal={stayLocal} />;
   return <StoreProvider key={account.scope} scope={account.scope} guest={account.guest} wait={wait}><Look /><BrowserRouter><UiProvider><Frame email={account.email} goLogin={goLogin} /><Toasts /></UiProvider></BrowserRouter></StoreProvider>;
@@ -99,6 +99,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const { sync, ready } = useSnap();
   const store = useStore();
   const menuPhoto = usePhoto('menu');
+  const face = faceOf(useWho());
   const { today } = useNow();
   const { pathname, search } = useLocation();
   const go = useNavigate();
@@ -106,15 +107,15 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   useQuickOpen(store.guest ? ownList(s) : !!s.welcomed);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname, s.welcomed]);
   // Quem já tinha entrado antes de a conta virar convidada também passa pela chegada, uma vez.
-  if (store.guest ? !ownList(s) : !s.welcomed) return !ready ? <main className="lone"><LineBow className="big-bow" /><p>Abrindo</p></main> : store.guest ? <Chegada /> : <BoasVindas />;
+  if (store.guest ? !ownList(s) : !s.welcomed) return !ready ? <main className="lone"><MyDoll act="walk" size={96} /><p>Abrindo</p></main> : store.guest ? <Chegada /> : <BoasVindas />;
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
   const shown = (id: string) => modules.some((m) => m.id === id);
   const elsewhere = pathname !== '/' && !(shown('agenda') && pathname === '/agenda') && !(shown('us') ? /^\/us(\/|$)/.test(pathname) : shown('notas') && /^\/notas(\/|$)/.test(pathname));
   return (
-    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : pathname === '/mais' ? 'tudo' : 'outra'}>
+    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : pathname === '/mais' ? 'tudo' : pathname === '/alimentacao' ? 'alimentacao' : 'outra'}>
       <aside>
-        <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}>{s.palette === 'gotico' ? <Pixel name={s.charm} /> : <Icon name="tulipa" />}</span><b>{s.title || 'pearl'}</b></Link>
+        <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}><img src={face} alt="" /></span><b>{s.title || 'pearl'}</b></Link>
           <button type="button" className="icon-btn" aria-label="+ Anotar" title="Anotar" onClick={() => ui.capture()}><Icon name="nota" /></button></div>
         <nav aria-label="Principal">
           {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}>{name ? <small>{name}</small> : <NavLink to="/busca"><Icon name="busca" />Buscar</NavLink>}{name === 'us' ? US_PAGES.map((p) => <NavLink key={p.path} to={p.path} end><Icon name={p.icon} />{p.name}{p.path === '/us' && <UsDot at="feed" />}{p.path === '/us/planos' && <UsDot at="planos" />}</NavLink>) : list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}{name === 'Para mim' && s.topics?.map((t) => <NavLink key={t} to={topicPath(t)}><Icon name="favorito" />{t}</NavLink>)}</div>; })}
@@ -142,6 +143,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/kpop" element={<Kpop />} />
             <Route path="/us" element={<UsPage />} />
             <Route path="/us/:part" element={<UsPage />} />
+            <Route path="/us/projetos/:id" element={<ProjetoJunto />} />
             <Route path="/interesse/:name" element={<Interesse />} />
             <Route path="/loja" element={<Loja />} />
             <Route path="/biblioteca" element={<Biblioteca />} />

@@ -90,19 +90,34 @@ export interface HabitLog extends Base {
   level: 'none' | 'minimum' | 'full' | 'rest';
   amount?: number;
 }
-export interface Project extends Base {
+export type BlockType = 'words' | 'docs' | 'links' | 'song' | 'can' | 'why' | 'photos' | 'buy' | 'sizes' | 'list' | 'notes';
+/** Uma peça do cantinho do projeto. Guardada (`off`), o que estava nela espera. */
+export interface Block { id: string; type: BlockType; name?: string; off?: boolean }
+/** Uma coisa dentro de uma peça: palavra, link, item de lista, frase. */
+export interface Entry {
+  id: string; block: string; title: string; note?: string; link?: string; done?: boolean; pos?: number;
+  /** Como se fala uma palavra. */ say?: string;
+  /** Quantas vezes seguidas lembrou, e quando foi a última. */ hits?: number; seen?: Day;
+  /** Em projeto dos dois: quem ficou com isto. */ who?: string;
+  photo?: string;
+}
+/** O alto de um projeto, igual no pessoal e no dos dois. */
+export interface Head {
+  name: string; status: 'open' | 'paused' | 'done' | 'archived';
+  tone?: number; icon?: string;
+  /** Palavra que aparece na capa. */ mark?: string;
+  kit?: string; blocks?: Block[];
+  left?: string; leftOn?: Day;
+}
+export interface Project extends Base, Head {
   kind: 'project';
-  name: string;
-  status: 'open' | 'paused' | 'done' | 'archived';
   description?: string;
   deadline?: Day;
   area?: string;
   goalId?: string;
   doneOn?: Day;
-  /** Onde parei: uma linha para quem volta depois. */
-  left?: string;
-  leftOn?: Day;
   stages: Step[];
+  entries?: Entry[];
 }
 export interface CalEvent extends Base {
   kind: 'event';
@@ -151,6 +166,7 @@ export interface Nudge extends Base { kind: 'nudge'; ref: string; seen?: boolean
 export interface Focus extends Base {
   kind: 'focus';
   taskId?: string;
+  projectId?: string;
   label: string;
   date: Day;
   start: string;
@@ -178,7 +194,7 @@ export interface Ledger extends Base {
   points: number;
 }
 /** Foto escolhida pela pessoa para um lugar do app, já reduzida. */
-export type PhotoSlot = 'topo' | 'menu' | 'cartao' | 'us' | `w-${string}` | `k-${string}`;
+export type PhotoSlot = 'topo' | 'menu' | 'cartao' | 'us' | `w-${string}` | `k-${string}` | `p-${string}`;
 export interface Photo extends Base {
   kind: 'photo';
   slot: PhotoSlot;
@@ -332,7 +348,7 @@ export interface Flash extends Base { kind: 'flash'; topicId: string; front: str
 export interface Piece extends Base { kind: 'piece'; group: string; member?: string; title: string; type: 'album' | 'card' | 'other'; have: boolean; image?: string; wishId?: string }
 export type MealTime = 'morning' | 'lunch' | 'snack' | 'dinner';
 /** Algo que a pessoa comeu, com as palavras dela. */
-export interface Meal extends Base { kind: 'meal'; text: string; date: Day; at: MealTime; image?: string; /** Calorias do que foi anotado, quando a pessoa quis saber. */ kcal?: number; /** Gramas ou mL. */ amount?: number; /** Outros valores em 100 g, na ordem de NUTRI. A conta sai da quantidade. */ per?: (number | null)[] }
+export interface Meal extends Base { kind: 'meal'; text: string; date: Day; at: MealTime; image?: string; /** Calorias do que foi anotado, quando a pessoa quis saber. */ kcal?: number; /** Gramas ou mL. */ amount?: number; /** Outros valores em 100 g, na ordem de NUTRI. A conta sai da quantidade. */ per?: (number | null)[]; /** Contorno da comida na foto, em uma folha de 100 por 100. */ cut?: string; /** Pratinho e fundo desenhados. */ plate?: string; scene?: string }
 export interface Win extends Base { kind: 'win'; sphere: Sphere; text: string; date: Day; topicId?: string }
 export type Period = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export interface Review extends Base { kind: 'review'; period: Period; start: Day; text?: string; feel?: number; done?: boolean }
@@ -405,7 +421,7 @@ export interface Settings extends Base {
   /** K-pop: artistas que a pessoa não quer ver. Quem chegou por convite escreve os próprios grupos e utts, e só vê datas deles. */
   kpop?: { off?: string[]; groups?: string; utts?: string };
   /** O espaço das duas contas: o que abro para a outra pessoa e o que já vi. Tudo começa desligado. */
-  us?: { on?: boolean; busy?: boolean; quietAt?: string; seen?: string; plans?: string; unpinned?: string[]; /** Primeiros passos já feitos ou dispensados. */ first?: string[] };
+  us?: { on?: boolean; busy?: boolean; /** Mostrar à outra conta onde está no caminho das metas. */ walk?: boolean; quietAt?: string; seen?: string; plans?: string; unpinned?: string[]; /** Primeiros passos já feitos ou dispensados. */ first?: string[] };
   /** Outros assuntos com página de datas, no mesmo formato da de K-pop. */
   topics?: string[];
   shelves: string[];
