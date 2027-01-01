@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type MouseEvent } from 'react';
+import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react';
 import { addDays, niceTime, relativeDay, shortDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { eventsOn } from '../core/items';
 import * as U from '../core/us';
@@ -35,6 +35,8 @@ export function Planos() {
   const from = addDays(today, skip), days = Array.from({ length: span }, (_, i) => addDays(from, i));
   const own = U.busySpans(db, from, span), kept = new Set(plans.map((p) => U.keptId(p.id)));
   const pick = plans.find((p) => p.id === seen);
+  const fresh = U.waiting(items, me, now).map((p) => p.updatedAt).sort().at(-1) ?? '';
+  useEffect(() => { if (fresh > (mine?.plans ?? '')) patch({ plans: fresh }); }, [fresh, mine?.plans]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Onde um período cai na coluna do dia, em porcentagem. Nada se não aparece. */
   const place = (day: Day, a: string, b: string): CSSProperties | undefined => {

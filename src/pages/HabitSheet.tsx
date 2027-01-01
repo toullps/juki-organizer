@@ -44,7 +44,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
         <div className="actions">
           <Button onClick={() => store.run((x, c) => A.setHabit(x, c, h, today, resting ? 'none' : 'rest'), resting ? 'Hábito de volta para hoje' : 'Hoje é descanso')}>{resting ? 'Tirar o descanso' : 'Hoje é descanso'}</Button>
           <Button onClick={() => save({ paused: !h.paused }, h.paused ? 'Hábito retomado' : 'Hábito em pausa. O histórico fica.')}>{h.paused ? 'Retomar' : 'Pausar'}</Button>
-          {row > 1 && <Mandar label="Mandar conquista" card={() => ({ type: 'win', title: h.name, sub: `${row} dias seguidos` })} />}
+          {row > 1 && <Mandar label="Mandar conquista" card={() => ({ type: 'win', title: h.name, sub: `${row} ${h.rule.freq === 'day' && h.rule.every === 1 ? 'dias seguidos' : 'vezes seguidas'}` })} />}
         </div>
         <details>
           <summary>Mais opções</summary>

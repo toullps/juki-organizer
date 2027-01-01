@@ -4,7 +4,7 @@ import * as A from '../core/actions';
 import { addDays, niceTime, relativeDay, weekday, WEEKDAYS } from '../core/dates';
 import { findLink } from '../core/link';
 import { settingsOf } from '../core/model';
-import { agreed, calm, faceId, faces, firstEmoji, instant, LASTFM, LISTENBRAINZ, LISTS, local, of, profiles, seenByOther, shownAt, type UsCard, type UsRow } from '../core/us';
+import { agreed, calm, faceId, faces, firstEmoji, instant, LASTFM, LISTENBRAINZ, LISTS, local, of, profiles, seenByOther, shownAt, waiting, type UsCard, type UsRow } from '../core/us';
 import { US_PAGES } from '../app/modules';
 import { useNow, useSettings, useStore } from '../app/store';
 import { useUs, useUsPhoto } from '../app/us';
@@ -27,7 +27,7 @@ export function UsPage() {
   const [sheet, setSheet] = useState(false);
   if (u.state !== 'on') return <><PageTitle icon="us" title="us" /><Door /></>;
   const page = US_PAGES.find((p) => p.path === `/us/${part}`), body = part === 'planos' ? <Planos /> : part === 'musicas' ? <Musicas /> : part === 'listas' ? <Listas /> : part === 'desejos' ? <Desejos /> : null;
-  const sub = <nav className="us-nav" aria-label="Partes do us">{US_PAGES.map((p) => <NavLink key={p.path} to={p.path} end>{p.name}</NavLink>)}</nav>;
+  const sub = <nav className="us-nav" aria-label="Partes do us">{US_PAGES.map((p) => <NavLink key={p.path} to={p.path} end>{p.name}{p.path === '/us/planos' && <UsDot at="planos" />}</NavLink>)}</nav>;
   const offline = u.offline && <p className="fine">Sem conexão. O que você escrever sobe depois.</p>;
   if (page && body) return <><PageTitle icon={page.icon} title={page.name} />{sub}{offline}{body}</>;
   return <><Profile onLimits={() => setSheet(true)} />{sub}{offline}<Feed />{sheet && <Limits onClose={() => setSheet(false)} />}</>;
@@ -245,11 +245,13 @@ export function UsPins(): ReactNode {
   const pins = calm(of(items, 'post'), us?.quietAt).filter((p) => !p.mine && p.data.pin && !us?.unpinned?.includes(p.id)).slice(-2);
   return pins.map((p) => <section key={p.id} className="tile us-pin"><header><small>{name} deixou aqui</small><Button kind="text" className="mini" aria-label="Tirar da tela Hoje" onClick={() => patch({ unpinned: [...(us?.unpinned ?? []), p.id].slice(-50) })}>tirar</Button></header>{p.data.text && <Linked text={p.data.text} />}{p.data.photo && !p.data.card && <Photo id={p.data.photo} />}{p.data.card && <CardView card={p.data.card} photo={p.data.photo}><Keep id={p.id} card={p.data.card} photo={p.data.photo} /></CardView>}</section>);
 }
-/** Um ponto no menu, sem número, quando há algo novo. */
-export function UsDot() {
+/** Um ponto no menu, sem número, quando há algo novo no feed ou uma proposta nova em Planos. */
+export function UsDot({ at }: { at?: 'feed' | 'planos' }) {
   const { state, mine, items, quiet } = useUs();
   const { us } = useSettings();
   const { pathname } = useLocation();
-  const on = pathname !== '/us' && !quiet && ((state === 'invited' && !mine) || (state === 'on' && of(items, 'post').some((p) => !p.mine && shownAt(p) > (us?.seen ?? ''))));
+  const me = useMe();
+  const plan = at !== 'feed' && pathname !== '/us/planos' && state === 'on' && !quiet && waiting(items, me, new Date().toISOString()).some((p) => p.updatedAt > (us?.plans ?? ''));
+  const on = plan || at !== 'planos' && pathname !== '/us' && !quiet && ((state === 'invited' && !mine) || (state === 'on' && of(items, 'post').some((p) => !p.mine && shownAt(p) > (us?.seen ?? ''))));
   return on ? <i className="us-dot"><span className="sr">, novidade</span></i> : null;
 }
