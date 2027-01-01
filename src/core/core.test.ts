@@ -315,3 +315,15 @@ describe('duplicar tarefa', () => {
     expect(copyOf(end, `${end.id}@2027-02-28`).date).toBe('2027-03-31');
   });
 });
+
+describe('dia em que a tarefa começa', () => {
+  const t: Task = { ...A.newTask(c, 'Regar', { date: '2027-01-04' }), rule: { freq: 'day', every: 2, until: '2027-01-31' } };
+  it('a repetição passa a contar do novo começo', () => {
+    const d = put(empty, [A.startOn(t, '2027-01-01')]);
+    expect(['2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map((x) => I.itemsOn(d, x).length)).toEqual([1, 0, 1, 0]);
+  });
+  it('um fim antes do começo sai', () => {
+    expect(A.startOn(t, '2027-02-05').rule).toEqual({ freq: 'day', every: 2, until: undefined });
+    expect(A.startOn(t, '2027-01-10').rule!.until).toBe('2027-01-31');
+  });
+});

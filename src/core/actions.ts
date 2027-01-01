@@ -85,6 +85,10 @@ export function duplicateTask(c: Ctx, i: TaskItem): Task {
   const date = t.date < c.today ? c.today : t.date;
   return { ...copy, date, endDate: t.endDate && addDays(date, daysBetween(t.date, t.endDate)) };
 }
+/** Muda o dia em que a tarefa começa. Um fim que ficaria antes do começo sai. */
+export function startOn(t: Task, date: Day): Task {
+  return { ...t, date, endDate: t.endDate && t.endDate > date ? t.endDate : undefined, rule: t.rule?.until && t.rule.until < date ? { ...t.rule, until: undefined } : t.rule };
+}
 function nextExact(rule: Rule, start: Day, next: Day): Day {
   for (let d: Day | undefined = next, n = 0; d && n < 12; n++, d = nextOccurrence(rule, start, addDays(d, 1))) if (d.slice(8) === start.slice(8)) return d;
   return next;

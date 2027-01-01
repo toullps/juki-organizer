@@ -34,7 +34,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     <C.Provider value={ui}>
       {children}
       {open?.type === 'capture' && <Capture options={open.options} onClose={ui.close} />}
-      {open?.type === 'task' && <TaskSheet key={open.key} itemKey={open.key} onClose={ui.close} />}
+      {open?.type === 'task' && <TaskSheet key={open.key.split('@')[0]} itemKey={open.key} onClose={ui.close} />}
       {open?.type === 'event' && <EventSheet key={open.id} id={open.id} onClose={ui.close} />}
       {open?.type === 'habit' && <HabitSheet key={open.id} id={open.id} onClose={ui.close} />}
       {open?.type === 'money' && <MoneySheet key={open.id} id={open.id} onClose={ui.close} />}
