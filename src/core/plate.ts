@@ -1,15 +1,16 @@
 import type { Meal, MealTime } from './model';
 
 /** Pratinhos, fundos e recorte das fotos de comida. Aqui só há contas e nomes; os desenhos estão em ui/plates.ts. */
-export type PlateId = 'babado' | 'coracao' | 'gatinho' | 'flor' | 'morango' | 'nuvem' | 'morcego' | 'caixao' | 'teia' | 'lua';
-export type SceneId = 'xadrez' | 'bolinhas' | 'morangos' | 'lacos' | 'estrelas' | 'nuvens' | 'morcegos' | 'luas' | 'rosas';
-export const PLATES: [PlateId, string][] = [['babado', 'babado'], ['coracao', 'coração'], ['gatinho', 'gatinho'], ['flor', 'flor'], ['morango', 'morango'], ['nuvem', 'nuvem']];
-export const SCENES: [SceneId, string][] = [['xadrez', 'xadrez'], ['bolinhas', 'bolinhas'], ['morangos', 'moranguinhos'], ['lacos', 'lacinhos'], ['estrelas', 'estrelas'], ['nuvens', 'nuvens']];
-/** A conta gótica tem os seus. */
-export const GOTH_PLATES: [PlateId, string][] = [['morcego', 'morcego'], ['caixao', 'caixão'], ['teia', 'teia'], ['coracao', 'coração'], ['lua', 'lua'], ['babado', 'babado']];
-export const GOTH_SCENES: [SceneId, string][] = [['morcegos', 'morceguinhos'], ['xadrez', 'xadrez'], ['luas', 'luas'], ['rosas', 'rosas'], ['estrelas', 'estrelas'], ['bolinhas', 'bolinhas']];
-const OWN: Record<MealTime, [PlateId, SceneId]> = { morning: ['babado', 'xadrez'], lunch: ['flor', 'bolinhas'], snack: ['coracao', 'morangos'], dinner: ['gatinho', 'estrelas'] };
-const GOTH: Record<MealTime, [PlateId, SceneId]> = { morning: ['babado', 'rosas'], lunch: ['teia', 'xadrez'], snack: ['coracao', 'morcegos'], dinner: ['morcego', 'luas'] };
+export type PlateId = 'redondo' | 'coracao' | 'flor' | 'nuvem' | 'gatinho' | 'quadrado' | 'morcego' | 'caixao';
+export type SceneId = 'rosa' | 'azul' | 'lilas' | 'creme' | 'xadrez' | 'bolinhas';
+/** Júlia pediu pratos simples: uma forma lisa, uma borda fina e fundo de uma cor só. */
+export const PLATES: [PlateId, string][] = [['redondo', 'redondo'], ['coracao', 'coração'], ['flor', 'flor'], ['nuvem', 'nuvem'], ['gatinho', 'gatinho'], ['quadrado', 'quadradinho']];
+export const SCENES: [SceneId, string][] = [['rosa', 'rosa'], ['azul', 'azul'], ['lilas', 'lilás'], ['creme', 'creme'], ['xadrez', 'xadrez clarinho'], ['bolinhas', 'bolinhas clarinhas']];
+/** A conta gótica tem as mesmas ideias nas cores dela, com duas formas próprias. */
+export const GOTH_PLATES: [PlateId, string][] = [['redondo', 'redondo'], ['coracao', 'coração'], ['morcego', 'morcego'], ['caixao', 'caixão'], ['flor', 'flor'], ['quadrado', 'quadradinho']];
+export const GOTH_SCENES: [SceneId, string][] = [['rosa', 'vinho'], ['azul', 'cinza'], ['lilas', 'roxo'], ['creme', 'preto'], ['xadrez', 'xadrez escuro'], ['bolinhas', 'bolinhas escuras']];
+const OWN: Record<MealTime, [PlateId, SceneId]> = { morning: ['redondo', 'creme'], lunch: ['redondo', 'azul'], snack: ['coracao', 'rosa'], dinner: ['redondo', 'lilas'] };
+const GOTH: Record<MealTime, [PlateId, SceneId]> = { morning: ['redondo', 'creme'], lunch: ['redondo', 'azul'], snack: ['coracao', 'rosa'], dinner: ['redondo', 'lilas'] };
 /** O que a pessoa escolheu, ou o par de cada refeição. */
 export function plateOf(at: MealTime, goth: boolean, m?: Pick<Meal, 'plate' | 'scene'>): { plate: PlateId; scene: SceneId } {
   const [plate, scene] = (goth ? GOTH : OWN)[at], has = (l: [string, string][], id?: string) => l.some(([x]) => x === id);
