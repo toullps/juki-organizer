@@ -18,6 +18,7 @@ import { KpopFields } from './Kpop';
 import { EndAccount, Password, topicsIn } from './Conta';
 import { readSize, saveSize, SIZES } from '../ui/size';
 import { Themes } from './Temas';
+import { WishSettings } from './Wishlist';
 import { turnOff } from '../data/push';
 
 export function Pontos() {
@@ -94,6 +95,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
       <Themes />
       <Card title="Lembretes" action={<Link className="btn text" to="/lembretes">abrir</Link>}><p>{s.remind.on ? `Ligados.${s.remind.summary ? ` Resumo às ${niceTime(s.remind.summaryAt)}.` : ''}` : 'Desligados. Ligue no aparelho onde quer receber.'}</p></Card>
       <Card title="Celular" action={<Link className="btn text" to="/celular">abrir</Link>}><p>Atalhos, widgets, avisos do banco e a agenda no calendário do celular.</p></Card>
+      {!store.guest && <WishSettings />}
       <Card title="Modo viagem"><Viagem /></Card>
       <Card title="Fotos"><div className="stack">
         <PhotoPicker slot="topo" label="Capa da tela Hoje" />
