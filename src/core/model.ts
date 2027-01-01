@@ -402,6 +402,8 @@ export interface Settings extends Base {
   trips?: { from: Day; to: Day }[];
   /** Quanto quer gastar por mês com a wishlist, em centavos. */
   wishCap?: number;
+  /** Quanto quer gastar por mês, no total. É opcional. */
+  monthCap?: number;
   /** O que a pessoa escondeu da agenda. */
   agendaOff?: string[];
   /** Trabalha também nos feriados nacionais. */
