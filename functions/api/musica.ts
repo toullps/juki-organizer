@@ -1,7 +1,7 @@
 /** Busca de músicas e álbuns. A chave fica só aqui no servidor, e só responde a quem tem conta no app. */
 interface Env { SPOTIFY_CLIENT_ID?: string; SPOTIFY_CLIENT_SECRET?: string }
 interface Raw { name: string; type: string; artists?: { name: string }[]; external_urls?: { spotify?: string }; images?: { url: string; width: number }[]; album?: { images?: { url: string; width: number }[] } }
-export interface Song { type: 'track' | 'album'; title: string; artist: string; image?: string; link: string }
+export interface Song { type: 'track' | 'album' | 'artist'; title: string; artist: string; image?: string; link: string }
 // Endereço e chave pública, os mesmos que o navegador já conhece.
 const AUTH = 'https://olqblfpcouvwqsmfloea.supabase.co/auth/v1/user';
 export const PUBLIC_KEY = 'sb_publishable_it38Ey928hySnEYgoINWuQ_-MKUO3bP';
@@ -18,8 +18,8 @@ async function keyOf(env: Env): Promise<string> {
 }
 export const songOf = (r: Raw): Song | undefined => {
   const link = r.external_urls?.spotify, pics = [...(r.images ?? r.album?.images ?? [])].sort((a, b) => a.width - b.width);
-  if (!link || (r.type !== 'track' && r.type !== 'album')) return undefined;
-  return { type: r.type, title: r.name, artist: (r.artists ?? []).map((a) => a.name).join(', '), image: (pics.find((p) => p.width >= 250) ?? pics[pics.length - 1])?.url, link };
+  if (!link || (r.type !== 'track' && r.type !== 'album' && r.type !== 'artist')) return undefined;
+  return { type: r.type, title: r.name, artist: r.type === 'artist' ? r.name : (r.artists ?? []).map((a) => a.name).join(', '), image: (pics.find((p) => p.width >= 250) ?? pics[pics.length - 1])?.url, link };
 };
 export async function onRequestGet({ request, env }: { request: Request; env: Env }): Promise<Response> {
   if (request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'só pelo app' }, 403);
@@ -38,10 +38,11 @@ export async function onRequestGet({ request, env }: { request: Request; env: En
       return json({ songs: d.title ? [{ type: pasted[1], title: d.title, artist: '', image: d.thumbnail_url, link }] : [] });
     }
     if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_CLIENT_SECRET) return json({ error: 'chave' }, 503);
-    const r = await fetch(`https://api.spotify.com/v1/search?${new URLSearchParams({ q, type: 'track,album', limit: '6', market: 'BR' })}`, { headers: { Authorization: `Bearer ${await keyOf(env)}` }, signal: AbortSignal.timeout(8000) });
+    const faces = new URL(request.url).searchParams.get('de') === 'artist';
+    const r = await fetch(`https://api.spotify.com/v1/search?${new URLSearchParams({ q, type: faces ? 'artist' : 'track,album', limit: '6', market: 'BR' })}`, { headers: { Authorization: `Bearer ${await keyOf(env)}` }, signal: AbortSignal.timeout(8000) });
     if (!r.ok) { if (r.status === 401) token = undefined; return json({ error: r.status === 429 ? 'limite' : 'busca', status: r.status }, 502); }
-    const d = await r.json() as { tracks?: { items: (Raw | null)[] }; albums?: { items: (Raw | null)[] } };
+    const d = await r.json() as { tracks?: { items: (Raw | null)[] }; albums?: { items: (Raw | null)[] }; artists?: { items: (Raw | null)[] } };
     const list = (l?: { items: (Raw | null)[] }) => (l?.items ?? []).flatMap((x) => (x ? songOf(x) ?? [] : []));
-    return json({ songs: [...list(d.tracks), ...list(d.albums)] });
+    return json({ songs: [...list(d.tracks), ...list(d.albums), ...list(d.artists)] });
   } catch { return json({ error: 'busca' }, 502); }
 }

@@ -13,12 +13,12 @@ interface Pic { id: string; data: string }
 export interface UsView extends UsSnap { offline: boolean }
 type Extra = Partial<Pick<UsRow, 'openAt' | 'parent' | 'ep'>>;
 const rpc = async (name: string, args?: object) => { const { data, error } = await cloud!.rpc(name, args); if (error) throw error; return data as unknown; };
-const noted = new Map<number, { at: number; got: Promise<Play[]> }>();
-/** As músicas que o servidor anotou nos últimos dias. Uma pergunta serve para os dois lados; sem resposta, fica sem elas. */
-export function playsOf(days: number): Promise<Play[]> {
+const noted = new Map<number, { at: number; got: Promise<Play[] | undefined> }>();
+/** As músicas que o servidor anotou nos últimos dias. Uma pergunta serve para os dois lados; sem resposta, não devolve nada. */
+export function playsOf(days: number): Promise<Play[] | undefined> {
   const old = noted.get(days);
   if (old && Date.now() - old.at < 30_000) return old.got;
-  const got = cloud ? rpc('us_plays_since', { since: new Date(Date.now() - days * 86_400_000).toISOString() }).then((x) => x as Play[], () => []) : Promise.resolve([]);
+  const got = cloud ? rpc('us_plays_since', { since: new Date(Date.now() - days * 86_400_000).toISOString() }).then((x) => x as Play[], () => undefined) : Promise.resolve(undefined);
   noted.set(days, { at: Date.now(), got });
   return got;
 }
@@ -128,6 +128,7 @@ export class Us {
     this.queue = []; this.pics = []; this.photos.clear();
     await this.change('us:queue', () => []); await this.change('us:pics', () => []);
     await this.store.local.dropMeta('us:pic:');
+    await this.store.local.dropMeta('us:ouvi:');
   }
   private async push(rows: UsRow[]) {
     const wire = (r: UsRow) => ({ id: r.id, kind: r.kind, data: r.data, openAt: r.openAt ?? null, parent: r.parent ?? null, ep: r.ep ?? null, updatedAt: r.updatedAt, deleted: !!r.deleted });

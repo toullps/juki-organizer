@@ -3,7 +3,6 @@ import { local } from './us';
 
 /** O que uma conta pública do ListenBrainz ouviu. Lido direto pelo aparelho, sem chave. */
 export interface Heard { title: string; artist: string; link: string; cover?: string; now?: boolean; at?: string }
-export interface Listener { user: string; tracks: Heard[]; top: string[]; error?: 'missing' | 'busy' }
 interface Meta { track_name?: string; artist_name?: string; release_name?: string; additional_info?: Record<string, unknown>; mbid_mapping?: { caa_id?: number; caa_release_mbid?: string; recording_mbid?: string; url_rels?: { url: string }[] } | null }
 export interface Listen { listened_at?: number; track_metadata?: Meta }
 
@@ -19,11 +18,10 @@ export function heardOf(l: Listen, user: string, now = false): Heard | undefined
     now: now || undefined, at: !now && l.listened_at ? new Date(l.listened_at * 1000).toISOString() : undefined,
   };
 }
-/** Os artistas mais ouvidos nos últimos 7 dias, sem números. */
-export function weekOf(list: Listen[], nowMs: number): string[] {
-  const n = new Map<string, number>();
-  for (const l of list) if ((l.listened_at ?? 0) * 1000 > nowMs - 7 * 86_400_000 && l.track_metadata?.artist_name) n.set(l.track_metadata.artist_name, (n.get(l.track_metadata.artist_name) ?? 0) + 1);
-  return [...n].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a]) => a);
+/** Só o que o app usa: o histórico fica guardado no aparelho e precisa ser leve. */
+export function slim(l: Listen): Listen {
+  const t = l.track_metadata, m = t?.mbid_mapping, h = heardOf(l, '');
+  return { listened_at: l.listened_at, track_metadata: t && { track_name: t.track_name, artist_name: t.artist_name, release_name: t.release_name, additional_info: h && (SPOTIFY.test(h.link) || FMLINK.test(h.link)) ? { origin_url: h.link } : undefined, mbid_mapping: m && { caa_id: m.caa_id, caa_release_mbid: m.caa_release_mbid, recording_mbid: m.recording_mbid } } };
 }
 async function get(user: string, what: string): Promise<Listen[]> {
   const r = await fetch(`${API}${encodeURIComponent(user)}/${what}`, { signal: AbortSignal.timeout(15_000), referrerPolicy: 'no-referrer' });
@@ -49,9 +47,9 @@ export function blend(live: Heard[], list: Heard[]): Heard[] {
   }
   return out.filter((h, i) => !h.now || i === 0);
 }
-// As músicas vistas enquanto o app está aberto preenchem o espaço até a lista chegar.
+/** A música de agora ou a última. As vistas com o app aberto preenchem o espaço até a lista chegar. */
 const seen = new Map<string, Heard[]>();
-async function live(user: string): Promise<Heard[]> {
+export async function live(user: string): Promise<Heard[]> {
   const old = seen.get(user) ?? [];
   try {
     const r = await fetch(`${LAST}${encodeURIComponent(user)}/latest-song`, { signal: AbortSignal.timeout(8000), referrerPolicy: 'no-referrer' });
@@ -73,20 +71,11 @@ export function fuse(list: Listen[], plays: Play[]): Listen[] {
   const more = plays.map(listenOf).filter((p) => p.listened_at! > last && !near.some((l) => p.listened_at! - l.listened_at! < 600 && low(l.track_metadata?.track_name) === low(p.track_metadata!.track_name) && low(l.track_metadata?.artist_name) === low(p.track_metadata!.artist_name)));
   return [...more, ...list];
 }
-/** As últimas músicas: a de agora pelo Last.fm, as outras pelo ListenBrainz. Basta um dos dois perfis. */
-export async function hear(user?: string, lastfm?: string, noted?: Promise<Play[]>): Promise<Listener> {
-  const [now, late, plays] = await Promise.all([lastfm ? live(lastfm) : [], user ? listed(user) : undefined, lastfm && noted ? noted : []]);
-  const tracks = blend([...now, ...plays.flatMap((p) => heardOf(listenOf(p), lastfm!) ?? [])], late?.tracks ?? []).slice(0, 5);
-  return { user: user ?? lastfm ?? '', tracks, top: late?.top ?? [], error: tracks.length ? undefined : user ? late?.error : lastfm ? 'busy' : undefined };
-}
-async function listed(user: string): Promise<Listener> {
-  try {
-    const [list, on] = await Promise.all([get(user, 'listens?count=100'), get(user, 'playing-now').catch(() => [])]);
-    const now = on[0] && heardOf(on[0], user, true), past = list.flatMap((l) => heardOf(l, user) ?? []);
-    if (now && past[0]?.title === now.title && past[0].artist === now.artist) past.shift();
-    return { user, tracks: [...(now ? [now] : []), ...past].slice(0, 5), top: weekOf(list, Date.now()) };
-  } catch (e) { return { user, tracks: [], top: [], error: (e as Error).message === '404' ? 'missing' : 'busy' }; }
-}
+/** O que está tocando agora no ListenBrainz, para quem não tem Last.fm. */
+export async function playingNow(user: string): Promise<Heard[]> { const [l] = await get(user, 'playing-now').catch(() => []); const h = l && heardOf(l, user, true); return h ? [h] : []; }
+/** As cinco últimas, de tudo o que já chegou. */
+export const latest = (now: Heard[], plays: Play[], list: Listen[], user: string, lastfm?: string): Heard[] =>
+  blend([...now, ...plays.slice(0, 8).flatMap((p) => heardOf(listenOf(p), lastfm ?? user) ?? [])], list.slice(0, 30).flatMap((l) => heardOf(l, user) ?? [])).slice(0, 5);
 
 /** Uma linha do relatório: música, álbum ou artista, com quantas vezes tocou. */
 export interface Count { key: string; name: string; artist: string; n: number; link?: string; cover?: string }
@@ -126,18 +115,22 @@ export function together(a: Report, b: Report): { artists: Count[]; songs: Count
   const share = a.total && b.total ? a.artists.reduce((s, i) => s + Math.min(i.n / a.total, (b.artists.find((j) => j.key === i.key)?.n ?? 0) / b.total), 0) : 0;
   return { artists: both(a.artists, b.artists), songs: both(a.songs, b.songs), match: Math.round(share * 100) };
 }
-const kept = new Map<string, { at: number; list: Listen[] }>();
-/** O histórico recente, em até 3 páginas de mil. Guardado por 5 minutos. */
-export async function history(user: string, days: number): Promise<Listen[]> {
-  const old = kept.get(`${user}:${days}`);
-  if (old && Date.now() - old.at < 300_000) return old.list;
-  const list: Listen[] = [], until = Date.now() / 1000 - days * 86_400;
-  for (let max = Math.ceil(Date.now() / 1000) + 60, i = 0; i < 3; i++) {
-    const page = await get(user, `listens?count=1000&max_ts=${max}`);
-    list.push(...page);
-    max = page[page.length - 1]?.listened_at ?? 0;
-    if (page.length < 1000 || max < until) break;
+/** O histórico guardado: até onde vai para trás, quando foi lido e quando foi lido inteiro. */
+export interface Shelf { days: number; at: number; full: number; list: Listen[] }
+const DAY = 86_400, FULL = 86_400_000;
+/** Traz o histórico. Com um guardado, pede só dali para a frente (com 2 dias de folga); inteiro, uma vez por dia. */
+export async function catchUp(user: string, days: number, old?: Shelf): Promise<Shelf> {
+  const at = Date.now(), until = at / 1000 - days * DAY, newest = old?.list[0]?.listened_at;
+  if (old && newest && old.days >= days && at - old.full < FULL) {
+    const from = newest - 2 * DAY, page = await get(user, `listens?count=1000&min_ts=${from}`);
+    if (page.length < 1000) return { ...old, at, list: [...page.map(slim), ...old.list.filter((l) => (l.listened_at ?? 0) <= from && (l.listened_at ?? 0) >= at / 1000 - old.days * DAY)] };
   }
-  kept.set(`${user}:${days}`, { at: Date.now(), list });
-  return list;
+  const list: Listen[] = [], size = days > 7 ? 1000 : 100;
+  for (let max = Math.ceil(at / 1000) + 60, i = 0; i < 3; i++) {
+    const page = await get(user, `listens?count=${size}&max_ts=${max}`);
+    list.push(...page.map(slim));
+    max = page[page.length - 1]?.listened_at ?? 0;
+    if (page.length < size || max < until) break;
+  }
+  return { days, at, full: at, list };
 }
