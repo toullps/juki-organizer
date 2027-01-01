@@ -139,6 +139,7 @@ interface NoteText extends Base {
   topicId?: string;
   goalId?: string;
   mediaId?: string;
+  /** A categoria da anotação. O nome do campo vem de quando eram pastas. */
   folder?: string;
   tags?: string;
   image?: string;
@@ -414,12 +415,16 @@ export interface Settings extends Base {
   charm: Charm;
   /** Cor escolhida para cada área na agenda. */
   tones?: Record<string, number>;
+  /** Categorias das anotações, com a cor de cada uma. */
+  noteCats?: { name: string; tone: number }[];
   /** Dias que um desejo novo descansa antes da pergunta. 0 desliga. */
   rest?: number;
   /** Cartões da tela Hoje, na ordem. Sem isto, valem os do começo. */
   home?: Widget[];
   /** Os cartões do celular, com ordem e tamanho próprios (1 ou 2 colunas). */
   phoneHome?: Widget[];
+  /** Quando cada tela foi arrumada pela última vez, para um aparelho não desfazer a arrumação do outro. */
+  homeAt?: string; phoneHomeAt?: string;
   /** A pessoa tirou o cartão de água da tela Hoje. */
   noWater?: boolean;
 }
@@ -428,6 +433,8 @@ export interface Widget {
   id: string; type: WidgetType;
   /** Tamanho em colunas (1 a 4) e linhas (1 a 4). */
   w: number; h: number;
+  /** Coluna em que a pessoa deixou (0 é a primeira). Sem isto, vai para o primeiro lugar livre. */
+  x?: number;
   text?: string; date?: Day; tone?: number; sticker?: string;
   links?: { name: string; url: string }[];
 }

@@ -33,7 +33,7 @@ export function Busca() {
       case 'project': return go(`/projetos/${f.id}`);
       case 'goal': return go(`/metas/${f.id}`);
       case 'topic': return go(`/${get(db, 'topic', f.id)?.sphere === 'work' ? 'trabalho' : 'estudos'}/${f.id}`);
-      default: return go(`/notas?q=${encodeURIComponent(f.title)}`);
+      default: return go(`/notas/${f.id}`);
     }
   };
   return (

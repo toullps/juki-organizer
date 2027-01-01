@@ -61,44 +61,99 @@ function withWater(list: Widget[], s: Settings, phone: boolean): Widget[] {
 export const homeOf = (s: Settings, phone = false): Widget[] => rawHome(s, phone).filter((w) => INFO.has(w.type));
 /** Enquanto a pessoa não arruma o celular: os do começo e, depois deles, os que ela pôs no computador. */
 function firstPhone(home: Widget[] = []): Widget[] {
-  const mine = (w: Widget): Widget => ({ ...w, w: WIDE.includes(w.type) || w.w > 2 ? 2 : 1, h: Math.min(2, w.h) });
+  const mine = ({ x: _, ...w }: Widget): Widget => ({ ...w, w: WIDE.includes(w.type) || w.w > 2 ? 2 : 1, h: Math.min(2, w.h) });
   return [...PHONE_HOME, ...home.filter((w) => !PHONE_HOME.some((p) => p.type === w.type)).map((w) => (w.type === 'calendar' ? { ...mine(w), h: 1 } : mine(w)))];
 }
 const HIDE: Record<Mode, WidgetType[] | undefined> = { complete: undefined, essential: ['start', 'today'], light: ['start', 'today', 'care', 'water', 'photo', 'quote', 'sticker'] };
 export const shownIn = (list: Widget[], mode: Mode, s: Settings): Widget[] => list.filter((w) => (!HIDE[mode] || HIDE[mode]!.includes(w.type)) && !s.hidden.includes(infoOf(w.type).needs ?? ''));
 
-export const saveHome = (db: Db, c: Ctx, home: Widget[], phone = false): Change => saveSettings(db, c, phone ? { phoneHome: home } : { home });
+/** Grava uma das telas. A outra, se ainda acompanhava esta, fica guardada como está: depois disso uma nunca muda a outra. */
+export function saveHome(db: Db, c: Ctx, home: Widget[], phone = false): Change {
+  const s = settingsOf(db), other = rawHome(s, !phone), kept = other.length !== (phone ? s.home : s.phoneHome)?.length ? other : undefined;
+  return saveSettings(db, c, phone ? { phoneHome: home, phoneHomeAt: c.now, ...(kept ? { home: kept } : {}) } : { home, homeAt: c.now, ...(kept ? { phoneHome: kept } : {}) });
+}
+/** Entre duas versões das configurações, cada tela fica com a arrumação mais recente. Devolve `theirs` quando não há nada a manter. */
+export function mergeHomes(mine: Settings, theirs: Settings): Settings {
+  const big = (mine.homeAt ?? '') > (theirs.homeAt ?? ''), small = (mine.phoneHomeAt ?? '') > (theirs.phoneHomeAt ?? '');
+  return !big && !small ? theirs : { ...theirs, ...(big ? { home: mine.home, homeAt: mine.homeAt } : {}), ...(small ? { phoneHome: mine.phoneHome, phoneHomeAt: mine.phoneHomeAt } : {}) };
+}
+export const colsOf = (phone: boolean) => (phone ? 2 : 4);
+
+/** Um cartão já com lugar na grade. */
+export type Placed = Widget & { x: number; y: number };
+/** Dá lugar a cada um, na ordem: quem tem coluna sobe até encostar no de cima; quem não tem vai para o primeiro espaço livre. */
+export function pack(list: Widget[], cols: number): Placed[] {
+  const floor: number[] = Array(cols).fill(0), used = new Set<string>();
+  const out = list.map((item): Placed => {
+    const w = Math.min(cols, item.w), span = (x: number) => floor.slice(x, x + w);
+    let x = Math.min(item.x ?? 0, cols - w), y = Math.max(...span(x));
+    if (item.x === undefined) {
+      const free = (fx: number, fy: number) => { for (let i = 0; i < w; i++) for (let j = 0; j < item.h; j++) if (used.has(`${fx + i},${fy + j}`)) return false; return true; };
+      find: for (y = 0; ; y++) for (x = 0; x <= cols - w; x++) if (free(x, y)) break find;
+    }
+    for (let i = x; i < x + w; i++) { floor[i] = Math.max(floor[i], y + item.h); for (let j = 0; j < item.h; j++) used.add(`${i},${y + j}`); }
+    return { ...item, w, x, y };
+  });
+  return out.sort((a, b) => a.y - b.y || a.x - b.x);
+}
+const meets = (a: Placed, x: number, w: number) => a.x < x + w && x < a.x + a.w;
+/** Leva um cartão para a coluna `x`, depois dos que `above` diz que ficam acima. `swap` é o vizinho de lado que troca de lugar com ele. */
+export function moveTo(list: Placed[], id: string, x: number, above: (w: Placed) => boolean, cols: number, swap?: string): Placed[] {
+  const me = list.find((w) => w.id === id);
+  if (!me) return list;
+  const other = list.find((w) => w.id === swap && canSwap(me, w)), left = !!other && other.x < me.x;
+  const to = other ? (left ? other.x : other.x + other.w - me.w) : Math.max(0, Math.min(cols - me.w, x));
+  const rest = list.filter((w) => w.id !== id).map((w) => (w === other ? { ...w, x: left ? me.x + me.w - w.w : me.x } : w));
+  const at = rest.findIndex((w) => w.id === other?.id || (meets(w, to, me.w) && !above(w)));
+  rest.splice(at < 0 ? rest.length : at, 0, { ...me, x: to });
+  return pack(rest, cols);
+}
+/** Dois lado a lado, e o que sai cabe no lugar que o outro deixa. */
+export const canSwap = (me: Placed, w: Placed) => w.id !== me.id && !meets(w, me.x, me.w) && w.y < me.y + me.h && me.y < w.y + w.h && w.w <= me.w;
+export type Way = 'left' | 'right' | 'up' | 'down';
+/** Um passo para um lado, para quem prefere botões. Sem para onde ir, devolve undefined. */
+export function nudge(list: Placed[], id: string, way: Way, cols: number): Placed[] | undefined {
+  const me = list.find((w) => w.id === id);
+  if (!me) return undefined;
+  if (way === 'up' || way === 'down') {
+    const line = list.filter((w) => w.id !== id && meets(w, me.x, me.w)), next = way === 'up' ? line.filter((w) => w.y < me.y).at(-1) : line.find((w) => w.y > me.y);
+    return next && moveTo(list, id, me.x, (w) => (way === 'up' ? w.y < next.y : w.y <= next.y), cols);
+  }
+  const x = me.x + (way === 'left' ? -1 : 1), side = list.find((w) => canSwap(me, w) && meets(w, x, me.w));
+  if (x < 0 || x + me.w > cols) return undefined;
+  return moveTo(list, id, x, (w) => w.y < me.y, cols, side?.id);
+}
+/** Guarda os lugares escolhidos. Os que não estavam à vista continuam na lista, no fim. */
+export function placeWidgets(db: Db, c: Ctx, placed: Placed[], phone = false): Change {
+  const raw = rawHome(settingsOf(db), phone), rank = new Map(placed.map((p, n) => [p.id, n]));
+  const at = (w: Widget) => rank.get(w.id) ?? placed.length;
+  return saveHome(db, c, [...raw].sort((a, b) => at(a) - at(b)).map((w) => { const p = placed[at(w)]; return p ? { ...w, x: p.x, w: p.w, h: p.h } : w; }), phone);
+}
 export function addWidget(db: Db, c: Ctx, type: WidgetType, phone = false): Change {
   const i = infoOf(type), list = rawHome(settingsOf(db), phone);
   if (!i.many && list.some((w) => w.type === type)) return [];
-  return saveHome(db, c, [...list, { id: i.many ? c.id() : type, type, w: phone ? (WIDE.includes(type) ? 2 : 1) : i.w, h: phone ? (type === 'photo' ? 2 : 1) : i.h }], phone);
+  const made: Widget = { id: i.many ? c.id() : type, type, w: phone ? (WIDE.includes(type) ? 2 : 1) : i.w, h: phone ? (type === 'photo' ? 2 : 1) : i.h };
+  return saveHome(db, c, [...list, made], phone);
 }
-/** Tamanho vale só para a tela em que foi mudado; texto, data e cor valem nas duas. */
-export function setWidget(db: Db, c: Ctx, id: string, { w, h, ...rest }: Partial<Omit<Widget, 'id' | 'type'>>, phone = false): Change {
-  const s = settingsOf(db);
-  const edit = (list: Widget[], size: boolean, most: number) => list.map((x) => (x.id === id ? { ...x, ...rest, ...(size ? { w: Math.min(most, clamp(w ?? x.w)), h: clamp(h ?? x.h) } : {}) } : x));
-  const touch = (list: Widget[] | undefined, mine: boolean) => mine || (!!Object.keys(rest).length && !!list?.some((x) => x.id === id));
-  const big = touch(s.home, !phone), small = touch(s.phoneHome, phone);
-  return saveSettings(db, c, { ...(big ? { home: edit(rawHome(s), !phone, 4) } : {}), ...(small ? { phoneHome: edit(rawHome(s, true), phone, 2) } : {}) });
+/** Tamanho, lugar, cor e desenho valem só para a tela em que foram mudados. O que foi escrito no cartão (texto, data, links) é o mesmo nas duas. */
+export function setWidget(db: Db, c: Ctx, id: string, patch: Partial<Omit<Widget, 'id' | 'type'>>, phone = false): Change {
+  const s = settingsOf(db), { w, h, x: _, ...rest } = patch, most = colsOf(phone);
+  const mine = rawHome(s, phone).map((i): Widget => {
+    if (i.id !== id) return i;
+    const wide = Math.min(most, clamp(w ?? i.w));
+    return { ...i, ...rest, w: wide, h: clamp(h ?? i.h), ...(i.x === undefined ? {} : { x: Math.min(i.x, most - wide) }) };
+  });
+  const [out] = saveHome(db, c, mine, phone) as [Settings];
+  const said = Object.fromEntries((['text', 'date', 'links'] as const).filter((k) => k in rest).map((k) => [k, rest[k]]));
+  const side = phone ? 'home' : 'phoneHome';
+  return Object.keys(said).length && out[side]?.some((i) => i.id === id) ? [{ ...out, [side]: out[side].map((i) => (i.id === id ? { ...i, ...said } : i)) }] : [out];
 }
 /** A foto do cartão vai junto, e volta junto se a pessoa desfizer. Se ela ainda aparece na outra tela, fica. */
 export function removeWidget(db: Db, c: Ctx, id: string, phone = false): Change {
   const s = settingsOf(db), photo = get(db, 'photo', photoId(`w-${id}`));
-  const used = (phone ? s.home : s.phoneHome)?.some((w) => w.id === id);
-  const left = rawHome(s, phone).filter((w) => w.id !== id);
-  return [...saveSettings(db, c, { ...(phone ? { phoneHome: left } : { home: left }), ...(id === 'water' ? { noWater: true } : {}) }), ...(photo && !used ? remove(c, photo) : [])];
-}
-/** Põe um cartão no lugar de outro; os do meio andam. */
-export function reorder<T extends { id: string }>(list: T[], id: string, over: string): T[] {
-  const from = list.findIndex((w) => w.id === id), to = list.findIndex((w) => w.id === over);
-  if (from < 0 || to < 0 || from === to) return list;
-  const out = [...list];
-  out.splice(to, 0, ...out.splice(from, 1));
-  return out;
-}
-export function orderWidgets(db: Db, c: Ctx, ids: string[], phone = false): Change {
-  const rank = (w: Widget) => { const n = ids.indexOf(w.id); return n < 0 ? 99 : n; };
-  return saveHome(db, c, [...rawHome(settingsOf(db), phone)].sort((a, b) => rank(a) - rank(b)), phone);
+  const used = rawHome(s, !phone).some((w) => w.id === id);
+  const [out] = saveHome(db, c, rawHome(s, phone).filter((w) => w.id !== id), phone) as [Settings];
+  return [id === 'water' ? { ...out, noWater: true } : out, ...(photo && !used ? remove(c, photo) : [])];
 }
 
 /** Frases da casa, usadas enquanto a pessoa não escreve as dela. */

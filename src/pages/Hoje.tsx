@@ -38,8 +38,9 @@ export function Hoje() {
   const total = list.length + care.length;
   const did = list.filter((i) => i.done).length + care.filter((h) => habitCounts(logOf(db, h.id, today))).length;
   const start = () => {
-    // Guarda a ordem que está na tela, para nada pular de lugar ao começar.
-    if (!(phone ? s.phoneHome : s.home)) store.run((d, c) => W.saveHome(d, c, W.homeOf(s, phone), phone));
+    // Guarda os lugares que estão na tela, para nada pular ao começar.
+    const list = W.shownIn(W.homeOf(s, phone), 'complete', s);
+    if (!(phone ? s.phoneHome : s.home) || list.some((w) => w.x === undefined)) store.run((d, c) => W.placeWidgets(d, c, W.pack(list, W.colsOf(phone)), phone));
     edit(true);
   };
   return (
@@ -105,7 +106,7 @@ function Recalls() {
   const work = D.workNote(s, today, new Date());
   return <>
     {work && <section className="tile us-pin"><header><small>Para hoje no trabalho</small><Button kind="text" className="mini" onClick={() => store.run((d, c) => A.saveSettings(d, c, { workNote: undefined }), 'Recado visto')}>vi</Button></header><p className="pre">{work}</p></section>}
-    {D.notesBack(db, today).slice(0, 2).map((n) => <section key={n.id} className="tile us-pin"><header><small>Você pediu para ver de novo</small><span><Link className="btn text mini" to="/notas">abrir</Link><Button kind="text" className="mini" onClick={() => store.run(() => [{ ...n, showOn: undefined }], 'Anotação vista')}>vi</Button></span></header><p className="pre clip">{n.text}</p></section>)}
+    {D.notesBack(db, today).slice(0, 2).map((n) => <section key={n.id} className="tile us-pin"><header><small>Você pediu para ver de novo</small><span><Link className="btn text mini" to={`/notas/${n.id}`}>abrir</Link><Button kind="text" className="mini" onClick={() => store.run(() => [{ ...n, showOn: undefined }], 'Anotação vista')}>vi</Button></span></header><p className="pre clip">{n.text.trim()}</p></section>)}
   </>;
 }
 

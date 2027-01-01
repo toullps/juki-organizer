@@ -19,7 +19,8 @@ import { Aviso, Lembretes } from '../pages/Lembretes';
 import { Foco } from '../pages/Foco';
 import { Hoje } from '../pages/Hoje';
 import { Habitos } from '../pages/Habitos';
-import { Casa, Notas, Tarefas } from '../pages/Listas';
+import { Casa, Tarefas } from '../pages/Listas';
+import { blankNote, Nota, Notas } from '../pages/Notas';
 import { Projeto, Projetos } from '../pages/Projetos';
 import { Tudo } from '../pages/Tudo';
 import { Retorno } from '../pages/Retorno';
@@ -98,7 +99,8 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const store = useStore();
   const menuPhoto = usePhoto('menu');
   const { today } = useNow();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const go = useNavigate();
   useNoticeLinks();
   useQuickOpen(store.guest ? ownList(s) : !!s.welcomed);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname, s.welcomed]);
@@ -107,7 +109,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   if (pathname.startsWith('/foco/')) return <main className="lone"><Routes><Route path="/foco/:key" element={<Foco />} /></Routes></main>;
   const modules = modulesOf(s);
   const shown = (id: string) => modules.some((m) => m.id === id);
-  const elsewhere = pathname !== '/' && !(shown('agenda') && pathname === '/agenda') && !(shown('us') ? /^\/us(\/|$)/.test(pathname) : shown('notas') && pathname === '/notas');
+  const elsewhere = pathname !== '/' && !(shown('agenda') && pathname === '/agenda') && !(shown('us') ? /^\/us(\/|$)/.test(pathname) : shown('notas') && /^\/notas(\/|$)/.test(pathname));
   return (
     <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : pathname === '/mais' ? 'tudo' : 'outra'}>
       <aside>
@@ -133,6 +135,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/projetos" element={<Projetos />} />
             <Route path="/projetos/:id" element={<Projeto />} />
             <Route path="/notas" element={<Notas />} />
+            <Route path="/notas/:id" element={<Nota />} />
             <Route path="/dinheiro" element={<Dinheiro />} />
             <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/kpop" element={<Kpop />} />
@@ -166,14 +169,14 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
       </div>
       <nav className="tabs" aria-label="Atalhos">
         <div><Tab to="/" icon="sol">Hoje</Tab>{shown('agenda') && <Tab to="/agenda" icon="agenda">Agenda</Tab>}{shown('us') ? <NavLink to="/us"><Icon name="us" />us<UsDot /></NavLink> : shown('notas') && <Tab to="/notas" icon="nota">Anotações</Tab>}<NavLink to="/mais" className={() => (elsewhere ? 'active' : '')}><Icon name="mais" />Tudo</NavLink></div>
-        <button type="button" aria-label="Anotar" onClick={() => ui.capture(pathname === '/tarefas' ? { to: 'task', date: today } : CAPTURE[pathname])}><Icon name="soma" scale={2.6} /></button>
+        <button type="button" aria-label="Anotar" onClick={() => /^\/notas(\/|$)/.test(pathname) ? go(blankNote(new URLSearchParams(search).get('c') ?? undefined)) : ui.capture(pathname === '/tarefas' ? { to: 'task', date: today } : CAPTURE[pathname])}><Icon name="soma" scale={2.6} /></button>
       </nav>
     </div>
   );
 }
 /** Em algumas páginas, o + já abre no tipo certo. */
 const CAPTURE: Record<string, CaptureOptions | undefined> = { '/casa': { to: 'task', area: 'Casa' }, '/habitos': { to: 'habit' }, '/projetos': { to: 'project' }, '/dinheiro': { to: 'money' }, '/wishlist': { to: 'wish' }, '/biblioteca': { to: 'media' }, '/metas': { to: 'goal' } };
-const Tab = ({ to, icon, children }: { to: string; icon: Parameters<typeof Icon>[0]['name']; children: ReactNode }) => <NavLink to={to} end><Icon name={icon} />{children}</NavLink>;
+const Tab = ({ to, icon, children }: { to: string; icon: Parameters<typeof Icon>[0]['name']; children: ReactNode }) => <NavLink to={to} end={to === '/'}><Icon name={icon} />{children}</NavLink>;
 
 function Interesse() {
   const { name = '' } = useParams();
