@@ -16,7 +16,12 @@
 - Rotinas: editar título, hora, prioridade ou notas vale para a série; data vale só para aquela ocorrência.
 - "Fixar" e a ordem manual ficam só neste PC.
 - Dock: ponto de "aberto" só para programas clássicos (.exe ou atalho sem argumentos); apps da Store e PWAs abrem normalmente, sem o ponto.
-- Dock só na parte de baixo. Não substitui a barra do Windows nem mostra os ícones da bandeja.
+- Dock só na parte de baixo. Não mostra os ícones da bandeja: com a barra do Windows escondida, os
+  programas que só vivem na bandeja ficam sem acesso até a barra voltar (menu da dock).
+- Esconder a barra: testado só na máquina de compilação (esconde, e volta quando o processo é encerrado
+  à força). Não testado em PC real, segundo monitor ou após reiniciar o Explorer.
+- Tempo real com o Juki: depende de incluir a tabela `records` no `supabase_realtime` (servidor) e de
+  publicar a mudança correspondente no site. Sem isso, o Lume confere a cada minuto.
 - Música: sem letras nem volume por app; busca depende do player aceitar.
 - Avisos de conversas: experimental; pode não funcionar sem pacote instalado.
 - Foco: não continua se o app for fechado.

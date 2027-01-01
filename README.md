@@ -40,7 +40,8 @@ com as 10 últimas versões do Juki antes de cada gravação). Para backup, saia
 2. Bandeja → *Sair*.
 3. Apague a pasta do programa. Para apagar também os dados, apague `%LOCALAPPDATA%\LumeDesktop`.
 
-O Lume não altera papel de parede, barra de tarefas, plano de energia nem arquivos do sistema.
+O Lume não altera papel de parede, plano de energia nem arquivos do sistema. A barra de tarefas só é
+escondida se você ligar a opção na seção Dock; ela volta ao desligar, ocultar a dock ou sair do Lume.
 
 ## Documentos
 - `docs/PLANO.md` — inventário, ordem, critérios de teste e Discord
