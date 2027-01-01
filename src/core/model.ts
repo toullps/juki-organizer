@@ -62,6 +62,8 @@ export interface Habit extends Base {
   kind: 'habit';
   name: string;
   minimum?: string;
+  /** O que a pessoa já faz e que puxa este hábito: "do café". */
+  after?: string;
   rule: Rule;
   start: Day;
   /** Quantidade por dia, opcional: 6 copos, 20 minutos. */
@@ -90,6 +92,9 @@ export interface Project extends Base {
   area?: string;
   goalId?: string;
   doneOn?: Day;
+  /** Onde parei: uma linha para quem volta depois. */
+  left?: string;
+  leftOn?: Day;
   stages: Step[];
 }
 export interface CalEvent extends Base {
@@ -126,6 +131,8 @@ interface NoteText extends Base {
   folder?: string;
   tags?: string;
   image?: string;
+  /** Dia de mostrar de novo na tela Hoje. */
+  showOn?: Day;
 }
 /** O que a pessoa respondeu a um aviso. `ref` identifica o item, o dia e o horário. */
 export interface Nudge extends Base { kind: 'nudge'; ref: string; seen?: boolean; until?: string }
@@ -144,6 +151,8 @@ export interface DayState extends Base {
   energy?: Energy;
   mode?: Mode;
   priorities?: string[];
+  /** A pessoa já decidiu o que fazer com o que sobrou do dia. */
+  closed?: boolean;
   /** Recados da semana; fica no registro do domingo. */
   memo?: string;
 }
@@ -342,6 +351,10 @@ export interface Settings extends Base {
   work?: WorkHours;
   /** Folgas e férias cadastradas, em que o horário fixo não vale. */
   daysOff?: { from: Day; to?: Day; name?: string }[];
+  /** Recado que aparece no começo do próximo dia de trabalho. */
+  workNote?: { text: string; at: string };
+  /** O que a pessoa escondeu da agenda. */
+  agendaOff?: string[];
   /** Trabalha também nos feriados nacionais. */
   workHolidays?: boolean;
   showOverdue: boolean;

@@ -116,7 +116,7 @@ export function convertNote(db: Db, c: Ctx, item: Note | Inbox, to: ConvertTo, d
 }
 
 export const dayId = (d: Day) => `day:${d}`;
-export function setDay(db: Db, c: Ctx, patch: Partial<Pick<DayState, 'energy' | 'mode' | 'priorities'>>): Change {
+export function setDay(db: Db, c: Ctx, patch: Partial<Pick<DayState, 'energy' | 'mode' | 'priorities' | 'closed'>>): Change {
   const old = get(db, 'day', dayId(c.today));
   return [{ ...(old ?? { ...c.base(dayId(c.today)), kind: 'day', date: c.today }), ...patch }];
 }

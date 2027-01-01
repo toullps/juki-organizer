@@ -53,7 +53,8 @@ export function Agenda() {
   const asked = (useLocation().state as { day?: unknown } | null)?.day;
   const [view, setView] = useState<View>(isDay(asked) ? 'day' : 'month');
   const [day, setDay] = useState(isDay(asked) ? asked : today);
-  const [types, setTypes] = useState<Type[]>(TYPES.map(([t]) => t));
+  const types = TYPES.map(([t]) => t).filter((t) => !s.agendaOff?.includes(t));
+  const flip = (t: Type) => store.run((d, c) => A.saveSettings(d, c, { agendaOff: types.includes(t) ? [...(s.agendaOff ?? []), t] : s.agendaOff?.filter((x) => x !== t) }));
   const [picking, setPicking] = useState(false);
   const [painting, paint] = useState<string>();
   const at = (d: Day) => entries(db, d, types, ui, go, today);
@@ -121,7 +122,7 @@ export function Agenda() {
       <header className="agenda-bar">
         <div className="agenda-nav"><button type="button" className="icon-btn" aria-label="Anterior" onClick={() => move(-1)}>‹</button><button type="button" className="icon-btn" aria-label="Próximo" onClick={() => move(1)}>›</button><h1 aria-live="polite"><span className="sr">Agenda, </span>{title}</h1>{day !== today && <Button onClick={() => setDay(today)}>Hoje</Button>}</div>
         <div className="actions quiet"><button type="button" className="icon-btn" aria-label="Escolher o que aparece" aria-expanded={picking} onClick={() => setPicking(!picking)}><Icon name="olho" /></button><Button kind="main" aria-label="+ Compromisso" onClick={() => ui.capture({ to: 'event', date: day })}><span>+<span className="wide-only"> Compromisso</span></span></Button></div>
-        {picking && <div className="pick" role="group" aria-label="Mostrar na agenda">{TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={types.includes(t)} onClick={() => setTypes(types.includes(t) ? types.filter((x) => x !== t) : [...types, t])}>{n}</button>)}</div>}
+        {picking && <div className="pick" role="group" aria-label="Mostrar na agenda">{TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={types.includes(t)} onClick={() => flip(t)}>{n}</button>)}{types.length < TYPES.length && <p className="fine">O que você esconder continua escondido da próxima vez.</p>}</div>}
       </header>
       <div className="binder" data-view={view}>
         <div className="binder-tabs" role="group" aria-label="Ver por">{VIEWS.map(([v, n]) => <button type="button" key={v} aria-pressed={v === view} onClick={() => setView(v)}>{n}</button>)}</div>

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import * as A from '../core/actions';
 import { longDay, shortDay } from '../core/dates';
+import * as D from '../core/daily';
 import { habitCounts, habitsOn, itemsOn, logOf, taskView } from '../core/items';
 import { get, type Energy, type Mode } from '../core/model';
 import { defaultEnergy } from '../core/suggest';
@@ -60,12 +61,40 @@ export function Hoje() {
       {(asking || !!state?.energy || !!minutes || mode !== 'complete') && <Now energy={energy} mode={mode} minutes={minutes} setMinutes={setMinutes} />}
       <Waiting />
       <UsPins />
+      <Evening />
+      <Recalls />
       <Board now={{ energy, minutes, mode }} phone={phone} editing={editing} done={() => edit(false)} />
       {s.showProgress && total > 0 && mode !== 'light' && <p className="fine center">{did} de {total} feitas hoje, {longDay(today)}</p>}
       {s.showOverdue && taskView(db, 'review', today).length > 0 && <p className="fine center"><Link to="/retorno">{taskView(db, 'review', today).length} para rever</Link></p>}
       {today < '2027-01-01' && s.game && <p className="fine center">XP e pontos começam em {shortDay('2027-01-01')}</p>}
     </>
   );
+}
+
+/** À noite: o que sobrou vai para amanhã ou fica sem data, em um toque. */
+function Evening() {
+  const db = useDb();
+  const store = useStore();
+  const { today, time } = useNow();
+  const [open, set] = useState(false);
+  const list = D.leftovers(db, today, time);
+  if (!list.length) return null;
+  return <section className="tile evening"><div className="spot-row"><Icon name="lua" /><div className="grow"><h2>Fechar o dia</h2><p>{list.length === 1 ? 'Ficou uma coisa' : `Ficaram ${list.length} coisas`} para outro dia.</p></div>
+    <div className="actions"><Button kind="main" onClick={() => store.run((d, c) => D.carry(d, c, list), 'Foi para amanhã')}>{list.length === 1 ? 'Levar para amanhã' : 'Levar tudo para amanhã'}</Button>{list.length > 1 && <Button aria-expanded={open} onClick={() => set(!open)}>Escolher</Button>}<Button kind="text" onClick={() => store.run(D.closeDay)}>Deixar assim</Button></div></div>
+    {(open || list.length === 1) && <ul className="rows">{list.slice(0, 8).map((i) => <li key={i.key} className="row"><b className="grow">{i.task.title}</b>{list.length > 1 && <Button kind="text" className="mini" aria-label={`Levar ${i.task.title} para amanhã`} onClick={() => store.run((d, c) => D.carry(d, c, [i]), 'Foi para amanhã')}>amanhã</Button>}<Button kind="text" className="mini" aria-label={`Soltar ${i.task.title}`} onClick={() => store.run((d, c) => A.moveItem(d, c, i, undefined), i.occ ? 'Pulada desta vez' : 'Ficou sem data')}>soltar</Button></li>)}</ul>}
+  </section>;
+}
+/** Anotações que pediram para voltar hoje, e o recado do trabalho no começo do expediente. */
+function Recalls() {
+  const db = useDb();
+  const store = useStore();
+  const s = useSettings();
+  const { today } = useNow();
+  const work = D.workNote(s, today, new Date());
+  return <>
+    {work && <section className="tile us-pin"><header><small>Para hoje no trabalho</small><Button kind="text" className="mini" onClick={() => store.run((d, c) => A.saveSettings(d, c, { workNote: undefined }), 'Recado visto')}>vi</Button></header><p className="pre">{work}</p></section>}
+    {D.notesBack(db, today).slice(0, 2).map((n) => <section key={n.id} className="tile us-pin"><header><small>Você pediu para ver de novo</small><span><Link className="btn text mini" to="/notas">abrir</Link><Button kind="text" className="mini" onClick={() => store.run(() => [{ ...n, showOn: undefined }], 'Anotação vista')}>vi</Button></span></header><p className="pre clip">{n.text}</p></section>)}
+  </>;
 }
 
 const MODES: [Mode, string][] = [['complete', 'Tudo'], ['essential', 'Essencial'], ['light', 'Leve']];

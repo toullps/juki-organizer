@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as A from '../core/actions';
 import { relativeDay } from '../core/dates';
 import { nextItem, projectProgress } from '../core/items';
+import { nextInProject } from '../core/daily';
 import { all, get, type Project, type Task } from '../core/model';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch, useUi } from '../app/ui';
@@ -20,7 +21,7 @@ export function Projetos() {
   const list = all(db, 'project').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const block = (title: string, items: Project[]) => items.length > 0 && (
     <Card title={title} key={title}><ul className="rows">{items.map((p) => { const n = projectProgress(db, p.id); return (
-      <li key={p.id} className="row"><Link className="row-main" to={`/projetos/${p.id}`}><b>{p.name}</b><small>{[n.total ? `${n.done} de ${n.total} partes` : 'sem partes ainda', p.deadline && `prazo ${relativeDay(p.deadline, today)}`].filter(Boolean).join(' · ')}</small><Bar {...n} /></Link></li>); })}</ul></Card>);
+      <li key={p.id} className="row"><Link className="row-main" to={`/projetos/${p.id}`}><b>{p.name}</b><small>{[n.total ? `${n.done} de ${n.total} partes` : 'sem partes ainda', p.deadline && `prazo ${relativeDay(p.deadline, today)}`].filter(Boolean).join(' · ')}</small>{p.left && p.status !== 'done' && p.status !== 'archived' && <small>parei em: {p.left}</small>}<Bar {...n} /></Link></li>); })}</ul></Card>);
   return (
     <>
       <PageTitle icon="projetos" title="Projetos"><Button kind="main" onClick={() => ui.capture({ to: 'project' })}>+ Projeto</Button></PageTitle>
@@ -49,6 +50,7 @@ export function Projeto() {
   const n = projectProgress(db, id);
   const goals = all(db, 'goal').filter((g) => g.status === 'open' || g.id === p.goalId);
   const notes = all(db, 'note').filter((x) => x.projectId === id);
+  const next = p.status === 'open' || p.status === 'paused' ? nextInProject(db, p, today) : undefined;
   const setStatus = (s: Project['status']) => store.run((d, c) => A.setProjectStatus(d, c, get(d, 'project', id)!, s), s === 'done' ? 'Projeto concluído' : STATUS[s]);
   const col = (title: string, status: Task['status'], prev?: 'open' | 'doing', next?: 'doing' | 'done') => (
     <div className="col"><h3>{title}</h3>{items.filter((i) => (i.done ? 'done' : i.task.status) === status).map((i) => <div key={i.key} className="col-card"><button type="button" className="row-main" onClick={() => ui.task(i.key)}><b>{i.task.title}</b></button>
@@ -58,6 +60,7 @@ export function Projeto() {
       <p><Link to="/projetos">‹ Projetos</Link></p>
       <AutoText className="big title" aria-label="Nome do projeto" required value={p.name} onSave={(name) => save({ name })} />
       {n.total > 0 && <div className="progress"><Bar {...n} /><small>{n.done} de {n.total} partes feitas</small></div>}
+      <div className="left-off"><Field label="Onde parei" hint={[p.left && p.leftOn && `anotado ${relativeDay(p.leftOn, today)}`, next && `a seguir: ${next}`].filter(Boolean).join(' · ') || undefined}>{(x) => <AutoText id={x} maxLength={200} placeholder="Uma linha para quando eu voltar" value={p.left ?? ''} onSave={(v) => save({ left: v.trim() || undefined, leftOn: v.trim() ? today : undefined })} />}</Field></div>
       <div className="columns">
         <Card title="Etapas"><StepsEditor label="Etapa" steps={p.stages} onToggle={(s) => store.run((d, c) => A.toggleStage(d, c, get(d, 'project', id)!, s), 'Etapa atualizada')} onChange={(stages) => save({ stages })} /></Card>
         <Card title="Tarefas" action={tasks.length > 0 && <Pick label="Ver como" value={view} options={[['list', 'Lista'], ['board', 'Quadro'], ['month', 'Calendário'], ['time', 'Cronograma']]} onPick={(v) => setView(v ?? 'list')} />} className={view !== 'list' ? 'wide' : ''}>
