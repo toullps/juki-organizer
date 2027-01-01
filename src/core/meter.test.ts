@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import * as A from './actions';
 import { addDays } from './dates';
-import { fillOf, firstDay, habitFacts, habitTone, monthOf, weeksOf } from './meter';
+import { fillOf, firstDay, habitFacts, habitTone, monthOf, onDay, weeksOf } from './meter';
+import { metersOf } from './porta';
 import type { Db, Habit, Rec } from './model';
 
 const c = A.makeCtx(new Date('2027-01-20T15:00:00'), () => 'x');
@@ -31,3 +32,15 @@ it('quantidade enche aos poucos', () => {
   expect([at(0), at(1), at(10), at(30)]).toEqual([0, 0.15, 0.5, 1]);
 });
 it('a cor escolhida vale mais que a da vez', () => { expect([habitTone({ ...h, order: 1 }), habitTone({ ...h, order: -1 }), habitTone({ ...h, tone: 5 })]).toEqual([4, 9, 5]); });
+it('o dia mostra o que cai nele e o que foi feito fora da vez', () => {
+  const w: Habit = { ...h, id: 'w', rule: { freq: 'week', every: 1, weekdays: [3] } };
+  const db = mark(put(new Map(), [h, w]), w, '2027-01-19');
+  expect(['2027-01-18', '2027-01-19', '2027-01-20'].map((d) => onDay(db, [h, w], d).map((x) => x.id))).toEqual([['d'], ['d', 'w'], ['d', 'w']]);
+});
+it('o widget recebe o medidor a partir dos dias resumidos do banco', () => {
+  const r = { ...h, id: 'r', order: 1, target: 20 }, db = mark(put(new Map(), [h, r]), h, c.today);
+  const m = metersOf(db, c, true, { d: [['2027-01-11', 'full', null], ['2027-01-12', 'rest', null]], r: [['2027-01-19', 'minimum', 10]] })!;
+  expect(m.map((x) => x.map)).toEqual(['09r00000009', '00000000050']);
+  expect(m[0]).toMatchObject({ done: true, tone: 0, week: 1 }); expect(m[1]).toMatchObject({ tone: 5, amount: 0, target: 20 });
+  expect(metersOf(db, c, false)).toBeUndefined();
+});

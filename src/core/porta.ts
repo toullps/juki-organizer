@@ -2,11 +2,12 @@ import { categoryOf, toneOf } from './category';
 import { completeTask, logFocus, makeCtx, newNote, newWish, setHabit, setHabitAmount, type Change, type Ctx } from './actions';
 import { acceptBank, newBank, pendingBank } from './bank';
 import { addDays, longDay, minutesOf, niceTime, range, relativeDay, toDate, WEEKDAYS, weekday, type Day } from './dates';
-import { eventsOn, habitCounts, habitsOn, isLive, itemByKey, itemsOn, logOf, nextEvent } from './items';
+import { eventsOn, habitCounts, habits, habitsOn, isLive, itemByKey, itemsOn, logOf, nextEvent } from './items';
 import { active, newMedia, where } from './library';
+import { firstDay, habitFacts, habitTone, meterText } from './meter';
 import { findLink, guessType, restUntil } from './link';
 import { eventOf, kpopItems, labelOf, nameOf, upcoming, whoIn, KNOWN, type Item } from './kpop';
-import { all, get, isApart, settingsOf, type CalEvent, type Db, type Energy, type Habit, type Rec, type Task } from './model';
+import { all, get, isApart, settingsOf, type CalEvent, type Db, type Energy, type Habit, type HabitLog, type Rec, type Task } from './model';
 import { brl, jarBalance, jarOfWish, newMoney, overview, parseMoney } from './money';
 import { daySummary } from './reminders';
 import { kindOf } from './statement';
@@ -106,8 +107,9 @@ export function sayNight(db: Db, c: Ctx): string {
 }
 
 /* ---------- marcar ---------- */
-export interface Care { id: string; name: string; done: boolean; amount?: number; target?: number }
-export const careOf = (db: Db, c: Ctx): Care[] => habitsOn(db, c.today).map((h) => { const l = logOf(db, h.id, c.today); return { id: h.id, name: h.name, done: (h.target ?? 1) > 1 ? l?.level === 'full' : habitCounts(l), ...((h.target ?? 1) > 1 ? { amount: l?.amount ?? 0, target: h.target } : {}) }; });
+export interface Care { id: string; name: string; done: boolean; amount?: number; target?: number; tone: number; icon?: string }
+const careFrom = (db: Db, c: Ctx, h: Habit, goth: boolean): Care => { const l = logOf(db, h.id, c.today); return { id: h.id, name: h.name, tone: habitTone(h, goth), icon: h.icon, done: (h.target ?? 1) > 1 ? l?.level === 'full' : habitCounts(l), ...((h.target ?? 1) > 1 ? { amount: l?.amount ?? 0, target: h.target } : {}) }; };
+export const careOf = (db: Db, c: Ctx, goth = false): Care[] => habitsOn(db, c.today).map((h) => careFrom(db, c, h, goth));
 /** Pelo id ou pelo nome, sem ligar para acento: "agua" acha "Beber água". */
 export function habitBy(db: Db, text: string): Habit | undefined {
   const t = flat(text), list = all(db, 'habit').filter((h) => !h.paused && h.id !== WATER);
@@ -152,10 +154,24 @@ export const focus = (db: Db, c: Ctx, minutes: number, label: string): { recs: C
 };
 
 /* ---------- widgets ---------- */
+/** Os dias marcados de cada hábito, que o banco manda resumidos: [dia, nível, quantidade]. */
+export type Marks = Record<string, [Day, HabitLog['level'], number | null][]>;
+/** Junta os dias antigos aos registros, sem passar por cima do que já veio inteiro. */
+export function withMarks(db: Db, marks: Marks): Db {
+  const out = new Map(db);
+  for (const [habitId, days] of Object.entries(marks)) for (const [date, level, amount] of days) { const id = `log:${habitId}:${date}`; if (!out.has(id)) out.set(id, { id, kind: 'habitLog', habitId, date, level, amount: amount ?? undefined, createdAt: date, updatedAt: date }); }
+  return out;
+}
+/** Um medidor por hábito, com a mesma cor da página. Sem o histórico do banco, não há o que desenhar. */
+export function metersOf(db: Db, c: Ctx, goth: boolean, marks?: Marks) {
+  if (!marks) return undefined;
+  const full = withMarks(db, marks), list = habits(full).filter((h) => !h.paused).slice(0, 12), first = firstDay(full, list, c.today);
+  return list.map((h) => { const f = habitFacts(full, h, c.today); return { ...careFrom(full, c, h, goth), unit: h.unit, map: meterText(full, h, c.today, first), week: f.week, due: f.weekDue, row: f.row }; });
+}
 export interface UsRaw { name?: string; post?: { id: string; text?: string; photo?: string; card?: string; at: string }; plans?: UsRow[] }
 const kpopLine = (i: Item, today: Day) => ({ who: i.act ?? (i.who[0] ? nameOf(i.who[0]) : ''), name: i.own ? i.title : eventOf(i), when: relativeDay(i.day < today ? today : i.day, today), time: i.time ? niceTime(i.time) : undefined, day: i.day });
 /** Tudo que os cartões da tela do celular mostram, em uma resposta só. Nada de atrasadas, porcentagem ou contagem. */
-export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | null) {
+export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | null, marks?: Marks) {
   const s = settingsOf(db), busy = busyNow(db, c), now = nowList(db, c), items = itemsOn(db, c.today), next = nextEvent(db, c.today, c.time, 30);
   const o = overview(db, c.today), known = all(db, 'money').some((m) => m.adjust) || o.free > 0;
   const bank = pendingBank(db), wishes = all(db, 'wish').filter((w) => !['got', 'removed', 'redeemed'].includes(w.status)).sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || b.createdAt.localeCompare(a.createdAt));
@@ -168,7 +184,7 @@ export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | nu
     v: 1, goth, at: c.now, today: longDay(c.today),
     busy: busy && (busy === 'trabalho' ? 'Hora do trabalho. O resto pode esperar.' : `Agora: ${busy}`),
     now: now.slice(0, 6).map((x) => ({ key: x.key, title: x.title, step: x.step, minutes: x.minutes, care: x.type === 'habit' })),
-    care: careOf(db, c).slice(0, 8),
+    care: careOf(db, c, goth).slice(0, 8), meters: metersOf(db, c, goth, marks),
     water: s.hidden.includes('alimentacao') ? undefined : { ready: !!get(db, 'habit', WATER), ml: waterOn(db, c.today), goal: waterGoal(db), now: liters(waterOn(db, c.today)), of: liters(waterGoal(db)) },
     tasks: items.filter((i) => !i.done).slice(0, 8).map((i) => ({ key: i.key, title: i.task.title, time: i.task.time ? niceTime(i.task.time) : undefined, tone: tone(i.task) })), any: items.length > 0,
     next: next && { title: next.event.title, tone: tone(next.event), when: [relativeDay(next.day, c.today), next.event.time && niceTime(next.event.time)].filter(Boolean).join(', '), short: next.event.time && next.day === c.today ? niceTime(next.event.time) : relativeDay(next.day, c.today) },
