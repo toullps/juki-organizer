@@ -53,3 +53,21 @@ Modo opcional e reversível a investigar depois da dock estável: ocultação au
 reservando a borda. Testar Iniciar, bandeja, notificações, vários monitores e tela cheia. Nada é alterado hoje.
 - https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows
 - https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars
+
+## Juki novo (bloqueia a sincronização)
+O Juki atual usa outro servidor e outro formato (registros com tarefas e ocorrências), diferente do que o Lume
+lê hoje (`app_state`). É preciso um conector novo: entrar, baixar desde a última revisão, enviar só o que mudou,
+respeitar repetição, exclusões e conflitos. Testar primeiro com dados fictícios.
+
+## Próxima etapa de design (ainda não implementada)
+Referência observada no vídeo do Windrobe: onda na dock, nome do ícone, looks que combinam wallpaper, widgets,
+dock e gato. Curvas e implementação deles não são conhecidas; os números abaixo são ponto de partida.
+- Movimento macio e responsivo, sem gelatina: hover 150–250 ms, painéis 200–350 ms, ícone principal +10–20%,
+  passagem do ponto 2–5%, compressão no clique 2–4%.
+- Mola amortecida que muda de destino a partir do estado atual (sem saltos nem atraso no clique; área clicável
+  estável). `ElasticEase` só se ficar com no máximo um rebote.
+- Notch: a pílula cresce até virar o painel, interpolando tamanho e cantos, e volta.
+- Intensidade ajustável ou desligada, respeito à redução de movimento do Windows, opção opaca e legível.
+- Looks inspirados no Juki novo: Rosinha sobre papel primeiro; depois Pérola, Baunilha, Lavanda, Céu e Jardim.
+  Sem sistema de níveis; contraste e tamanho independentes do look; wallpaper opcional.
+- https://learn.microsoft.com/pt-br/dotnet/desktop/wpf/graphics-multimedia/easing-functions
