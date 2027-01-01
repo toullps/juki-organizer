@@ -37,6 +37,8 @@ export interface Task extends Base {
   times?: number[];
   energy?: Energy;
   area?: string;
+  /** Só nas tarefas da casa: o cômodo escolhido à mão. Sem ele, vale o palpite pelo nome. */
+  room?: string;
   projectId?: string;
   goalId?: string;
   topicId?: string;
