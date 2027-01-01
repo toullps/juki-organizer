@@ -104,7 +104,7 @@ export const isOpenNote = (n: Note | Inbox) => !n.status || n.status === 'open';
 /** O texto original continua guardado, ligado ao registro novo. */
 export function convertNote(db: Db, c: Ctx, item: Note | Inbox, to: ConvertTo, date?: Day): Change {
   const title = first(item.text);
-  const rest = item.text.trim() === title ? undefined : item.text;
+  const rest = item.text.trim() === title ? undefined : item.text.trim();
   const made: Rec = to === 'task' ? newTask(c, title, { description: rest, date })
     : to === 'event' ? newEvent(c, title, date ?? c.today, { note: rest })
       : to === 'project' ? { ...newProject(c, title), description: rest }
