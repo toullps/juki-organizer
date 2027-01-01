@@ -1,6 +1,6 @@
 import * as A from '../core/actions';
 import { addDays, longDay, range, weekStart, WEEKDAYS, weekday } from '../core/dates';
-import { habitCounts, habitDue, logOf } from '../core/items';
+import { habitCounts, habitDue, logOf, tripOn } from '../core/items';
 import { get, type Habit } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
@@ -23,7 +23,7 @@ export function HabitSheet({ id, onClose }: { id: string; onClose: () => void })
   const from = addDays(weekStart(today), -21);
   const days = range(from, addDays(weekStart(today), 6));
   const done = days.filter((d) => habitCounts(logOf(db, id, d))).length;
-  const row = streak((d) => habitDue(h, d), (d) => habitCounts(logOf(db, id, d)), (d) => logOf(db, id, d)?.level === 'rest', today);
+  const row = streak((d) => habitDue(h, d), (d) => habitCounts(logOf(db, id, d)), (d) => logOf(db, id, d)?.level === 'rest' || !!tripOn(db, d), today);
   const resting = logOf(db, id, today)?.level === 'rest';
   return (
     <Sheet title="Hábito" onClose={onClose}>

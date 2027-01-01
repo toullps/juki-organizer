@@ -29,6 +29,10 @@ const looks = new Map(LOOK.flatMap(([tone, names]) => Object.entries(names).map(
 export const lookOf = (artist?: string) => looks.get(artist ?? '') ?? { tone: 5, short: artist ? nameOf(artist).slice(0, 3) : '♪' };
 export const nameOf = (artist: string) => artist.replace(/ \(.*/, '');
 
+/** De que grupo é cada pessoa da lista, para a coleção. */
+const SOLO: Record<string, string> = { 'NCT WISH': 'NCT WISH', Yuta: 'NCT 127', V: 'BTS', Heeseung: 'ENHYPEN', CHEN: 'EXO', Jongdae: 'EXO', Kyungsoo: 'EXO', Gahyun: 'DREAMCATCHER' };
+export const lineups = new Map(LOOK.flatMap(([, names]) => { const [first] = Object.keys(names); return Object.keys(names).map((a) => [nameOf(a), SOLO[a] ?? first] as const); }));
+
 const GUESS: [KpopType, RegExp][] = [
   ['mag', /\b(revista|capa|vogue|elle|esquire|gq|w korea|bazaar|dazed|cosmopolitan|allure|photoshoot|ensaio|magazine|cover)\b/i],
   ['bday', /\b(anivers[aá]rio|birthday)\b/i],

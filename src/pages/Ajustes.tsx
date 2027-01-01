@@ -11,6 +11,7 @@ import { canUse, isOn, menuOf, raise, toggleModule } from '../app/modules';
 import { useDb, useSettings, useSnap, useStore } from '../app/store';
 import { AutoText, Button, Card, Field, Icon, Pick, Toggle } from '../ui/kit';
 import { PhotoPicker } from '../ui/photos';
+import { Viagem } from './Viagem';
 import { Folgas } from './Folgas';
 import { PageTitle } from './parts';
 import { KpopFields } from './Kpop';
@@ -42,6 +43,7 @@ const NAMES: Partial<Record<Rec['kind'], (r: never) => string>> = {
   task: (r: { title: string }) => r.title, event: (r: { title: string }) => r.title, habit: (r: { name: string }) => r.name,
   project: (r: { name: string }) => r.name, note: (r: { text: string }) => r.text || 'Anotação vazia', inbox: (r: { text: string }) => r.text,
   money: (r: { title: string }) => r.title, card: (r: { name: string }) => r.name, debt: (r: { name: string }) => r.name, wish: (r: { title: string }) => r.title, treat: (r: { title: string }) => r.title,
+  piece: (r: { title: string }) => r.title, flash: (r: { front: string }) => r.front,
   media: (r: { title: string }) => r.title, goal: (r: { name: string }) => r.name, topic: (r: { name: string }) => r.name, win: (r: { text: string }) => r.text,
 };
 export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => void }) {
@@ -92,6 +94,7 @@ export function Ajustes({ email, goLogin }: { email?: string; goLogin: () => voi
       <Themes />
       <Card title="Lembretes" action={<Link className="btn text" to="/lembretes">abrir</Link>}><p>{s.remind.on ? `Ligados.${s.remind.summary ? ` Resumo às ${niceTime(s.remind.summaryAt)}.` : ''}` : 'Desligados. Ligue no aparelho onde quer receber.'}</p></Card>
       <Card title="Celular" action={<Link className="btn text" to="/celular">abrir</Link>}><p>Atalhos, widgets, avisos do banco e a agenda no calendário do celular.</p></Card>
+      <Card title="Modo viagem"><Viagem /></Card>
       <Card title="Fotos"><div className="stack">
         <PhotoPicker slot="topo" label="Capa da tela Hoje" />
         <PhotoPicker slot="menu" label="Fotinha do menu" />

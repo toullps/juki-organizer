@@ -5,7 +5,7 @@ import { toneOf, categoryOf } from '../core/category';
 import { parseCapture } from '../core/capture';
 import { addDays, addMonths, daysBetween, longDay, MONTHS, monthStart, niceTime, range, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { goalProgress } from '../core/goals';
-import { deadlinesOn, eventsOn, habitCounts, habitsOn, itemsOn, logOf, nextEvent, projectDeadlinesOn, projectProgress } from '../core/items';
+import { deadlinesOn, eventsOn, habitCounts, habitsOn, itemsOn, leaveAt, logOf, nextEvent, projectDeadlinesOn, projectProgress } from '../core/items';
 import { kpopItems, upcoming } from '../core/kpop';
 import { active, where } from '../core/library';
 import { brl, nextDue, overview } from '../core/money';
@@ -66,11 +66,11 @@ function useSoon(): { key: string; title: string; when: string; open: () => void
   const go = useNavigate();
   const s = useSettings();
   const { today, time } = useNow();
-  const next = nextEvent(db, today, time);
+  const next = nextEvent(db, today, time), leave = next && leaveAt(next.event);
   const bill = s.hidden.includes('dinheiro') ? undefined : nextDue(db, today);
   const dues = all(db, 'task').filter((t) => (t.status === 'open' || t.status === 'doing') && t.deadline && t.deadline >= today && t.date !== today).sort((a, b) => a.deadline!.localeCompare(b.deadline!)).slice(0, 2);
   return [
-    ...(next ? [{ key: 'e', title: next.event.title, when: `${relativeDay(next.day, today)}${next.event.time ? ` às ${niceTime(next.event.time)}` : ''}`, open: () => ui.event(next.event.id) }] : []),
+    ...(next ? [{ key: 'e', title: next.event.title, when: `${relativeDay(next.day, today)}${next.event.time ? ` às ${niceTime(next.event.time)}` : ''}${leave ? `, sair às ${niceTime(leave)}` : ''}`, open: () => ui.event(next.event.id) }] : []),
     ...(bill ? [{ key: 'b', title: bill.title, when: `vence ${relativeDay(bill.date, today)}, ${brl(bill.cents)}`, open: () => go('/dinheiro') }] : []),
     ...dues.map((t) => ({ key: t.id, title: t.title, when: `prazo ${relativeDay(t.deadline!, today)}`, open: () => ui.task(t.id) })),
   ];

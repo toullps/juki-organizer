@@ -1,7 +1,7 @@
 import { moveItem, setDay, skipItem, type Change, type Ctx } from './actions';
 import { addDays, daysBetween, type Day } from './dates';
 import { worksOn } from './folgas';
-import { blockers, habitCounts, habitDue, habits, isLive, itemsOn, lastDay, logOf, nextItem, nextStep, notDone, type TaskItem } from './items';
+import { blockers, habitCounts, habitDue, habits, isLive, itemsOn, lastDay, logOf, nextItem, nextStep, notDone, tripOn, type TaskItem } from './items';
 import { all, get, type Db, type Habit, type Note, type Project, type Settings, type Task } from './model';
 import { occursOn } from './recurrence';
 
@@ -55,7 +55,7 @@ export function nextInArea(db: Db, area: string, today: Day): { title: string; i
   const tasks = all(db, 'task').filter((t) => t.area === area && isLive(t) && !blockers(db, t).length).map((t) => nextItem(db, t, today)).filter((i) => !!i && !i.done) as TaskItem[];
   const item = tasks.sort((a, b) => (a.day ?? '8').localeCompare(b.day ?? '8') || (a.task.priority ?? 4) - (b.task.priority ?? 4))[0];
   if (item && item.day && item.day <= today) return { title: item.task.title, item };
-  const habit = habits(db).find((h) => h.area === area && habitDue(h, today) && !habitCounts(logOf(db, h.id, today)) && logOf(db, h.id, today)?.level !== 'rest');
+  const habit = habits(db).find((h) => h.area === area && habitDue(h, today) && !tripOn(db, today) && !habitCounts(logOf(db, h.id, today)) && logOf(db, h.id, today)?.level !== 'rest');
   if (habit) return { title: habit.name, habit };
   if (item) return { title: item.task.title, item };
   for (const project of all(db, 'project')) if (project.area === area && project.status === 'open') { const title = nextInProject(db, project, today); if (title) return { title, project }; }
