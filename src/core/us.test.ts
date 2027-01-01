@@ -50,6 +50,23 @@ describe('us', () => {
     expect(U.freeSpans(U.busySpans(day, '2027-01-08', 1), '2027-01-08', [9, 24], 60, '')).toEqual([[at('08', '14:00'), at('09', '00:00')]]);
     expect(U.busySpans(with_('22:00', '06:00'), '2027-01-09', 1)).toEqual([[at('09', '00:00'), at('09', '06:00')]]);
   });
+  it('tarefa com hora ocupa lugar, sem levar o nome', () => {
+    const at = (d: string, h: string) => U.instant(`2027-01-${d}`, h), times = (db: Db, d: string, n = 1) => U.busySpans(db, `2027-01-${d}`, n).map((s) => s.map((x) => U.local(x).time));
+    const task = (id: string, x: object) => ({ ...c.base(id), kind: 'task', title: 'Segredo', status: 'open', date: '2027-01-05', ...x }) as unknown as Rec;
+    expect(times(put(new Map(), [task('a', { time: '15:00', minutes: 90 }), task('b', { time: '19:00' }), task('c', {}), task('d', { time: '21:00', status: 'done' }), task('e', { time: '22:00', status: 'archived' })]), '05')).toEqual([['15:00', '16:30'], ['19:00', '20:00']]);
+    expect(JSON.stringify(U.busySpans(put(new Map(), [task('a', { time: '15:00' })]), '2027-01-05', 1))).not.toContain('Segredo');
+    // Passa da meia-noite: o dia seguinte também sabe.
+    expect(U.busySpans(put(new Map(), [task('a', { time: '23:30', minutes: 60 })]), '2027-01-06', 1)).toEqual([[at('06', '00:00'), at('06', '00:30')]]);
+  });
+  it('tarefa que se repete respeita o que mudou só em um dia', () => {
+    const occ = (date: string, x: object) => ({ ...c.base(`occ:r:${date}`), kind: 'occurrence', taskId: 'r', date, status: 'open', ...x }) as unknown as Rec;
+    const db = put(new Map(), [{ ...c.base('r'), kind: 'task', title: 'Pilates', status: 'open', date: '2027-01-04', time: '18:00', minutes: 60, rule: { freq: 'day', every: 1 } } as unknown as Rec, occ('2027-01-05', { status: 'skipped' }), occ('2027-01-06', { time: '20:00' }), occ('2027-01-07', { movedTo: '2027-01-08', time: '10:00' }), occ('2027-01-09', { status: 'done' })]);
+    expect(U.busySpans(db, '2027-01-04', 7).map(([a]) => `${U.local(a).day.slice(8)} ${U.local(a).time}`)).toEqual(['04 18:00', '06 20:00', '08 10:00', '08 18:00', '10 18:00']);
+  });
+  it('o que cai na mesma hora fica lado a lado', () => {
+    const b = (key: string, a: string, z: string): U.Block => ({ key, id: key, type: 'task', title: key, start: U.instant('2027-01-05', a), end: U.instant('2027-01-05', z) });
+    expect(U.lanes([b('a', '10:00', '12:00'), b('b', '11:00', '13:00'), b('c', '12:00', '14:00'), b('d', '15:00', '16:00')]).map((x) => [x.key, x.lane, x.of])).toEqual([['a', 0, 2], ['b', 1, 2], ['c', 0, 2], ['d', 0, 1]]);
+  });
   it('plano aceito entra uma vez só, e quem apagou não vê voltar', () => {
     const start = U.instant('2027-01-08', '20:00'), items = [row('p', 'plan', { data: { title: 'Filme', start } }), row('answer:p:x', 'answer', { parent: 'p', mine: false, data: { yes: true, start } })];
     expect(U.planEvents(new Map(), c, [items[0]])).toHaveLength(0);

@@ -35,7 +35,7 @@ export function PlanSheet({ draft, plan, onClose }: { draft?: PlanDraft; plan?: 
   const a = day && time ? U.instant(day, time) : '', b = a && new Date(Date.parse(a) + minutes * 60_000).toISOString();
   const hits = (list: [string, string][]) => !!a && list.some(([x, y]) => x < b && a < y && !(plan?.data.start && x >= plan.data.start && y <= (plan.data.end ?? '')));
   const late = !!a && a < new Date().toISOString() && a !== first;
-  const taken = [hits(theirs ?? []) && name, hits(a ? U.busySpans(db, day, 2) : []) && 'você'].filter(Boolean);
+  const taken = [hits(theirs ?? []) && name, hits(a ? U.busySpans(db, day, 2, plan && U.keptId(plan.id)) : []) && 'você'].filter(Boolean);
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !day || !time || late) return;
