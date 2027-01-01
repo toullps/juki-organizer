@@ -62,3 +62,14 @@ A opção de esconder a barra vem desligada. Enquanto a dock estiver ativa, o Lu
 - `docs/PROGRESSO.md` — estado do projeto para continuar em outra sessão
 - `docs/ROTEIRO-TESTE.md` — percurso de aceite no seu PC
 - `docs/LIMITACOES.md` — o que não faz ou ainda não foi verificado
+
+## Central, widgets e visuais
+
+- **Central do Lume** (ícone da bandeja, ou ilha > Atalhos > Central): Início, Foco, Gatinho, Widgets e Visuais.
+- **Widgets soltos** (começam desligados): relógio de pontos, hábitos, água, lua, contagem, fotos, nota e gatinho. Botão direito tira da tela ou entra no modo de mover. "Alinhar" organiza em colunas.
+- **Visuais**: um clique troca papel de parede (desenhos do próprio Lume), cores e efeito (chuva, neve, vagalumes, estrelas). "Voltar ao meu papel de parede" desfaz. O efeito só anima com a área de trabalho em foco.
+- **Ilha**: volume por programa, área de transferência (desligada até você ligar; fica só na memória), prateleira de arquivos e ações rápidas.
+
+## Arquivos
+
+Copiar, recortar, colar, arrastar, renomear, nova pasta, Lixeira, .zip, "Abrir com" e propriedades, com os atalhos do Explorador (Ctrl+C/X/V/A, F2, Del, Shift+Del, Ctrl+Shift+N, Alt+Enter) e o menu do botão direito. Em Ajustes dá para abrir pastas e Win+E no Arquivos do Lume (desligado por padrão).

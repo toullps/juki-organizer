@@ -50,3 +50,8 @@ Atualizado em 31/12/2026.
 
 ## Próximas entregas
 Ver `docs/PLANO.md`.
+
+## Atualização única: central, widgets, visuais, ilha e Arquivos
+
+Feito e compilado no Windows (abre todas as telas novas, renderiza os 5 papéis de parede, testa copiar/renomear/mover e liga/desliga a pasta padrão). Falta o teste de uso no PC.
+Ainda não feito das referências: letras em painel lateral, busca global nova, baixador, cursores coloridos, mural ("mood board"), livro e frase.

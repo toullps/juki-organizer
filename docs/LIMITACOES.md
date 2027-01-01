@@ -27,3 +27,11 @@
 Temas Papel e Ameixa, papel de parede, calendário, fotos, notas, perfis, mascote, efeitos,
 subtarefas, edição de repetição, lembretes, hábitos, wishlist, leituras, shows,
 instalador, exportação/importação.
+
+## Arquivos, widgets e visuais
+
+- O Windows não permite substituir o Explorador por completo: janelas de abrir/salvar, "Mostrar na pasta" de alguns programas, "Este Computador", Lixeira, celular e o menu de contexto de outros programas continuam nele.
+- Com "Abrir pastas no Arquivos do Lume" ligado, mover ou apagar o Lume quebra a abertura de pastas até desmarcar (ou rodar `restaurar-explorador.cmd` na pasta de dados).
+- Trocar o visual guarda só a imagem de fundo anterior; apresentação de slides ou imagens diferentes por monitor precisam ser reconfiguradas no Windows.
+- Efeitos só na tela principal. O volume por programa lista quem usa a saída de som padrão.
+- Não verificado no PC da usuária: aparência das telas novas, arrastar e soltar, Win+E, efeitos e volume com áudio real (a máquina de compilação não tem som).

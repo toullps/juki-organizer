@@ -34,3 +34,5 @@ Cada painel tem histórico, seleção, filtro e visualização independentes. Cl
 ## 4. Personalização
 
 Adicionar tags locais opcionais separadas dos arquivos, com tratamento explícito para itens movidos ou ausentes. Permitir fundo personalizado apenas na janela, com área de leitura opaca e opção de voltar ao tema. No alto contraste, usar as cores do sistema. Nenhuma mudança no papel de parede do Windows.
+
+Etapa 2 (operações de arquivo) implementada em `FileOps.cs` e `FilesPane.Operations.cs`, usando as rotinas do Windows. Pendente: etapa 4 (etiquetas).
