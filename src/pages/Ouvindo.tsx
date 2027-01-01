@@ -4,7 +4,7 @@ import { hear, profileOf, type Heard, type Listener } from '../core/listens';
 import { LASTFM, LISTENBRAINZ, of, profileName, profiles, shownAt, weeklyId, weekOf, weeksWith, type UsRow } from '../core/us';
 import { shortDay, weekStart } from '../core/dates';
 import { useNow, useStore } from '../app/store';
-import { useUs } from '../app/us';
+import { playsOf, useUs } from '../app/us';
 import { Button, Field, Sheet } from '../ui/kit';
 import { Capa } from './Capa';
 import { CardView, Keep, MusicPicker, songCard } from './Mandar';
@@ -14,18 +14,18 @@ import { Face, useMe, useWhen } from './Us';
 const Out = ({ href, children }: { href: string; children: string }) => <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>;
 
 /** Atualiza enquanto a página está aberta. */
-function useHeard(user?: string, lastfm?: string): Listener | undefined {
+function useHeard(mine: boolean, user?: string, lastfm?: string): Listener | undefined {
   const [p, set] = useState<Listener>();
   useEffect(() => {
     if (!user && !lastfm) return;
     let on = true;
     // Uma falha passageira não apaga o que já estava na tela.
-    const load = () => { if (!document.hidden) void hear(user, lastfm).then((x) => on && set((old) => (x.error === 'busy' && old?.tracks.length ? old : x))); };
+    const load = () => { if (!document.hidden) void hear(user, lastfm, playsOf(2).then((l) => l.filter((x) => x.mine === mine).slice(0, 8))).then((x) => on && set((old) => (x.error === 'busy' && old?.tracks.length ? old : x))); };
     load();
     const t = window.setInterval(load, 60_000);
     document.addEventListener('visibilitychange', load);
     return () => { on = false; window.clearInterval(t); document.removeEventListener('visibilitychange', load); };
-  }, [user, lastfm]);
+  }, [mine, user, lastfm]);
   return p;
 }
 const why = (linked: boolean, p: Listener | undefined) => (!linked ? 'As músicas ainda não estão ligadas.' : !p ? 'Procurando…' : p.error === 'missing' ? 'Não achei este nome no ListenBrainz.' : p.error ? 'O serviço de música não respondeu agora.' : 'Nenhuma música chegou ainda.');
@@ -42,7 +42,7 @@ export function Listening() {
 }
 function Song({ mine, user, lastfm }: { mine: boolean; user?: string; lastfm?: string }) {
   const when = useWhen();
-  const p = useHeard(user, lastfm), t = p?.tracks[0];
+  const p = useHeard(mine, user, lastfm), t = p?.tracks[0];
   return <div className="us-song"><Face mine={mine} />{t ? <><Disc t={t} /><div><b><Out href={t.link}>{t.title}</Out></b><span>{t.artist}</span></div>{t.now ? <Now /> : t.at && <small>{when(t.at).replace(/^hoje, /, '')}</small>}</> : <p className="fine">{why(!!(user || lastfm), p)}</p>}</div>;
 }
 
@@ -56,7 +56,7 @@ export function Musicas() {
     <div className="actions"><Button onClick={() => setEdit(true)}>{lb.mine || fm.mine ? 'Mudar os perfis' : 'Ligar as suas'}</Button></div>
     {!quiet && <SongWeek />}
     {!quiet && <div className="us-both"><Listens key={`m${lb.mine}${fm.mine}`} who="Você" mine user={lb.mine} lastfm={fm.mine} /><Listens key={`t${lb.theirs}${fm.theirs}`} who={name} mine={false} user={lb.theirs} lastfm={fm.theirs} /></div>}
-    {!quiet && (lb.mine || lb.theirs) && <Relatorio mine={lb.mine} theirs={lb.theirs} />}
+    {!quiet && (lb.mine || lb.theirs || fm.mine || fm.theirs) && <Relatorio mine={lb.mine} theirs={lb.theirs} fmMine={fm.mine} fmTheirs={fm.theirs} />}
     <section><h2 className="part">Mandadas no feed</h2>{sent.length ? <ul className="us-grid">{sent.map((p) => <li key={p.id}><CardView card={p.data.card!} photo={p.data.photo}><small className="us-from"><Face mine={p.mine} />{p.data.text?.slice(0, 80)}</small></CardView></li>)}</ul> : <p className="fine">As músicas e álbuns que vocês mandarem ficam aqui.</p>}</section>
     {edit && <ProfilesSheet onClose={() => setEdit(false)} />}
   </>;
@@ -77,7 +77,7 @@ function SongWeek() {
 }
 function Listens({ who, mine, user, lastfm }: { who: string; mine: boolean; user?: string; lastfm?: string }) {
   const when = useWhen();
-  const p = useHeard(user, lastfm);
+  const p = useHeard(mine, user, lastfm);
   return <section className="card us-hear">
     <header><Face mine={mine} /><h3>{who}</h3><small>{lastfm && <Out href={`https://www.last.fm/user/${lastfm}`}>Last.fm</Out>}{lastfm && user && ' · '}{user && <Out href={profileOf(user)}>ListenBrainz</Out>}</small></header>
     {!p?.tracks.length ? <p className="fine">{why(!!(user || lastfm), p)}</p>
@@ -103,12 +103,12 @@ function ProfilesSheet({ onClose }: { onClose: () => void }) {
     onClose();
   };
   return <Sheet title="Músicas" onClose={onClose}><form className="stack" onSubmit={save}>
-    {box('O seu Last.fm', 'fmMine', 'Mostra a música de agora')}
-    <p className="fine">Para a lista completa e o relatório da semana:</p>
+    {box('O seu Last.fm', 'fmMine', 'Basta ele para a música de agora e o relatório')}
+    <p className="fine">Opcional, para o relatório contar também o que você ouviu antes:</p>
     <ol className="us-steps"><li>Crie uma conta grátis no <Out href="https://listenbrainz.org/login/">ListenBrainz</Out>.</li><li>Na <Out href="https://listenbrainz.org/settings/music-services/details/">página de serviços</Out> de lá, ligue o Last.fm ou o Spotify.</li><li>Escreva aqui o nome do seu perfil.</li></ol>
     {box('O seu ListenBrainz', 'lbMine')}
     <details><summary>Outros perfis</summary><div className="stack">{box(`ListenBrainz de ${name}`, 'lbTheirs')}{box(`Last.fm de ${name}`, 'fmTheirs')}</div></details>
-    <p className="fine">O que você ouve no Last.fm e no ListenBrainz é público, e um serviço de fora lê a última música pelo nome do perfil. Para tirar daqui, apague o nome.</p>
+    <p className="fine">O que você ouve no Last.fm e no ListenBrainz é público, e o app anota as músicas do Last.fm para vocês dois. Para tirar daqui, apague o nome e o que foi anotado sai também.</p>
     <div className="actions"><Button kind="main" type="submit">Guardar</Button></div>
   </form></Sheet>;
 }

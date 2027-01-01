@@ -12,7 +12,7 @@ export const profileOf = (user: string) => `https://listenbrainz.org/user/${enco
 export function heardOf(l: Listen, user: string, now = false): Heard | undefined {
   const t = l.track_metadata, m = t?.mbid_mapping, i = t?.additional_info;
   if (!t?.track_name) return undefined;
-  const link = [i?.spotify_id, i?.origin_url, ...(m?.url_rels ?? []).map((u) => u.url)].find((u): u is string => typeof u === 'string' && SPOTIFY.test(u));
+  const link = [i?.spotify_id, i?.origin_url, ...(m?.url_rels ?? []).map((u) => u.url)].find((u): u is string => typeof u === 'string' && (SPOTIFY.test(u) || FMLINK.test(u)));
   return {
     title: t.track_name, artist: t.artist_name ?? '', link: link ?? (MBID.test(m?.recording_mbid ?? '') ? `https://listenbrainz.org/track/${m!.recording_mbid}/` : profileOf(user)),
     cover: Number.isInteger(m?.caa_id) && MBID.test(m?.caa_release_mbid ?? '') ? `https://coverartarchive.org/release/${m!.caa_release_mbid}/${m!.caa_id}-250.jpg` : undefined,
@@ -63,10 +63,20 @@ async function live(user: string): Promise<Heard[]> {
     return next;
   } catch { return old.filter((o) => !o.now); }
 }
+/** O que o servidor anotou pelo Last.fm, mesmo com o app fechado. */
+export interface Play { mine: boolean; at: string; title: string; artist: string; album: string; link: string }
+export const listenOf = (p: Play): Listen => ({ listened_at: Math.floor(Date.parse(p.at) / 1000), track_metadata: { track_name: p.title, artist_name: p.artist, release_name: p.album || undefined, additional_info: p.link ? { origin_url: p.link } : undefined } });
+/** O ListenBrainz vale até onde chegou; dali para a frente, o que foi anotado. */
+export function fuse(list: Listen[], plays: Play[]): Listen[] {
+  const last = list.reduce((m, l) => Math.max(m, l.listened_at ?? 0), 0), low = (t?: string) => (t ?? '').trim().toLowerCase();
+  const near = list.filter((l) => (l.listened_at ?? 0) > last - 600);
+  const more = plays.map(listenOf).filter((p) => p.listened_at! > last && !near.some((l) => p.listened_at! - l.listened_at! < 600 && low(l.track_metadata?.track_name) === low(p.track_metadata!.track_name) && low(l.track_metadata?.artist_name) === low(p.track_metadata!.artist_name)));
+  return [...more, ...list];
+}
 /** As últimas músicas: a de agora pelo Last.fm, as outras pelo ListenBrainz. Basta um dos dois perfis. */
-export async function hear(user?: string, lastfm?: string): Promise<Listener> {
-  const [now, late] = await Promise.all([lastfm ? live(lastfm) : [], user ? listed(user) : undefined]);
-  const tracks = blend(now, late?.tracks ?? []).slice(0, 5);
+export async function hear(user?: string, lastfm?: string, noted?: Promise<Play[]>): Promise<Listener> {
+  const [now, late, plays] = await Promise.all([lastfm ? live(lastfm) : [], user ? listed(user) : undefined, lastfm && noted ? noted : []]);
+  const tracks = blend([...now, ...plays.flatMap((p) => heardOf(listenOf(p), lastfm!) ?? [])], late?.tracks ?? []).slice(0, 5);
   return { user: user ?? lastfm ?? '', tracks, top: late?.top ?? [], error: tracks.length ? undefined : user ? late?.error : lastfm ? 'busy' : undefined };
 }
 async function listed(user: string): Promise<Listener> {
