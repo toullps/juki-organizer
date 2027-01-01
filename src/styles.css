@@ -416,6 +416,7 @@ summary { cursor: pointer; font-weight: 500; min-height: var(--row); display: fl
 .area-when { flex: none; } .area .tag { flex: none; } .area-steps { flex: none; display: flex; gap: 3px; color: var(--soft); font-size: .92rem; } .area-steps i { width: 6px; height: 6px; border: 1.2px solid var(--m); border-radius: 50%; } .area-steps .on { background: var(--m); } .area li .icon-btn[aria-pressed='true'] { color: var(--title); }
 .area-free { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 12px; } .area-free button { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet); text-align: left; } .area-free button:hover { background: var(--box); } .area-free button > span:nth-child(2) { flex: 1; min-width: 0; display: grid; line-height: 1.35; } .area-free b { font-weight: 500; } .area-free button > svg { color: var(--soft); }
 @media (max-width: 700px) { .area-free { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .area-free button { padding: 9px 8px; gap: 8px; } .area-free button > svg { display: none; } }
+[data-palette='gotico'] .area .tag { background: color-mix(in srgb, var(--m) 32%, var(--sheet)); color: var(--ink); }
 .area-past { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -8px; }
 
 /* O site todo em minúsculas. É só a aparência: o que foi escrito fica guardado como foi digitado. Senha, e-mail, chaves e endereços aparecem como são. */
