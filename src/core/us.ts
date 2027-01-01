@@ -4,7 +4,7 @@ import { addDays, clock, daysBetween, toDate, toDay, weekday, type Day } from '.
 import { worksOn } from './folgas';
 import { eventsOn } from './items';
 import { newMedia } from './library';
-import { settingsOf, topicArea, type CalEvent, type Db, type Media, type Rec, type Rule, type Wish } from './model';
+import { settingsOf, type Entry, type Head, topicArea, type CalEvent, type Db, type Media, type Rec, type Rule, type Wish } from './model';
 
 /** "us": o que duas contas mandam uma para a outra. Fica fora dos registros pessoais; aqui só chegam cópias do que alguém quis mandar. */
 export type UsKind = 'post' | 'reply' | 'react' | 'plan' | 'answer' | 'item' | 'watch' | 'progress' | 'note' | 'wish' | 'gift' | 'busy' | 'focus' | 'goal' | 'voucher';
@@ -15,6 +15,7 @@ export interface Data {
   text?: string; photo?: string; card?: UsCard; pin?: boolean; important?: boolean; emoji?: string;
   title?: string; link?: string; note?: string; list?: string; done?: boolean; shelf?: string; unit?: string; target?: number; price?: string; used?: boolean;
   start?: string; end?: string; yes?: boolean; /** Quem propôs o horário atual: é a outra pessoa que aceita. */ by?: string; off?: boolean; spans?: [string, string][]; until?: string; minutes?: number;
+  /** Projeto dos dois: o alto dele ou uma coisa de dentro. */ head?: Omit<Head, 'name'>; entry?: Partial<Omit<Entry, 'id' | 'title' | 'photo'>>;
   /** Plano que acontece toda semana, e as vezes que ficaram de fora. */ weekly?: boolean; skips?: string[]; /** Ocasião do desejo. */ occasion?: string;
 }
 export interface UsRow { id: string; kind: UsKind; mine: boolean; data: Data; openAt?: string | null; parent?: string | null; ep?: number | null; total?: number; at: string; updatedAt: string; deleted?: boolean }
