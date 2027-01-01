@@ -4,7 +4,7 @@ import { relativeDay, shortDay, type Day } from '../core/dates';
 import { dayMoney, subscriptions } from '../core/extras';
 import { all, type Settings } from '../core/model';
 import * as M from '../core/money';
-import { daysOf, lookAt, nameOf, notices, perDay, running, scale, type Look } from '../core/panel';
+import { daysOf, dueIn, lookAt, nameOf, notices, perDay, running, scale, type Look } from '../core/panel';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { Button, Card, Check, Icon, Pick, useNarrow } from '../ui/kit';
@@ -131,24 +131,33 @@ function Chart({ look, month, today, nav }: { look: Look; month: string; today: 
 /* ---------- por categoria ---------- */
 function Categories({ look, month }: { look: Look; month: string }) {
   const ui = useUi();
-  const { budgets } = useSettings();
+  const db = useDb();
+  const s = useSettings();
+  const due = dueIn(db, month);
+  // No começo do mês ainda não há compra, mas a fatura já diz para onde vai o dinheiro.
+  const [choice, setChoice] = useState<'buy' | 'due'>();
+  const view = choice ?? (!look.list.length && due.length ? 'due' : 'buy'), list = view === 'due' ? due : look.list;
+  // Os limites valem para o que foi comprado no mês.
+  const budgets: Record<string, number> = view === 'due' ? {} : s.budgets;
   const { today } = useNow();
   const [open, setOpen] = useState<string>();
   const [edit, setEdit] = useState(false);
-  const spent = M.byCategory(look.list), names = new Set(spent.map(([k]) => k));
+  const spent = M.byCategory(list), names = new Set(spent.map(([k]) => k));
   const cats = [...spent, ...Object.keys(budgets).filter((k) => budgets[k] && !names.has(k)).map((k): [string, number] => [k, 0])];
   const most = Math.max(1, ...spent.map(([, v]) => v));
   return (
     <Card title="Por categoria" action={<Button kind="text" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? 'pronto' : 'limites'}</Button>}>
       {edit && <Budgets />}
+      <div className="cat-view"><Pick label="O que mostrar" value={view} options={[['buy', 'comprei no mês'], ['due', look.current ? 'vou pagar no mês' : 'paguei no mês']]} onPick={(v) => { setChoice(v); setOpen(undefined); }} /><Cash cents={list.reduce((n, x) => n + x.cents, 0)} /></div>
+      {view === 'due' && list.length > 0 && <p className="fine cat-note">Contas de {nameOf(month)} e o que está na fatura que vence nele, mesmo comprado antes.</p>}
       {cats.length ? <ul className="cat-bars">{cats.map(([name, cents]) => {
-        const cap = budgets[name], l = moneyLook(name), part = Math.max(0, cap ? cents / cap : cents / most), mine = open === name ? look.list.filter((s) => (s.money.category ?? 'Outros') === name) : [];
+        const cap = budgets[name], l = moneyLook(name), part = Math.max(0, cap ? cents / cap : cents / most), mine = open === name ? list.filter((s) => (s.money.category ?? 'Outros') === name) : [];
         return <li key={name} className={`m${l.tone} ${cap && cents > cap ? 'over' : ''}`}>
           <button type="button" className="cat-bar" aria-expanded={open === name} aria-label={`${name}: ${M.brl(cents)}${cap ? ` de ${M.brl(cap)}` : ''}. Ver as compras`} onClick={() => setOpen(open === name ? undefined : name)}>
             <Icon name={l.icon} /><span className="cat-track"><i style={{ width: `${Math.min(1, part) * 100}%` }} /><b>{name}</b>{cap ? <small>{cents > cap ? `passou ${M.brl(cents - cap)}` : pct(part)}</small> : null}</span>
             <span className="cat-cash"><b>{M.brl(cents)}</b>{cap ? <small>/ {round(cap)}</small> : null}</span></button>
           {open === name && (mine.length ? <ul className="rows cat-list">{name === 'Outros' && <li className="fine">Toque em uma compra para dizer do que ela é.</li>}{mine.map((s) => <li key={s.id} className="row"><button type="button" className="row-main" onClick={() => ui.money(s.money.id)}><b>{s.money.title}</b><small>{[relativeDay(s.date, today), s.label].filter(Boolean).join(' · ')}</small></button><Cash cents={s.cents} /></li>)}</ul> : <p className="fine cat-list">Nada gasto aqui em {nameOf(month)}.</p>)}
-        </li>; })}</ul> : <p className="fine blank">Nenhum gasto anotado em {monthName(month)}.</p>}
+        </li>; })}</ul> : <p className="fine blank">{view === 'due' ? `Nada para pagar em ${monthName(month)}.` : `Nenhuma compra anotada em ${monthName(month)}.`}</p>}
     </Card>
   );
 }
