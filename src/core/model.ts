@@ -33,6 +33,8 @@ export interface Task extends Base {
   deadline?: Day;
   priority?: 1 | 2 | 3;
   minutes?: number;
+  /** Quanto levou nas últimas vezes, em segundos. */
+  times?: number[];
   energy?: Energy;
   area?: string;
   projectId?: string;
@@ -69,6 +71,8 @@ export interface Habit extends Base {
   /** Quantidade por dia, opcional: 6 copos, 20 minutos. */
   target?: number;
   unit?: string;
+  /** Quanto levou nas últimas vezes, em segundos. */
+  times?: number[];
   time?: string;
   paused?: boolean;
   routine?: string;
@@ -255,6 +259,8 @@ export interface Media extends Base {
   platform?: string;
   format?: string;
   link?: string;
+  /** Frases que quis guardar, com a página ou o capítulo. */
+  quotes?: { id: string; text: string; at?: string; on: Day }[];
   /** Onde está e quanto tem: páginas, capítulos, episódios ou porcentagem. */
   at?: number;
   total?: number;
@@ -353,6 +359,10 @@ export interface Settings extends Base {
   daysOff?: { from: Day; to?: Day; name?: string }[];
   /** Recado que aparece no começo do próximo dia de trabalho. */
   workNote?: { text: string; at: string };
+  /** O timer ligado agora: de quem é, em que dia e desde quando. */
+  timer?: { of: string; key: string; date: Day; at: string };
+  /** Quanto quer gastar por mês com a wishlist, em centavos. */
+  wishCap?: number;
   /** O que a pessoa escondeu da agenda. */
   agendaOff?: string[];
   /** Trabalha também nos feriados nacionais. */

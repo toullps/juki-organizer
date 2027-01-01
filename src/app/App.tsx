@@ -30,7 +30,7 @@ import { ownList } from '../core/kpop';
 import { LineBow, Button, Card, Icon } from '../ui/kit';
 import { remember } from '../ui/look';
 import { usePhoto } from '../ui/photos';
-import { PageTitle } from '../pages/parts';
+import { PageTitle, TimerBar } from '../pages/parts';
 import { canUse, GROUPS, isOn, MODULES, modulesOf, toggleModule, US_PAGES } from './modules';
 import { StoreProvider, useAccount, useNow, useSettings, useSnap, useStore } from './store';
 import { UiProvider, useUi } from './ui';
@@ -118,6 +118,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
       </aside>
       <div className="body">
         <main id="conteudo">
+          <TimerBar />
           <Routes>
             <Route path="/" element={<Hoje />} />
             <Route path="/caixa" element={<Navigate to="/notas" replace />} />

@@ -11,12 +11,14 @@ import { Cover } from './Biblioteca';
 import { Bar } from './moneyparts';
 import { PageTitle } from './parts';
 import { GoalRow } from './Metas';
+import { MonthCard } from './MonthCard';
 
 export function Evolucao() {
   const db = useDb();
   const { game } = useSettings();
   const { today } = useNow();
   const [closed, setClosed] = useState(false);
+  const [card, setCard] = useState(false);
   const { xp, points } = balance(db);
   const l = P.levelOf(Math.max(0, xp));
   const y = today < '2027' ? '2027' : today.slice(0, 4);
@@ -29,7 +31,8 @@ export function Evolucao() {
   const some = numbers.filter(([, n]) => n > 0);
   return (
     <>
-      <PageTitle icon="pontos" title="Evolução"><Link className="btn main" to="/revisoes">Revisões</Link></PageTitle>
+      <PageTitle icon="pontos" title="Evolução"><Button onClick={() => setCard(true)}>Cartão do mês</Button><Link className="btn main" to="/revisoes">Revisões</Link></PageTitle>
+      {card && <MonthCard onClose={() => setCard(false)} />}
       {game && <section className="card level"><span className={`medal m${l.n}`} aria-hidden="true">{l.level.icon === 'laco' ? <LineBow only="laco" className="medal-bow" /> : <Icon name={l.level.icon} scale={3.4} />}</span><div className="grow"><p className="fine">Nível {l.n} de 10</p><h2>{l.level.name}</h2><p>{l.level.text}</p><Bar value={l.part} total={1} label={`${xp} XP`} /><p className="fine">{xp} XP{l.next ? `, faltam ${l.left} para ${l.next.name}` : ''}</p></div></section>}
       <div className="columns">
         <Card title={`Seu ${y}`} icon="agenda">{some.length ? <dl className="facts">{some.map(([n, v]) => <div key={n}><dt>{n}</dt><dd>{v}</dd></div>)}</dl> : <p className="fine blank">O que você fizer aparece aqui, sem precisar preencher nada.</p>}</Card>

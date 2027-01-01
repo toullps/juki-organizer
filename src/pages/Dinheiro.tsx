@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import * as A from '../core/actions';
+import { dayMoney, subscriptions } from '../core/extras';
 import * as M from '../core/money';
 import * as S from '../core/statement';
 import { MONTHS, relativeDay, shortDay, type Day } from '../core/dates';
@@ -81,6 +82,7 @@ function Summary({ onCards }: { onCards: () => void }) {
   const o = M.overview(db, today);
   // Sem nunca ter dito o saldo, um gasto deixaria o disponível negativo sem sentido.
   const unknown = !all(db, 'money').some((m) => m.adjust) && o.free <= 0;
+  const day = dayMoney(db, today);
   const [fix, setFix] = useState(false);
   const [month, setMonth] = useState(today.slice(0, 7));
   const spent = M.spentIn(db, month, today);
@@ -96,6 +98,7 @@ function Summary({ onCards }: { onCards: () => void }) {
       <Card title="Disponível" icon="moeda" action={!unknown && <Button kind="text" onClick={() => setFix(!fix)}>acertar saldo</Button>}>
         {unknown || fix ? <div className="stack tight"><p>Quanto você tem na conta agora?</p><MoneyInput label="Saldo na conta agora" value={fix ? o.account : undefined} onSave={(v) => { if (v !== undefined) { store.run((d, c) => M.setAccount(d, c, v), 'Saldo acertado'); setFix(false); } }} />{fix && <p className="fine">Contando o que está nas reservas.</p>}</div>
           : <p className="number">{M.brl(o.free)}</p>}
+        {!unknown && !fix && <p className="today-money">{day.cents > 0 ? <>Hoje dá para gastar <b>{M.brl(day.cents)}</b></> : day.spent > 0 ? 'O de hoje já foi usado. Amanhã a conta recomeça.' : 'O que tem até o fim do mês já está comprometido.'}{day.cents > 0 && <small>{day.days > 1 ? `o que deve sobrar, dividido por ${day.days} dias` : 'hoje é o último dia do mês'}{day.spent > 0 ? `, já sem os ${M.brl(day.spent)} de hoje` : ''}</small>}</p>}
         <dl className="facts"><div><dt>Guardado</dt><dd>{M.brl(o.reserved)}</dd></div><div><dt>A pagar até o fim do mês</dt><dd>{M.brl(o.toPay)}</dd></div><div><dt>A receber</dt><dd>{M.brl(o.toGet)}</dd></div><div className="sum"><dt>Deve sobrar</dt><dd>{M.brl(o.after)}</dd></div></dl>
       </Card>
       <Card title="Contas do mês" icon="agenda">
@@ -109,6 +112,7 @@ function Summary({ onCards }: { onCards: () => void }) {
           <li key={name} className="row"><div className="row-main"><b>{name}</b><Bar value={cents} total={cap || total} label={`${name}: ${M.brl(cents)}`} />{cap ? <small>{cents <= cap ? `restam ${M.brl(cap - cents)} de ${M.brl(cap)}` : `passou ${M.brl(cents - cap)} de ${M.brl(cap)}`}</small> : null}</div><Cash cents={cents} /></li>); })}
           <li className="row"><b className="grow">Total</b><Cash cents={total} /></li></ul> : <p className="fine blank">Nenhum gasto anotado em {monthName(month)}.</p>}
         <Budgets />
+        <Subs />
       </Card>
     </div>
   );
@@ -118,6 +122,19 @@ function Budgets() {
   const store = useStore();
   const s = useSettings();
   return <details className="plain-details"><summary>Limite por categoria</summary><p className="fine">Opcional. Deixe vazio o que não quiser limitar.</p><div className="rewards">{[...s.spend, 'Outros'].map((k) => <label key={k} className="field"><b>{k}</b><MoneyInput optional label={`Limite de ${k}`} value={s.budgets[k]} onSave={(v) => store.run((d, c) => { const next = { ...s.budgets }; if (v) next[k] = v; else delete next[k]; return A.saveSettings(d, c, { budgets: next }); })} /></label>)}</div></details>;
+}
+const OFTEN = { day: ['dia', 'dias'], week: ['semana', 'semanas'], month: ['mês', 'meses'], year: ['ano', 'anos'] } as const;
+/** Tudo o que cobra sozinho, e quanto isso dá em um ano. */
+function Subs() {
+  const db = useDb();
+  const ui = useUi();
+  const { today } = useNow();
+  const list = subscriptions(db, today);
+  if (!list.length) return null;
+  const year = list.reduce((n, s) => n + s.year, 0);
+  const often = (s: (typeof list)[number]) => { const r = s.money.rule; if (!r) return 'parece cobrar todo mês'; const [one, many] = OFTEN[r.freq as keyof typeof OFTEN] ?? ['vez', 'vezes']; return r.every > 1 ? `a cada ${r.every} ${many}` : `${one === 'semana' ? 'toda' : 'todo'} ${one}`; };
+  return <details className="plain-details"><summary>Assinaturas e contas fixas ({list.length})</summary><ul className="rows">{list.map((s) => <li key={s.money.id} className="row"><button type="button" className="row-main" onClick={() => ui.money(s.money.id)}><b>{s.money.title}</b><small>{often(s)} · {M.brl(s.year)} por ano</small></button><Cash cents={s.cents} /></li>)}
+    <li className="row"><b className="grow">Em um ano</b><Cash cents={year} /></li></ul></details>;
 }
 /** Nome e valor em um formulário curto, usado por cartão, dívida e reserva. */
 function Maker({ label, placeholder, cents, need, button, onMake, children }: { label: string; placeholder: string; cents?: string; need?: boolean; button: string; onMake: (name: string, cents?: number) => boolean | void; children?: ReactNode }) {

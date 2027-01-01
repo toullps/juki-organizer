@@ -7,7 +7,7 @@ import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch } from '../app/ui';
 import { AutoText, Button, DateInput, Field, Pick, Sheet } from '../ui/kit';
-import { RemindField, RuleEditor, StepsEditor, useTaskActions } from './parts';
+import { RemindField, RuleEditor, StepsEditor, useTaskActions, TimesBox } from './parts';
 
 const SUGGESTED = ['Separar o que vou precisar', 'Fazer só os primeiros 5 minutos', 'Continuar até onde der', 'Guardar tudo'];
 
@@ -53,6 +53,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
         {!steps.length && live && <div className="inline-note">Parece grande? <Button kind="text" onClick={() => store.run((_, c) => [{ ...t, steps: SUGGESTED.map((s) => A.step(c, s)) }], 'Etapas sugeridas, mude como quiser')}>Dividir em etapas</Button></div>}
         {steps.length > 0 && <Field label="Etapas">{() => <StepsEditor label="Etapa" steps={steps} onToggle={(sid) => save({ steps: steps.map((s) => (s.id === sid ? { ...s, done: !s.done } : s)) })} onChange={(s) => save({ steps: s })} />}</Field>}
 
+        {live && !item.done && (t.area === 'Casa' || !!t.times?.length) && <TimesBox of={t} itemKey={item.key} name={t.title} />}
         <details>
           <summary>Mais opções</summary>
           <div className="stack">
@@ -64,7 +65,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
             </div>
             {t.time && <RemindField value={t.remind} standard={0} onPick={(remind) => save({ remind })} />}
             <Field label={t.rule ? `Repete ${describeRule(t.rule)}` : 'Repetir'}>{() => <RuleEditor rule={t.rule} start={t.date ?? today} onChange={(rule) => { save({ rule, endDate: undefined, ...(rule && !t.date ? { date: today } : {}) }); if (!!rule !== !!t.rule) onClose(); }} />}</Field>
-            <Field label="Quanto tempo leva">{() => <Pick label="Duração" clearable value={t.minutes} options={[[5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']]} onPick={(minutes) => save({ minutes })} />}</Field>
+            <Field label="Quanto tempo leva">{() => <Pick label="Duração" clearable value={t.minutes} options={[...(t.minutes && ![5, 15, 30, 60, 120].includes(t.minutes) ? [[t.minutes, `${t.minutes} min`] as [number, string]] : []), [5, '5 min'], [15, '15 min'], [30, '30 min'], [60, '1 h'], [120, '2 h']]} onPick={(minutes) => save({ minutes })} />}</Field>
             <Field label="Energia que pede">{() => <Pick label="Energia" clearable value={t.energy} options={[[1, 'Baixa'], [2, 'Média'], [3, 'Alta']]} onPick={(energy) => save({ energy })} />}</Field>
             <Field label="Prioridade">{() => <Pick label="Prioridade" clearable value={t.priority} options={[[1, 'Alta'], [2, 'Média'], [3, 'Baixa']]} onPick={(priority) => save({ priority })} />}</Field>
             <Field label="Área">{() => <Pick label="Área" clearable value={t.area} options={chosenArea.map((a) => [a, a] as const)} onPick={(area) => save({ area })} />}</Field>

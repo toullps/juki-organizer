@@ -326,3 +326,10 @@ summary { cursor: pointer; font-weight: 500; min-height: var(--row); display: fl
 .tile-next { display: block; margin-top: 4px; font-weight: 400; font-size: .92rem; color: var(--soft); } .tiles a.card { flex-wrap: wrap; } .tiles a.card .tile-next { flex-basis: 100%; }
 .left-off { max-width: 560px; } .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .evening { display: grid; gap: 8px; padding: 12px 14px; background: var(--sheet); border-radius: 12px; } .evening h2 { margin: 0; }
+.today-money { margin-top: 4px; } .today-money small { display: block; }
+.quotes { display: grid; gap: 12px; margin-top: 6px; } .quotes li { padding-left: 10px; border-left: 2px solid var(--fill-edge); } .quotes li > span { display: flex; align-items: center; gap: 8px; }
+.year-covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 10px; } .year-covers button { display: grid; gap: 4px; padding: 0; border: 0; background: none; text-align: left; } .year-covers .cover { height: auto; aspect-ratio: 2 / 3; border-radius: 5px; } .year-covers small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.month-card { display: block; width: 100%; max-width: 320px; margin: 0 auto; border: 1px solid var(--line); border-radius: 8px; }
+.purse > .btn { margin-left: auto; }
+.us-card span { white-space: pre-line; }
+.timer-bar { position: sticky; top: 8px; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 9px 14px; border: 1px solid var(--fill-edge); border-radius: 10px; background: var(--sheet); } .timer-bar .grow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; } .ticks { font-variant-numeric: tabular-nums; color: var(--soft); } .timing { white-space: nowrap; }
