@@ -203,6 +203,8 @@ export function Photo({ id }: { id: string }) {
   const [big, set] = useState(false);
   return src ? <><button type="button" className="us-photo" aria-label="Ver a foto maior" onClick={() => set(true)}><img src={src} alt="Foto" /></button>{big && <Sheet title="Foto" onClose={() => set(false)}><img className="us-full" src={src} alt="Foto" /></Sheet>}</> : <span className="us-photo wait" />;
 }
+/** Um pratinho do diário, com o nome da refeição e o que tinha. */
+export const MealPost = ({ id, meal }: { id: string; meal: NonNullable<UsRow['data']['meal']> }) => <figure className="us-meal"><Photo id={id} /><figcaption><b>{meal.name}</b>{meal.what && <span>{meal.what}</span>}</figcaption></figure>;
 export const Who = ({ mine }: { mine: boolean }) => { const { name } = useUs(); const s = useSettings(); const n = mine ? s.name || 'Você' : name; return <><Face mine={mine} /><b>{n}</b></>; };
 
 export function Post({ p, still }: { p: UsRow; still?: boolean }) {
@@ -219,7 +221,7 @@ export function Post({ p, still }: { p: UsRow; still?: boolean }) {
   return <li className="card us-post">
     <header><Who mine={p.mine} /><small>{p.openAt && p.openAt > new Date().toISOString() ? `fechado até ${when(p.openAt).split(',')[0]}` : when(shownAt(p))}</small></header>
     {data.text && <Linked text={data.text} />}
-    {data.photo && (!data.card || data.card.type === 'win') && <Photo id={data.photo} />}
+    {data.photo && (!data.card || data.card.type === 'win') && (data.meal ? <MealPost id={data.photo} meal={data.meal} /> : <Photo id={data.photo} />)}
     {data.card && <CardView card={data.card} photo={data.card.type === 'win' ? undefined : data.photo}>{!p.mine && <Keep id={p.id} card={data.card} photo={data.photo} />}</CardView>}
     {!still && <div className="us-tools">
       {reacts.map((r) => <button type="button" key={r.id} className="us-emoji" aria-pressed={r.mine} aria-label={`${r.data.emoji}, ${r.mine ? 'sua reação, tocar para tirar' : 'reagir igual'}`} onClick={() => react(r.data.emoji!)}>{r.data.emoji}</button>)}
@@ -273,7 +275,7 @@ export function UsPins(): ReactNode {
   const patch = usePatchUs();
   if (state !== 'on') return null;
   const pins = calm(of(items, 'post'), us?.quietAt).filter((p) => !p.mine && p.data.pin && !us?.unpinned?.includes(p.id)).slice(-2);
-  return pins.map((p) => <section key={p.id} className="tile us-pin"><header><small>{name} deixou aqui</small><Button kind="text" className="mini" aria-label="Tirar da tela Hoje" onClick={() => patch({ unpinned: [...(us?.unpinned ?? []), p.id].slice(-50) })}>tirar</Button></header>{p.data.text && <Linked text={p.data.text} />}{p.data.photo && !p.data.card && <Photo id={p.data.photo} />}{p.data.card && <CardView card={p.data.card} photo={p.data.photo}><Keep id={p.id} card={p.data.card} photo={p.data.photo} /></CardView>}</section>);
+  return pins.map((p) => <section key={p.id} className="tile us-pin"><header><small>{name} deixou aqui</small><Button kind="text" className="mini" aria-label="Tirar da tela Hoje" onClick={() => patch({ unpinned: [...(us?.unpinned ?? []), p.id].slice(-50) })}>tirar</Button></header>{p.data.text && <Linked text={p.data.text} />}{p.data.photo && !p.data.card && (p.data.meal ? <MealPost id={p.data.photo} meal={p.data.meal} /> : <Photo id={p.data.photo} />)}{p.data.card && <CardView card={p.data.card} photo={p.data.photo}><Keep id={p.id} card={p.data.card} photo={p.data.photo} /></CardView>}</section>);
 }
 /** Um ponto no menu, sem número, quando há algo novo no feed ou uma proposta nova em Planos. */
 export function UsDot({ at }: { at?: 'feed' | 'planos' }) {
