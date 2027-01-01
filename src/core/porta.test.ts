@@ -65,6 +65,9 @@ describe('perguntas e botões', () => {
     expect(b.care[0]).toMatchObject({ name: 'Beber água', amount: 0, target: 3 });
     expect(b.week).toHaveLength(7);
     expect(b.kpop.length).toBeGreaterThan(0);
+    const day = P.board(db(newTask(c, 'Lavar a louça', { id: 'n', date: c.today, time: '18:00', area: 'Casa' })), c, SP, false, null);
+    expect(day.tasks[0]).toMatchObject({ time: '18h', tone: 2 });
+    expect(day.week[0].items[0]).toMatchObject({ time: '18h', tone: 2, event: false });
   });
 });
 describe('calendário', () => {
