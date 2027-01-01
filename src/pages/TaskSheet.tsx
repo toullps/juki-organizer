@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import * as A from '../core/actions';
+import { roomOf, ROOMS } from '../core/house';
 import { addDays } from '../core/dates';
 import { blockers, doneDay, isLive, itemByKey } from '../core/items';
 import { all, get, type Task } from '../core/model';
@@ -54,6 +55,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
         {!steps.length && live && <div className="inline-note">Parece grande? <Button kind="text" onClick={() => store.run((_, c) => [{ ...t, steps: SUGGESTED.map((s) => A.step(c, s)) }], 'Etapas sugeridas, mude como quiser')}>Dividir em etapas</Button></div>}
         {steps.length > 0 && <Field label="Etapas">{() => <StepsEditor label="Etapa" steps={steps} onToggle={(sid) => save({ steps: steps.map((s) => (s.id === sid ? { ...s, done: !s.done } : s)) })} onChange={(s) => save({ steps: s })} />}</Field>}
 
+        {t.area === 'Casa' && <Field label="Cômodo">{() => <Pick label="Cômodo" value={roomOf(t)} options={ROOMS} onPick={(room) => room && save({ room })} />}</Field>}
         {live && !item.done && <PackField task={t} save={save} />}
         {live && !item.done && (t.area === 'Casa' || !!t.times?.length) && <TimesBox of={t} itemKey={item.key} name={t.title} />}
         <details>

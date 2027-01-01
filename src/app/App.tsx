@@ -19,7 +19,7 @@ import { Aviso, Lembretes } from '../pages/Lembretes';
 import { Foco } from '../pages/Foco';
 import { Hoje } from '../pages/Hoje';
 import { Habitos } from '../pages/Habitos';
-import { Casa } from '../pages/Listas';
+import { Casa } from '../pages/Casa';
 import { Tarefas } from '../pages/Tarefas';
 import { blankNote, Nota, Notas } from '../pages/Notas';
 import { Projeto, ProjetoJunto, Projetos } from '../pages/Projetos';

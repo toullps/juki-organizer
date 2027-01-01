@@ -61,7 +61,7 @@ export function Foco() {
       return [...session, ...(complete && fresh ? (fresh.task.area === 'Casa' ? addTime(d, A.completeTask(d, c, fresh), fresh.task.id, seconds) : A.completeTask(d, c, fresh)) : [])];
     }, complete ? 'Feito!' : done ? `${done} min de foco anotados` : undefined);
     if (complete && !item) part?.finish();
-    go(part?.to ?? (params.get('p') ? `/projetos/${params.get('p')}` : '/'), { state: { back: true } });
+    go(part?.to ?? (params.get('p') ? `/projetos/${params.get('p')}` : params.get('de') === 'casa' ? '/casa' : '/'), { state: { back: true } });
   };
   const steps = t?.steps ?? [];
   const step = t && nextStep(t);
