@@ -65,9 +65,9 @@ export function keepCard(store: Store, id: string, card: UsCard, photo?: string)
     if (photoOk(data) && old && !old.deletedAt && (old.kind === 'media' || old.kind === 'wish')) store.run(() => [{ ...old, image: data } as Media | Wish]);
   })().catch(() => undefined);
 }
-export async function fetchCover(url: string): Promise<string | undefined> {
+export async function fetchCover(url: string, max = 640): Promise<string | undefined> {
   const r = await fetch(`/api/link?img=1&u=${encodeURIComponent(url)}`, { signal: AbortSignal.timeout(20_000) });
-  return r.ok ? shrink(new File([await r.blob()], 'capa'), 640) : undefined;
+  return r.ok ? shrink(new File([await r.blob()], 'capa'), max) : undefined;
 }
 export function Keep({ id, card, photo }: { id: string; card: UsCard; photo?: string }) {
   const db = useDb();
