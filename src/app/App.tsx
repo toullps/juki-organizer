@@ -25,6 +25,7 @@ import { blankNote, Nota, Notas } from '../pages/Notas';
 import { Projeto, ProjetoJunto, Projetos } from '../pages/Projetos';
 import { Tudo } from '../pages/Tudo';
 import { Retorno } from '../pages/Retorno';
+import { DrPage } from '../pages/Drs';
 import { UsDot, UsPage } from '../pages/Us';
 import { isDark } from '../core/themes';
 import { ownList } from '../core/kpop';
@@ -143,6 +144,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/kpop" element={<Kpop />} />
             <Route path="/us" element={<UsPage />} />
             <Route path="/us/:part" element={<UsPage />} />
+            <Route path="/us/drs/:id" element={<DrPage />} />
             <Route path="/us/projetos/:id" element={<ProjetoJunto />} />
             <Route path="/interesse/:name" element={<Interesse />} />
             <Route path="/loja" element={<Loja />} />
