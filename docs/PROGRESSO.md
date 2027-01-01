@@ -31,6 +31,12 @@ Atualizado em 31/12/2026.
   rápido: se `src/core/model.ts` ou `actions.ts` mudarem no site, revisar `JukiRecords.cs`.
 - Próximo passo: roteiro de `docs/PLANO.md` no PC.
 
+### Noite de 31/12
+- Looks do Juki (Rosinha, Pérola, Baunilha, Lavanda, Céu, Jardim) e Lago, claro/escuro/automático,
+  com contraste testado. Animações com mola na dock, botões e faixa. Opção (desligada) de esconder a barra.
+- Juki: corrigida perda de alteração quando o site gravava o mesmo item durante o envio; escuta de
+  tempo real com reconexão. 29 testes. Falta o ok para ligar a tabela ao tempo real e publicar o site.
+
 ## Decisões
 - Sem pacotes de terceiros: SQLite do Windows via P/Invoke; MVVM próprio; testes em console.
 - Juki é um documento JSON por pessoa (`app_state`, `save_app_state` com `p_base_rev`). O Lume aplica

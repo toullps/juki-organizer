@@ -104,14 +104,31 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
         return JsonNode.Parse(text) as JsonObject ?? throw new JukiException("Resposta de login inválida.");
     }
 
+    private async Task FreshTokenAsync(CancellationToken ct)
+    {
+        if (_access is not null && DateTime.UtcNow < _accessUntil) return;
+        var token = store.GetMeta("juki.token") is { } c ? protector.Unprotect(c) : null;
+        if (token is null) throw new JukiException("Entre na sua conta do Juki.", auth: true);
+        Accept(await TokenAsync("refresh_token", new JsonObject { ["refresh_token"] = token }, ct));
+    }
+
+    /// <summary>Sessão válida para o aviso em tempo real; null sem login ou sem conexão.</summary>
+    public async Task<(string Token, string User)?> SessionAsync(CancellationToken ct = default)
+    {
+        if (!Connected) return null;
+        await _lock.WaitAsync(ct);
+        try
+        {
+            await FreshTokenAsync(ct);
+            return store.GetMeta("juki.user") is { } user ? (_access!, user) : null;
+        }
+        catch (Exception e) when (e is JukiException or HttpRequestException or TaskCanceledException) { return null; }
+        finally { _lock.Release(); }
+    }
+
     private async Task<(HttpStatusCode Code, string Body)> SendAsync(HttpMethod method, string path, JsonObject? body, CancellationToken ct, bool retry = true)
     {
-        if (_access is null || DateTime.UtcNow >= _accessUntil)
-        {
-            var token = store.GetMeta("juki.token") is { } c ? protector.Unprotect(c) : null;
-            if (token is null) throw new JukiException("Entre na sua conta do Juki.", auth: true);
-            Accept(await TokenAsync("refresh_token", new JsonObject { ["refresh_token"] = token }, ct));
-        }
+        await FreshTokenAsync(ct);
         using var req = new HttpRequestMessage(method, Branding.JukiUrl + path);
         req.Headers.Add("apikey", Branding.JukiKey);
         req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _access);
@@ -134,14 +151,22 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
         try
         {
             Set(JukiStatus.Syncing);
-            var db = await PullAsync(ct);
             var ops = store.Pending();
-            var next = (JsonObject)db.DeepClone();
-            var changed = new HashSet<string>();
             var conflicts = new List<string>();
-            foreach (var (_, op) in ops) JukiRecords.Apply(next, op, changed, conflicts);
-            if (changed.Count > 0)
+            // Grava e lê de novo: a pendência só sai da fila quando o Juki já tem a mudança. Se outro aparelho
+            // gravou no meio, o servidor recusa a nossa e ela é reaplicada sobre a versão nova.
+            for (var attempt = 1; ; attempt++)
             {
+                var db = await PullAsync(ct);
+                var next = (JsonObject)db.DeepClone();
+                var changed = new HashSet<string>();
+                foreach (var (_, op) in ops) JukiRecords.Apply(next, op, changed, conflicts);
+                if (changed.Count == 0)
+                {
+                    store.CommitSync(next, ops.Select(o => o.Id));
+                    break;
+                }
+                if (attempt > 3) throw new JukiException("O Juki mudou várias vezes durante o envio. As mudanças ficam guardadas e vão depois.");
                 var before = new JsonObject();
                 foreach (var id in changed)
                     if (db[id] is JsonObject old) before[id] = old.DeepClone();
@@ -157,7 +182,6 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
                         throw new JukiException($"Não consegui gravar no Juki (erro {(int)code}).", code == HttpStatusCode.Unauthorized);
                 }
             }
-            store.CommitSync(next, ops.Select(o => o.Id));
             if (conflicts.Count > 0) store.SetMeta("juki.notice", string.Join("\n", conflicts.Distinct()));
             store.SetMeta("juki.lastsync", DateTime.Now.ToString("o"));
             Set(JukiStatus.Synced);

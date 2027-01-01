@@ -203,7 +203,8 @@ public partial class PanelWindow : Window, IDisposable
         {
             var pending = j.PendingCount;
             JukiStatusText.Text += "\nÚltima sincronização: " + (j.LastSync is { } at ? at.ToString("dd/MM HH:mm") : "ainda não houve") +
-                (pending > 0 ? $"\nMudanças esperando envio: {pending}" : "");
+                (pending > 0 ? $"\nMudanças esperando envio: {pending}" : "") +
+                (_shell.JukiLiveOn ? "\nAtualização em tempo real ligada." : "\nSem aviso em tempo real: o Lume confere a cada minuto.");
         }
         NoticeArea.Visibility = j.Notice is null ? Visibility.Collapsed : Visibility.Visible;
         NoticeText.Text = j.Notice ?? "";

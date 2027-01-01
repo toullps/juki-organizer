@@ -102,7 +102,23 @@ public sealed class Shell : IDisposable
         _ = Media.StartAsync();
         if (Settings.ChatAlerts) _ = Alerts.StartAsync(ask: false);
         _ = Juki.SyncAsync();
+        StartLive();
         if (_settingsFile.Recovered) _tray.Notify("As preferências estavam danificadas. Carreguei a última cópia íntegra.");
+    }
+
+    // ---------- Juki em tempo real ----------
+    private readonly CancellationTokenSource _liveStop = new();
+    private JukiLive? _live;
+    public bool JukiLiveOn => _live?.Subscribed == true;
+
+    private void StartLive()
+    {
+        var url = new Uri(Branding.JukiUrl.Replace("https://", "wss://") + "/realtime/v1/websocket?vsn=1.0.0&apikey=" + Branding.JukiKey);
+        _live = new JukiLive(url, Juki.SessionAsync, () => _app.Dispatcher.InvokeAsync(() => Juki.SyncAsync()).Task.Unwrap());
+        // com o aviso ligado, a conferência periódica vira só uma rede de segurança
+        _live.StateChanged += () => OnUi(() => { _sync.Interval = JukiLiveOn ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(60); SettingsChanged?.Invoke(); });
+        var live = _live;
+        _ = Task.Run(() => live.RunAsync(_liveStop.Token));
     }
 
     // ---------- janelas ----------
@@ -642,6 +658,7 @@ public sealed class Shell : IDisposable
         }
     }
 
+
     private bool _capturing;
 
     // ---------- dock ----------
@@ -711,6 +728,7 @@ public sealed class Shell : IDisposable
             _panel.Closing += OnPanelClosing;
         }
         _panel.Go(section ?? Settings.LastSection);
+        if (!_capturing) _ = Juki.SyncAsync();
         _panel.Show();
         if (_panel.WindowState == WindowState.Minimized) _panel.WindowState = WindowState.Normal;
         _panel.Activate();
@@ -813,6 +831,7 @@ public sealed class Shell : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _liveStop.Cancel();
         WatchBar(false);
         _tick.Stop(); _sync.Stop(); _fullscreen.Stop();
         if (!_capturing) Taskbar.Stop(App.DataFolder);

@@ -30,6 +30,17 @@ Faça primeiro **sem conectar o Juki**, com tarefas descartáveis.
 
 Em uma conta de teste com pastas fictícias, verificar a abertura de Downloads em lista e Imagens em grade, com uma das pastas indisponível e com ambas acessíveis. Conferir a troca de foco por clique e Shift+F6, a busca e a ordenação no painel ativo, a seleção depois de recolher e reabrir com F6 e a largura após trocar de aba. Conferir abas, arraste da janela, maximização, restauração, redimensionamento e legibilidade em escalas diferentes, modo sólido e alto contraste.
 
+## Temas, animações e barra do Windows
+- [ ] Trocar os sete looks em claro e escuro: texto legível em dock, faixa, widgets e painel.
+- [ ] Dock: ícones crescem e assentam sem tremer; faixa abre a partir da pílula e volta.
+- [ ] Desligar "leve rebote" e ligar "reduzir movimento".
+- [ ] Ligar "Esconder a barra do Windows": some; desligar, sair do Lume e encerrar pelo Gerenciador: volta.
+
+## Sincronização
+- [ ] Concluir no site e ver no Lume; concluir no Lume e ver no site.
+- [ ] Desligar a internet, mudar no Lume, religar: a mudança chega ao site.
+- [ ] Editar o mesmo item nos dois enquanto offline: aviso de conflito, nada some.
+
 ## Medições a registrar
 Versão do Windows, hardware, monitores e escala; tempo de abertura; CPU em repouso
 (meta: < 1%); memória depois de 10 minutos. **Ainda pendentes.**
