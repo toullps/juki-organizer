@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import * as A from '../core/actions';
 import { niceTime, relativeDay, weekday, WEEKDAYS, type Day } from '../core/dates';
 import { counted, blockers, habitCounts, logOf, nextStep, type TaskItem } from '../core/items';
@@ -30,7 +30,7 @@ export function TimeButton({ of, itemKey, date, name, always, icon }: { of: Time
 }
 /** Cor da etiqueta: sempre a mesma para o mesmo nome. */
 export const tone = (name: string) => `t${[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 5}`;
-export function TaskRow({ item, showDay, star, tag, last, timed }: { item: TaskItem; showDay?: boolean; star?: boolean; tag?: boolean; last?: boolean; timed?: boolean }) {
+export function TaskRow({ item, showDay, star, tag, last, timed, end }: { /** Uma coisa a mais no fim da linha. */ end?: ReactNode; item: TaskItem; showDay?: boolean; star?: boolean; tag?: boolean; last?: boolean; timed?: boolean }) {
   const db = useDb();
   const ui = useUi();
   const store = useStore();
@@ -59,10 +59,11 @@ export function TaskRow({ item, showDay, star, tag, last, timed }: { item: TaskI
       <button type="button" className="row-main flat" onClick={() => ui.task(item.key)}><b>{t.title}</b>{(label || facts) && <span>{label && <i className={`tag ${tone(label)}`}>{label}</i>}{facts && <small>{facts}</small>}</span>}</button>
       {timed && !item.done && !closed && <TimeButton of={t} itemKey={item.key} date={today} name={t.title} />}
       {star && !item.done && <Button kind="text" className="mini" aria-label={`${chosen ? 'Tirar a prioridade de' : 'Priorizar'} ${t.title}`} aria-pressed={chosen} onClick={() => store.run((d, c) => A.togglePriority(d, c, item.key))}><span className="wide-only">{chosen ? 'é prioridade' : 'priorizar'}</span><span className="phone-only"><Icon name="favorito" full={chosen} /></span></Button>}
+      {end}
     </li>
   );
 }
-export const TaskList = ({ items, showDay, star, tag, last, timed }: { items: TaskItem[]; showDay?: boolean; star?: boolean; tag?: boolean; last?: boolean; timed?: boolean }) => <ul className="rows">{items.map((i) => <TaskRow key={i.key} item={i} showDay={showDay} star={star} tag={tag} last={last} timed={timed} />)}</ul>;
+export const TaskList = ({ items, showDay, star, tag, last, timed, end }: { end?: (i: TaskItem) => ReactNode; items: TaskItem[]; showDay?: boolean; star?: boolean; tag?: boolean; last?: boolean; timed?: boolean }) => <ul className="rows">{items.map((i) => <TaskRow key={i.key} item={i} showDay={showDay} star={star} tag={tag} last={last} timed={timed} end={end?.(i)} />)}</ul>;
 
 export function HabitRow({ habit, date }: { habit: Habit; date: Day }) {
   const db = useDb();

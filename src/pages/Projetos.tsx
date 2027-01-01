@@ -14,7 +14,7 @@ import { useUs } from '../app/us';
 import { AutoText, Button, DateInput, Empty, Field, Icon, Pick, useNarrow } from '../ui/kit';
 import { PROJECT_ICONS, projectLook } from '../ui/look-project';
 import { ImageButton } from '../ui/photos';
-import { KitPick, LeftOff, OurNext, Pieces, Trail } from './Cantinho';
+import { ByStage, KitPick, LeftOff, OurNext, Pieces, StagePick, Trail } from './Cantinho';
 import { ProjectCalendar, ProjectTimeline } from './ProjetoTempo';
 import { MyDoll } from '../ui/doll';
 import { PageTitle, StepsEditor, TaskList } from './parts';
@@ -24,16 +24,16 @@ const MINUTES = 10;
 const focusTo = (key: string, min: number, project?: string) => `/foco/${encodeURIComponent(key)}?min=${min}${project ? `&p=${project}` : ''}`;
 
 /** Uma coisa pequena e um botão que já começa a contar. */
-function NowBox({ title, min, to, empty }: { title?: string; min?: number; to?: string; empty?: ReactNode }) {
+function NowBox({ title, stage, min, to, empty }: { /** A etapa da tarefa. */ stage?: string; title?: string; min?: number; to?: string; empty?: ReactNode }) {
   const go = useNavigate();
-  return <div className="nowdo"><div><small>{title ? 'só isso agora' : 'para começar'}</small>{title ? <b>{title}</b> : empty}</div>{title && to && <Button kind="main" onClick={() => go(to)}>Começar · {min} min</Button>}</div>;
+  return <div className="nowdo"><div><small>{title ? `só isso agora${stage ? ` · ${stage}` : ''}` : 'para começar'}</small>{title ? <b>{title}</b> : empty}</div>{title && to && <Button kind="main" onClick={() => go(to)}>Começar · {min} min</Button>}</div>;
 }
 function Box({ id, both, to, name, icon, tone, tag, steps, count, now, left }: { id: string; both?: boolean; to: string; name: string; icon?: string; tone: number; tag?: string; steps: Step[]; count?: string; now?: { title: string; min: number; to: string }; left?: string }) {
   const narrow = useNarrow();
   return <article className={`meter project m${tone}`}>
     <header><span className={`meter-icon t${tone}`}><Icon name={projectLook({ name, icon })} scale={2.3} /></span><Link className="row-main" to={to}><b>{name}</b>{(tag || left) && <small>{[tag, left && `parei em: ${left}`].filter(Boolean).join(' · ')}</small>}</Link>{count && <small>{count}</small>}</header>
     {steps.length > 0 && <Trail steps={steps} max={narrow ? 5 : 8} place={id} both={both} />}
-    <NowBox title={now?.title} min={now?.min} to={now?.to} empty={<Link to={to}>{steps.length ? 'tudo feito por aqui, ver o projeto' : 'escolher o primeiro passo'}</Link>} />
+    <NowBox title={now?.title} min={now?.min} to={now?.to} empty={<Link to={to}>{steps.length ? 'tudo feito por aqui, ver o projeto' : 'escolher a primeira tarefa'}</Link>} />
   </article>;
 }
 const done = (s: Step[]) => s.filter((x) => x.done).length;
@@ -48,7 +48,7 @@ function OurBox({ id }: { id: string }) {
   const n = useOurNook(id), { name } = useUs(), now = n && ourNow(n);
   return n ? <Box id={id} both to={`/us/projetos/${id}`} name={n.head.name} icon={n.head.icon} tone={n.tone} steps={n.steps} left={n.head.left} tag={`com ${name}`} count={n.steps.length ? `${done(n.steps)} de ${n.steps.length}` : undefined} now={now && { ...now, min: MINUTES, to: focusTo(oursKey(id, now.id), MINUTES) }} /> : null;
 }
-const ourNow = (n: Nook): { id: string; title: string } | undefined => n.entries.find((e) => e.block === P.NEXT && !e.done) ?? n.steps.find((s) => !s.done);
+const ourNow = (n: Nook) => P.sharedNow(n.steps, n.entries);
 
 /** Os projetos dos dois. Ficam no us e aparecem também na página Projetos de cada conta. */
 export function Juntos() {
@@ -90,7 +90,7 @@ function Top({ n, back, now }: { n: Nook; back: ReactNode; now?: ReactNode }) {
   const db = useDb(), narrow = useNarrow(), cover = n.entries.find((e) => e.block === P.COVER), src = useEntryPhoto(n, cover), word = P.coverWord(n.head);
   const [edit, setEdit] = useState(false), ideas = P.stepIdeas(n.head.kit, n.head.name), time = P.focusIn(db, n.id), { today } = useNow();
   const goth = useSettings().palette === 'gotico', step = n.steps.find((s) => !s.done);
-  const says = step ? [`Estamos em: ${step.title}`, 'Dez minutinhos já contam', 'Um passo de cada vez'] : ['Chegamos ao fim!', 'Olha tudo o que já foi feito'];
+  const says = step ? [`Estamos em: ${step.title}`, 'Dez minutinhos já contam', 'Uma coisa de cada vez'] : ['Chegamos ao fim!', 'Olha tudo o que já foi feito'];
   const { state } = useLocation(), ref = useRef<HTMLDivElement>(null), came = !!(state as { back?: boolean } | null)?.back;
   useEffect(() => { if (came) ref.current?.querySelector<HTMLInputElement>('.parei input')?.focus({ preventScroll: true }); }, [came]);
   return <div className={`nook-top m${n.tone}`} ref={ref}>
@@ -107,8 +107,8 @@ function Top({ n, back, now }: { n: Nook; back: ReactNode; now?: ReactNode }) {
     {!n.head.blocks && <KitPick n={n} />}
     <section className={`meter m${n.tone}`} aria-label="Trilha">
       {n.steps.length > 0 ? <Trail steps={n.steps} max={narrow ? 5 : 8} place={n.id} both={n.shared} says={says} onToggle={n.toggleStep} />
-        : <div className="stack tight"><div className="trail-wait"><MyDoll /><p className="fine">A trilha são os passos grandes, do começo ao fim. Três ou quatro já bastam.</p></div>{ideas.length > 0 && <><p>{ideas.join(' · ')}</p><Button className="start" onClick={() => n.setSteps(ideas.map((title) => ({ id: crypto.randomUUID(), title, done: false })))}>Usar estes passos</Button></>}</div>}
-      <details key={String(!n.steps.length && !ideas.length)} open={!n.steps.length && !ideas.length}><summary>{n.steps.length ? 'Mudar os passos' : 'Escrever os meus'}</summary><StepsEditor label="Passo" steps={n.steps} onToggle={n.toggleStep} onChange={n.setSteps} /></details>
+        : <div className="stack tight"><div className="trail-wait"><MyDoll /><p className="fine">As etapas são as partes grandes, do começo ao fim. Três ou quatro já bastam. As tarefas ficam dentro delas.</p></div>{ideas.length > 0 && <><p>{ideas.join(' · ')}</p><Button className="start" onClick={() => n.setSteps(ideas.map((title) => ({ id: crypto.randomUUID(), title, done: false })))}>Usar estas etapas</Button></>}</div>}
+      <details key={String(!n.steps.length && !ideas.length)} open={!n.steps.length && !ideas.length}><summary>{n.steps.length ? 'Mudar as etapas' : 'Escrever as minhas'}</summary><StepsEditor label="Etapa" steps={n.steps} onToggle={n.toggleStep} onChange={n.setSteps} /></details>
       {now}
       {time.minutes > 0 && <small>{P.sayMinutes(time.minutes)} {n.shared ? 'seus neste projeto' : 'de foco neste projeto'}{time.last ? `, a última vez ${relativeDay(time.last, today)}` : ''}</small>}
     </section>
@@ -121,7 +121,7 @@ export function ProjetoJunto() {
   const now = ourNow(n), status = (s: Head['status']) => n.setHead({ status: s });
   const wipe = () => { const head = items.find((i) => i.id === id); for (const r of P.sharedEntries(items, id)) us.remove(r); if (head) us.remove(head); go('/us/projetos'); };
   return <div className="nook-page">
-    <Top n={n} back={<Link to="/us/projetos">‹ Projetos com {name}</Link>} now={<NowBox title={now?.title} min={MINUTES} to={now && focusTo(oursKey(id, now.id), MINUTES)} empty={<span>escreva um passo pequeno logo abaixo</span>} />} />
+    <Top n={n} back={<Link to="/us/projetos">‹ Projetos com {name}</Link>} now={<NowBox title={now?.title} stage={now?.stage} min={MINUTES} to={now && focusTo(oursKey(id, now.id), MINUTES)} empty={<span>escreva uma tarefa pequena logo abaixo</span>} />} />
     <Pieces n={n} next={<OurNext n={n} />} />
     <p className="fine">Você e {name} veem e mudam tudo daqui. O resto dos seus projetos continua só seu.</p>
     <div className="actions">{n.head.status === 'open' ? <><Button onClick={() => status('done')}>Concluir projeto</Button><Button onClick={() => status('paused')}>Pausar</Button></> : <Button kind="main" onClick={() => status('open')}>Retomar projeto</Button>}{!sure && <Button kind="text" onClick={() => setSure(true)}>Apagar</Button>}</div>
@@ -138,7 +138,6 @@ export function Projeto() {
   const { areas } = useSettings();
   const { today } = useNow();
   const [view, setView] = useState<'list' | 'board' | 'month' | 'time'>('list');
-  const [small, setSmall] = useState('');
   const p = get(db, 'project', id), n = useMyNook(p, useSettings().palette === 'gotico');
   if (!p || !n) return <Empty icon="projetos">Este projeto não existe mais. <Link to="/projetos">Ver projetos</Link></Empty>;
   const save = (f: Partial<Project>) => patch('project', id, f);
@@ -150,14 +149,15 @@ export function Projeto() {
   const col = (title: string, status: Task['status'], prev?: 'open' | 'doing', next?: 'doing' | 'done') => (
     <div className="col"><h3>{title}</h3>{items.filter((i) => (i.done ? 'done' : i.task.status) === status).map((i) => <div key={i.key} className="col-card"><button type="button" className="row-main" onClick={() => ui.task(i.key)}><b>{i.task.title}</b></button>
       <div className="col-move">{prev && <Button aria-label={`Voltar ${i.task.title}`} onClick={() => store.run((d, c) => (i.done ? [...A.reopenTask(d, c, i)].map((r) => (r.id === i.task.id && r.kind === 'task' ? { ...r, status: prev } : r)) : A.setTaskStatus(i.task, prev)))}>←</Button>}{next && <Button aria-label={`Avançar ${i.task.title}`} onClick={() => store.run((d, c) => (next === 'done' ? A.completeTask(d, c, i) : A.setTaskStatus(i.task, next)), next === 'done' ? 'Feito!' : undefined)}>→</Button>}</div></div>)}</div>);
-  const next = <section className={`meter piece m2 ${view === 'list' ? 'wide' : 'all'}`}><header><span className="piece-icon t2"><Icon name="tarefas" scale={1.9} /></span><h2>Próximos passos</h2></header>
+  const add = (title: string, stageId?: string) => { store.run((_, c) => [A.newTask(c, title, { projectId: id, stageId, area: p.area })]); };
+  const dated = (stageId?: string) => <Button kind="text" className="mini start" onClick={() => ui.capture({ to: 'task', projectId: id, stageId, area: p.area })}>+ com dia e hora</Button>;
+  const next = <section className={`meter piece m2 ${view === 'list' ? 'wide' : 'all'}`}><header><span className="piece-icon t2"><Icon name="tarefas" scale={1.9} /></span><h2>Tarefas</h2></header>
     {(tasks.length > 2 || view !== 'list') && <Pick label="Ver como" value={view} options={[['list', 'Lista'], ['board', 'Quadro'], ['month', 'Calendário'], ['time', 'Cronograma']]} onPick={(v) => setView(v ?? 'list')} />}
-    {view === 'list' ? <TaskList items={items} showDay /> : view === 'month' ? <ProjectCalendar items={items} deadline={p.deadline} /> : view === 'time' ? <ProjectTimeline items={items} deadline={p.deadline} /> : <div className="board">{col('A fazer', 'open', undefined, 'doing')}{col('Fazendo', 'doing', 'open', 'done')}{col('Feito', 'done', 'doing')}</div>}
-    <form className="quick solo" onSubmit={(e) => { e.preventDefault(); if (!small.trim()) return; store.run((_, c) => [A.newTask(c, small.trim(), { projectId: id, area: p.area })]); setSmall(''); }}><span aria-hidden="true">+</span><input aria-label="Um passo bem pequeno" placeholder="Um passo bem pequeno" enterKeyHint="done" value={small} onChange={(e) => setSmall(e.target.value)} />{small.trim() && <Button type="submit">Pôr</Button>}</form>
-    <Button kind="text" className="mini start" onClick={() => ui.capture({ to: 'task', projectId: id, area: p.area })}>+ com dia e hora</Button></section>;
+    {view === 'list' ? <ByStage n={n} items={items} stageOf={(i) => i.task.stageId} isDone={(i) => i.done} onAdd={add} dated={dated}
+      list={(list, loose) => <TaskList items={list} showDay end={loose ? (i) => !i.done && <StagePick n={n} title={i.task.title} onPick={(stageId) => patch('task', i.task.id, { stageId })} /> : undefined} />} /> : view === 'month' ? <ProjectCalendar items={items} deadline={p.deadline} /> : view === 'time' ? <ProjectTimeline items={items} deadline={p.deadline} /> : <div className="board">{col('A fazer', 'open', undefined, 'doing')}{col('Fazendo', 'doing', 'open', 'done')}{col('Feito', 'done', 'doing')}</div>}</section>;
   return (
     <div className="nook-page">
-      <Top n={n} back={<Link to="/projetos">‹ Projetos</Link>} now={<NowBox title={now?.title} min={min} to={now && (now.item ? focusTo(now.item.key, min, id) : focusTo(mineKey(id, now.step!.id), min))} empty={<span>escreva um passo pequeno logo abaixo</span>} />} />
+      <Top n={n} back={<Link to="/projetos">‹ Projetos</Link>} now={<NowBox title={now?.title} stage={now?.stage} min={min} to={now && (now.item ? focusTo(now.item.key, min, id) : focusTo(mineKey(id, now.step!.id), min))} empty={<span>escreva uma tarefa pequena logo abaixo</span>} />} />
       <Pieces n={n} next={next} />
       <details className="card"><summary>Mais opções</summary><div className="stack">
         <Field label="Descrição">{(x) => <AutoText id={x} multiline value={p.description ?? ''} onSave={(v) => save({ description: v || undefined })} />}</Field>
