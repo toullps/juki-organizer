@@ -5,14 +5,14 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Só para mostrar a lista de apps na hora de escolher o do banco. -->
     <queries><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
-    <application android:label="Juki" android:icon="@mipmap/icon" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_backup" android:usesCleartextTraffic="false" android:theme="@style/Juki">
+    <application android:label="pearl" android:icon="@mipmap/icon" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_backup" android:usesCleartextTraffic="false" android:theme="@style/Juki">
         <activity android:name=".Setup" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
         <activity android:name=".Write" android:exported="false" android:theme="@style/Juki.Dialog" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleInstance" android:windowSoftInputMode="stateVisible|adjustResize" />
         <receiver android:name=".Tap" android:exported="false" />
         <service android:name=".Sync" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
-        <service android:name=".Bank" android:exported="true" android:label="Juki: avisos do banco" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+        <service android:name=".Bank" android:exported="true" android:label="pearl: avisos do banco" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
             <meta-data android:name="android.service.notification.default_filter_types" android:value="conversations|alerting|silent" />
         </service>

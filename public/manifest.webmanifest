@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Organizador",
-  "short_name": "Organizador",
+  "name": "pearl",
+  "short_name": "pearl",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",
@@ -28,8 +28,8 @@
   ],
   "shortcuts": [
     {
-      "name": "Anotar",
-      "short_name": "Anotar",
+      "name": "anotar",
+      "short_name": "anotar",
       "url": "/?novo=nota",
       "icons": [
         {
@@ -40,8 +40,8 @@
       ]
     },
     {
-      "name": "Gasto",
-      "short_name": "Gasto",
+      "name": "gasto",
+      "short_name": "gasto",
       "url": "/?novo=gasto",
       "icons": [
         {
@@ -52,8 +52,8 @@
       ]
     },
     {
-      "name": "Mandar no us",
-      "short_name": "Mandar no us",
+      "name": "mandar no us",
+      "short_name": "mandar no us",
       "url": "/us?novo=1",
       "icons": [
         {

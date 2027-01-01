@@ -24,7 +24,7 @@ async function take(): Promise<Shared | undefined> {
   return { text, photo };
 }
 let reading: Promise<Shared | undefined> | undefined;
-/** Página que abre quando algo é compartilhado com o Juki. Nada sai para a outra pessoa sem um toque. */
+/** Página que abre quando algo é compartilhado com o pearl. Nada sai para a outra pessoa sem um toque. */
 export function Compartilhar() {
   const store = useStore();
   const ui = useUi();
@@ -35,7 +35,7 @@ export function Compartilhar() {
   const [loud, setLoud] = useState(false);
   useEffect(() => { reading ??= take(); void reading.then((s) => { set(s ?? null); setText(s?.text ?? ''); }, () => set(null)).finally(() => { reading = undefined; }); }, []);
   if (got === undefined) return <p className="fine">Abrindo</p>;
-  if (!got) return <><PageTitle icon="nota" title="Compartilhar" /><Empty icon="nota">Em outro app, toque em Compartilhar e escolha o Juki.</Empty></>;
+  if (!got) return <><PageTitle icon="nota" title="Compartilhar" /><Empty icon="nota">Em outro app, toque em Compartilhar e escolha o pearl.</Empty></>;
   const link = findLink(text), photo = photoOk(got.photo) ? got.photo : undefined, ready = !!(text.trim() || photo);
   const note = () => { store.run((_, c) => [{ ...newNote(c, text.trim()), ...(photo ? { image: photo } : {}) }], 'Guardado em Anotações'); go('/notas', { replace: true }); };
   const wish = () => { const id = saveLink(store, text); go('/wishlist', { replace: true }); if (id) ui.wish(id); };

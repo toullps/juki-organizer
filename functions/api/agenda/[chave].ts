@@ -1,7 +1,7 @@
 import { calendar, ctxAt } from '../../../src/core/porta';
 import { read, Refused } from '../_banco';
 
-/** A agenda do Juki para o calendário do celular. Só para ver, com uma chave que não alcança mais nada. */
+/** A agenda do pearl para o calendário do celular. Só para ver, com uma chave que não alcança mais nada. */
 export async function onRequestGet({ params }: { params: { chave: string | string[] } }): Promise<Response> {
   const secret = String(params.chave).replace(/\.ics$/, '');
   const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' };

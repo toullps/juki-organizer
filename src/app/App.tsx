@@ -109,7 +109,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   return (
     <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : pathname === '/mais' ? 'tudo' : 'outra'}>
       <aside>
-        <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}>{s.palette === 'gotico' ? <Pixel name={s.charm} /> : <Icon name="tulipa" />}</span><b>{s.title || 'Meu 2027'}</b></Link>
+        <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}>{s.palette === 'gotico' ? <Pixel name={s.charm} /> : <Icon name="tulipa" />}</span><b>{s.title || 'pearl'}</b></Link>
           <button type="button" className="icon-btn" aria-label="+ Anotar" title="Anotar" onClick={() => ui.capture()}><Icon name="nota" /></button></div>
         <nav aria-label="Principal">
           {GROUPS.map(([name, ids]) => { const list = modules.filter((m) => ids.includes(m.id)); return list.length > 0 && <div key={name}>{name ? <small>{name}</small> : <NavLink to="/busca"><Icon name="busca" />Buscar</NavLink>}{name === 'us' ? US_PAGES.map((p) => <NavLink key={p.path} to={p.path} end><Icon name={p.icon} />{p.name}{p.path === '/us' && <UsDot at="feed" />}{p.path === '/us/planos' && <UsDot at="planos" />}</NavLink>) : list.map((m) => <NavLink key={m.id} to={m.path} end={m.fixed}><Icon name={m.icon} />{m.name}</NavLink>)}{name === 'Para mim' && s.topics?.map((t) => <NavLink key={t} to={topicPath(t)}><Icon name="favorito" />{t}</NavLink>)}</div>; })}

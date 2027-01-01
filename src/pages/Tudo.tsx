@@ -45,7 +45,7 @@ export function Tudo() {
   const sections: [string, Place[]][] = [['Minha vida', group('Minha vida')], ['Para mim', [...group('Para mim'), ...topics]], ['us', us]];
   return (
     <>
-      <header className="all-head"><h1>Tudo</h1><ThemeButton /><Link to="/lembretes" className="icon-btn" aria-label="Lembretes"><Icon name="aviso" /></Link><Link to="/ajustes" className="icon-btn" aria-label="Ajustes"><Icon name="ajustes" /></Link></header>
+      <header className="all-head"><h1>{s.title || 'pearl'}</h1><ThemeButton /><Link to="/lembretes" className="icon-btn" aria-label="Lembretes"><Icon name="aviso" /></Link><Link to="/ajustes" className="icon-btn" aria-label="Ajustes"><Icon name="ajustes" /></Link></header>
       <Link to="/busca" className="all-search"><Icon name="busca" />Buscar em tudo</Link>
       {sections.map(([name, list]) => list.length > 0 && <section key={name}><h2 className="part">{name}</h2><div className="all">{list.map((p) => <Link key={p.path} to={p.path} className="tile"><Icon name={p.icon} scale={2.4} /><span><b>{p.name}{p.dot && <UsDot at={p.dot} />}</b>{p.note && <small>{p.note}</small>}</span></Link>)}</div></section>)}
       {off.length > 0 && <Card title="Páginas desligadas" className="tile"><p className="fine">Ligue só o que for usar. Dá para desligar depois em Ajustes.</p><ul className="rows">{off.map((m) => <li key={m.id} className="row"><Icon name={m.icon} /><b className="grow">{m.name}</b><Button aria-label={`Ligar ${m.name}`} onClick={() => store.run((d, c) => saveSettings(d, c, toggleModule(m, settingsOf(d))), `${m.name} está no menu`)}>Ligar</Button></li>)}</ul></Card>}

@@ -1,6 +1,7 @@
 // juki-widgets
-// Os cartões do Juki para o app Scriptable. Este arquivo é público e não tem nenhum dado: a chave fica só no iPhone.
-module.exports = async ({ CHAVE, SITE }) => {
+// Os cartões do pearl para o app Scriptable. Este arquivo é público e não tem nenhum dado: a chave fica só no iPhone.
+// Quem colou o código antes da troca de nome tem o atalho chamado "Anotar no Juki", e ele precisa continuar abrindo.
+module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
   const fm = FileManager.local();
   const file = (n) => fm.joinPath(fm.documentsDirectory(), `juki-${n}.json`);
   const load = (n, or) => { try { return fm.fileExists(file(n)) ? JSON.parse(fm.readString(file(n))) : or; } catch (e) { return or; } };
@@ -9,7 +10,7 @@ module.exports = async ({ CHAVE, SITE }) => {
   const NAMES = { agora: 'Uma coisa agora', cuidados: 'Cuidados', hoje: 'Hoje', semana: 'Semana', kpop: 'K-pop', dinheiro: 'Dinheiro', conferir: 'Para conferir', desejo: 'Um desejo', continuar: 'Continuar', recado: 'Recado', frase: 'Frase', foto: 'Foto', us: 'us', plano: 'Próximo plano' };
   const PAGE = { cuidados: '/habitos', hoje: '/', agora: '/', semana: '/agenda', kpop: '/kpop', dinheiro: '/dinheiro', conferir: '/dinheiro', desejo: '/wishlist', continuar: '/biblioteca', us: '/us', plano: '/us/planos' };
 
-  /* ---------- conversa com o Juki ---------- */
+  /* ---------- conversa com o pearl ---------- */
   const ask = async (body, image) => {
     const r = new Request(`${SITE}/api/porta`);
     r.method = 'POST'; r.timeoutInterval = 15;
@@ -161,9 +162,9 @@ module.exports = async ({ CHAVE, SITE }) => {
       return undefined;
     },
     continuar(w, b, k) { head(w, b, k, 'Continuar'); if (!b.media) return nothing(w, k, 'Nada em andamento na Biblioteca.'); w.addSpacer(); text(w, b.media.title, 15, k.ink, { bold: true, lines: 3 }); if (b.media.sub) { w.addSpacer(3); text(w, b.media.sub, 12, k.soft, { lines: 2 }); } w.addSpacer(); return undefined; },
-    recado(w, b, k) { head(w, b, k, 'Recado'); w.addSpacer(); text(w, b.memo || 'Escreva um Recado na tela Hoje do Juki.', 14, k.ink, { lines: 6 }); w.addSpacer(); },
+    recado(w, b, k) { head(w, b, k, 'Recado'); w.addSpacer(); text(w, b.memo || 'Escreva um Recado na tela Hoje do pearl.', 14, k.ink, { lines: 6 }); w.addSpacer(); },
     frase(w, b, k) { w.addSpacer(); text(w, b.phrase, 16, k.ink, { lines: 5, center: true }); w.addSpacer(); },
-    async foto(w, b, k) { const pic = b.photo && (await picture({ id: b.photo })); if (pic) w.backgroundImage = pic; else { head(w, b, k, 'Foto'); nothing(w, k, 'Ponha um cartão de Foto na tela Hoje do Juki.'); } },
+    async foto(w, b, k) { const pic = b.photo && (await picture({ id: b.photo })); if (pic) w.backgroundImage = pic; else { head(w, b, k, 'Foto'); nothing(w, k, 'Ponha um cartão de Foto na tela Hoje do pearl.'); } },
     async us(w, b, k, f) {
       const p = b.us && b.us.post;
       head(w, b, k, b.us ? b.us.name : 'us', p ? p.when : '');
@@ -183,7 +184,7 @@ module.exports = async ({ CHAVE, SITE }) => {
     const done = b.care.filter((h) => h.done).length, white = Color.white();
     if (f === 'accessoryCircular') {
       w.addAccessoryWidgetBackground = true;
-      if (kind === 'anotar') { const i = w.addImage(SFSymbol.named('square.and.pencil').image); i.imageSize = new Size(24, 24); i.tintColor = white; i.centerAlignImage(); w.url = 'shortcuts://run-shortcut?name=' + encodeURIComponent('Anotar no Juki'); return; }
+      if (kind === 'anotar') { const i = w.addImage(SFSymbol.named('square.and.pencil').image); i.imageSize = new Size(24, 24); i.tintColor = white; i.centerAlignImage(); w.url = 'shortcuts://run-shortcut?name=' + encodeURIComponent(ATALHO); return; }
       const s = w.addStack(); s.addSpacer(); if (s.addProgress) { const r = s.addProgress(b.care.length ? (done / b.care.length) * 100 : 0, { style: 'circular' }); r.centerAlignContent(); const h = r.addImage(SFSymbol.named('heart.fill').image); h.imageSize = new Size(13, 13); h.tintColor = white; } else { const h = s.addImage(SFSymbol.named(done && done === b.care.length ? 'heart.fill' : 'heart').image); h.imageSize = new Size(22, 22); h.tintColor = white; } s.addSpacer(); return;
     }
     if (f === 'accessoryInline') { w.addText(b.next ? `${b.next.title}, ${b.next.short}` : 'Agenda livre'); return; }
@@ -193,7 +194,7 @@ module.exports = async ({ CHAVE, SITE }) => {
   const draw = async (kind, f, b) => {
     const w = new ListWidget(), k = C(b);
     w.refreshAfterDate = new Date(Date.now() + 20 * 60000);
-    if (String(f).startsWith('accessory')) { if (b) lock(w, b, f, kind); else w.addText('Juki'); return w; }
+    if (String(f).startsWith('accessory')) { if (b) lock(w, b, f, kind); else w.addText('pearl'); return w; }
     w.backgroundColor = k.bg; w.setPadding(15, 16, 14, 16);
     if (kind === 'teste') {
       text(w, 'Toque direto', 13, k.ink, { bold: true }); w.addSpacer(4);
@@ -221,7 +222,7 @@ module.exports = async ({ CHAVE, SITE }) => {
     Script.setWidget(await draw(kind, config.widgetFamily || 'small', b || (kind === 'teste' ? undefined : await board())));
     return Script.complete();
   }
-  const tell = async (t) => { const a = new Alert(); a.title = 'Juki'; a.message = t; a.addAction('Ok'); await a.presentAlert(); };
+  const tell = async (t) => { const a = new Alert(); a.title = 'pearl'; a.message = t; a.addAction('Ok'); await a.presentAlert(); };
   const pick = async (title, message, options) => { const a = new Alert(); a.title = title; if (message) a.message = message; options.forEach(([n]) => a.addAction(n)); a.addCancelAction('Fechar'); const i = await a.presentSheet(); return i < 0 ? undefined : options[i][1]; };
   const q = args.queryParameters || {};
   try {
@@ -241,7 +242,7 @@ module.exports = async ({ CHAVE, SITE }) => {
       if (b && b.say) await tell(b.say);
       return Script.complete();
     }
-    const kind = await pick('Juki', 'Escolha um cartão para ver como fica. Na tela de início, escreva o nome dele em Parameter.', [...Object.entries(NAMES).map(([id, n]) => [n, id]), ['Conferir a ligação', 'ligacao']]);
+    const kind = await pick('pearl', 'Escolha um cartão para ver como fica. Na tela de início, escreva o nome dele em Parameter.', [...Object.entries(NAMES).map(([id, n]) => [n, id]), ['Conferir a ligação', 'ligacao']]);
     if (kind === 'ligacao') { const b = await board(); await tell(b && !trouble ? `Tudo certo. Hoje é ${b.today}.` : trouble); } else if (kind) {
       const f = kind === 'semana' ? 'large' : ['cuidados', 'hoje', 'kpop', 'us'].includes(kind) ? 'medium' : 'small', w = await draw(kind, f, await board());
       await (f === 'large' ? w.presentLarge() : f === 'medium' ? w.presentMedium() : w.presentSmall());

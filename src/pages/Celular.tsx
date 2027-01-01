@@ -8,7 +8,7 @@ import { PageTitle } from './parts';
 
 type Phone = 'iphone' | 'android';
 const WHAT: Record<Scope, string> = { add: 'Criar chave dos atalhos', use: 'Criar chave dos widgets', cal: 'Criar link do calendário' };
-/** Ligar o celular ao Juki: cria as chaves e entrega o que precisa ser colado em cada app. */
+/** Ligar o celular ao pearl: cria as chaves e entrega o que precisa ser colado em cada app. */
 export function Celular() {
   const store = useStore();
   const { today } = useNow();
@@ -54,7 +54,7 @@ export function Celular() {
           </div>}
         </Card>
         <Card title="Endereço para os atalhos"><code className="secret">{site}/api/porta</code><div className="actions"><Button onClick={() => copy(`${site}/api/porta`, 'Endereço copiado')}>Copiar endereço</Button></div></Card>
-        {phone === 'android' && <Card title="App com widgets"><p>Instala os cartões na tela de início e pode ler os avisos do seu banco.</p><div className="actions"><a className="btn main" href="/juki.apk" download>Baixar o app</a></div><p className="fine">O menu Compartilhar e os atalhos do ícone já vêm com o Juki instalado pelo Chrome.</p></Card>}
+        {phone === 'android' && <Card title="App com widgets"><p>Instala os cartões na tela de início e pode ler os avisos do seu banco.</p><div className="actions"><a className="btn main" href="/juki.apk" download>Baixar o app</a></div><p className="fine">O menu Compartilhar e os atalhos do ícone já vêm com o pearl instalado pelo Chrome.</p></Card>}
         {!!keys?.length && <Card title="Chaves ligadas"><ul className="rows">{keys.map((k) => <li key={k.id} className="row"><div className="row-main"><b>{k.name}</b><small>criada {day(k.created_at)}{k.used_at ? `, usada ${day(k.used_at)}` : ', ainda não usada'}</small></div>
           {asking === k.id ? <><Button className="mini" onClick={() => dropKey(k.id).then(() => { setAsking(''); void refresh(); store.say('Chave cancelada. O que usava ela parou.'); }, (e: Error) => store.say(e.message))}>cancelar mesmo</Button><Button kind="text" className="mini" onClick={() => setAsking('')}>manter</Button></> : <Button kind="text" className="mini" aria-label={`Cancelar a chave ${k.name}`} onClick={() => setAsking(k.id)}>cancelar</Button>}</li>)}</ul><p className="fine">Perdeu o celular? Cancele as chaves dele aqui.</p></Card>}
       </>}

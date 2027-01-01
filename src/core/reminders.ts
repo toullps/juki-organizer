@@ -102,7 +102,7 @@ export function queue(db: Db, now: Date): Queued[] {
   const out: Queued[] = [];
   for (const n of notices(db, addDays(today, -1), addDays(today, HORIZON))) {
     const message = {
-      title: r.discreet ? 'Organizador' : cut(n.title, 80), body: r.discreet ? (n.kind === 'summary' ? 'O resumo do dia está pronto' : 'Você tem um aviso') : cut(n.body, 240),
+      title: r.discreet ? 'pearl' : cut(n.title, 80), body: r.discreet ? (n.kind === 'summary' ? 'O resumo do dia está pronto' : 'Você tem um aviso') : cut(n.body, 240),
       tag: n.ref, url: n.kind === 'summary' ? '/' : `/aviso/${encodeURIComponent(n.ref)}`, silent: r.silent, ...(n.kind === 'task' || n.kind === 'habit' ? { ask: true } : {}),
     };
     const repeats = r.insist && INSISTENT.includes(n.kind) && n.at < near ? r.times : 0;
@@ -116,7 +116,7 @@ export function queue(db: Db, now: Date): Queued[] {
   }
   // O fim do foco foi pedido agora há pouco, então toca mesmo no silêncio.
   const f = s.focusEnd;
-  if (f && new Date(f.at) > now) out.push({ id: `foco|${f.at}#0`, at: f.at, message: { title: r.discreet ? 'Organizador' : 'Tempo!', body: r.discreet ? 'Você tem um aviso' : cut(f.title, 240), tag: 'foco', url: `/foco/${encodeURIComponent(f.key)}`, silent: r.silent } });
+  if (f && new Date(f.at) > now) out.push({ id: `foco|${f.at}#0`, at: f.at, message: { title: r.discreet ? 'pearl' : 'Tempo!', body: r.discreet ? 'Você tem um aviso' : cut(f.title, 240), tag: 'foco', url: `/foco/${encodeURIComponent(f.key)}`, silent: r.silent } });
   return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, LIMIT);
 }
 const eventStart = (ref: string) => { const [, , day, time] = ref.split('|'); return when(day, time); };

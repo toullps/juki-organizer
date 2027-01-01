@@ -1,4 +1,4 @@
-# Organizador 2027
+# pearl (organizador 2027)
 
 App pessoal em português do Brasil para computador, celular e iPad. A complexidade fica no funcionamento interno, nunca no uso do dia a dia.
 

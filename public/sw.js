@@ -54,13 +54,14 @@ self.addEventListener('fetch', (e) => {
   }
 });
 // Avisos: o servidor manda na hora marcada, mesmo com o app fechado.
+const low = (t) => String(t || '').toLocaleLowerCase('pt-BR');
 self.addEventListener('push', (e) => {
   let m = {};
   try { m = e.data.json(); } catch { /* aviso sem conteúdo */ }
-  e.waitUntil(self.registration.showNotification(m.title || 'Organizador', {
-    body: m.body || '', tag: m.tag || 'aviso', renotify: !m.silent, silent: !!m.silent, lang: 'pt-BR',
+  e.waitUntil(self.registration.showNotification(low(m.title) || 'pearl', {
+    body: low(m.body), tag: m.tag || 'aviso', renotify: !m.silent, silent: !!m.silent, lang: 'pt-BR',
     icon: '/icons/icon-192.png', badge: '/icons/badge-96.png', data: { url: m.url || '/' },
-    actions: m.ask ? [{ action: 'feito', title: 'Feito' }, { action: 'adiar', title: 'Daqui a 1 h' }] : [],
+    actions: m.ask ? [{ action: 'feito', title: 'feito' }, { action: 'adiar', title: 'daqui a 1 h' }] : [],
   }));
 });
 self.addEventListener('notificationclick', (e) => {

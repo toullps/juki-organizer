@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Conversa com a porta do Juki. A chave vai só no cabeçalho, nunca no endereço. */
+/** Conversa com a porta do pearl. A chave vai só no cabeçalho, nunca no endereço. */
 final class Net {
     static final class Answer {
         final int code; final byte[] body;
