@@ -54,7 +54,7 @@ self.addEventListener('fetch', (e) => {
   }
 });
 // Avisos: o servidor manda na hora marcada, mesmo com o app fechado.
-const low = (t) => String(t || '').toLocaleLowerCase('pt-BR');
+const low = (t) => String(t || '').toLocaleLowerCase('pt-BR').replace(/r\$/g, 'R$$');
 self.addEventListener('push', (e) => {
   let m = {};
   try { m = e.data.json(); } catch { /* aviso sem conteúdo */ }

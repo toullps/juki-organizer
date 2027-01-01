@@ -482,7 +482,7 @@ summary { cursor: pointer; font-weight: 500; min-height: var(--row); display: fl
 .goal-ideas, .goal-won { display: flex; flex-wrap: wrap; gap: 7px; } .goal-ideas > button, .goal-won > a { display: inline-flex; align-items: center; gap: 7px; min-height: max(30px, var(--tap)); padding: 4px 12px 4px 9px; border: 1px solid var(--line); border-radius: 99px; background: var(--sheet); text-decoration: none; } .goal-ideas > button:hover { background: var(--box); } .goal-ideas svg { color: var(--soft); } details > .goal-ideas { padding-top: 8px; } .goal-won > a { border-color: transparent; background: color-mix(in srgb, var(--m) 26%, var(--sheet)); } .goal-won b { font-weight: 500; }
 @media (max-width: 700px) { .walk-in { height: 216px; } .walk.low .walk-in { height: 196px; } .doll-hello .doll { height: 62px; } }
 
-/* O site todo em minúsculas. É só a aparência: o que foi escrito fica guardado como foi digitado. Senha, e-mail, chaves e endereços aparecem como são. */
+/* O site todo em minúsculas. É só a aparência: o que foi escrito fica guardado como foi digitado. Senha, e-mail, chaves e endereços aparecem como são. O R$ fica maiúsculo pela fonte (fonts.css). */
 body, button, input, select, textarea, ::placeholder { text-transform: lowercase; }
 input:is([type=password], [type=email], [autocapitalize=none]):not(:placeholder-shown), code, code * { text-transform: none; }
 

@@ -18,6 +18,7 @@ export function monthFacts(db: Db, day: Day, names: boolean) {
 type Facts = ReturnType<typeof monthFacts>;
 const W = 900, H = 1200, PAD = 84;
 const picture = (src: string) => new Promise<HTMLImageElement | undefined>((done) => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(undefined); i.src = src; });
+const low = (t: string) => t.toLowerCase().replace(/r\$/g, 'R$$');
 /** Desenha com as cores do tema de quem está usando. */
 async function draw(f: Facts): Promise<string> {
   const css = getComputedStyle(document.documentElement), color = (n: string) => css.getPropertyValue(n).trim();
@@ -34,8 +35,8 @@ async function draw(f: Facts): Promise<string> {
   let y = 340;
   for (const [n, label] of f.facts) {
     x.fillStyle = color('--line'); x.fillRect(PAD, y, W - PAD * 2, 2);
-    x.fillStyle = color('--soft'); font(32); x.fillText(label.toLowerCase(), PAD, y + 60);
-    x.fillStyle = color('--ink'); font(42, 600); x.textAlign = 'right'; x.fillText(n.toLowerCase(), W - PAD, y + 62); x.textAlign = 'left';
+    x.fillStyle = color('--soft'); font(32); x.fillText(low(label), PAD, y + 60);
+    x.fillStyle = color('--ink'); font(42, 600); x.textAlign = 'right'; x.fillText(low(n), W - PAD, y + 62); x.textAlign = 'left';
     y += 94;
   }
   const shown = f.media.slice(0, 4), cw = 150, ch = 216, top = Math.max(y + 30, H - PAD - ch - 50);
@@ -46,7 +47,7 @@ async function draw(f: Facts): Promise<string> {
     if (img) { const k = Math.max(cw / img.naturalWidth, ch / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k; x.drawImage(img, left + (cw - w) / 2, top + (ch - h) / 2, w, h); }
     else { x.fillStyle = color('--on'); font(64, 600); x.textAlign = 'center'; x.fillText(m.title.trim()[0]?.toLowerCase() ?? '', left + cw / 2, top + ch / 2 + 22); x.textAlign = 'left'; }
     x.restore();
-    x.fillStyle = color('--soft'); font(22); x.fillText(cut(m.title.toLowerCase(), cw + 24), left, top + ch + 36);
+    x.fillStyle = color('--soft'); font(22); x.fillText(cut(low(m.title), cw + 24), left, top + ch + 36);
   }
   for (const q of [0.9, 0.8, 0.65]) { const d = canvas.toDataURL('image/jpeg', q); if (photoOk(d)) return d; }
   return canvas.toDataURL('image/jpeg', 0.5);
