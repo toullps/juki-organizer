@@ -15,10 +15,12 @@ type Raw = Record<string, unknown> | undefined;
 /** A edição em português vem antes da obra, porque o nome e a capa dela são os que a pessoa conhece. */
 export const fromOpenLibrary = (d: Raw): Hit[] => rows(d?.docs).flatMap((b) => {
   const by = Array.isArray(b.author_name) ? b.author_name[0] : undefined, known = typeof b.edition_count === 'number' ? b.edition_count : undefined;
-  return [...rows((b.editions as Raw)?.docs).slice(0, 1), b].flatMap((x) => (typeof x.cover_i === 'number' && x.cover_i > 0 ? hit(x.title, `https://covers.openlibrary.org/b/id/${x.cover_i}-L.jpg`, by).map((h) => ({ ...h, thumb: h.image.replace('-L.', '-M.'), known })) : []));
+  // Edição sem capa fica com a da obra.
+  const local = rows((b.editions as Raw)?.docs).slice(0, 1).map((e) => ({ title: e.title, cover_i: typeof e.cover_i === 'number' && e.cover_i > 0 ? e.cover_i : b.cover_i }));
+  return [...local, ...(local[0]?.cover_i === b.cover_i && local[0] ? [] : [b])].flatMap((x) => (typeof x.cover_i === 'number' && x.cover_i > 0 ? hit(x.title, `https://covers.openlibrary.org/b/id/${x.cover_i}-L.jpg`, by).map((h) => ({ ...h, thumb: h.image.replace('-L.', '-M.'), known })) : []));
 });
-/** Cartaz de filme na Wikipédia. A busca traz também atores e diretores: só fica quem tem o nome pedido. */
-export const fromWiki = (d: Raw, q: string): Hit[] => rows(Object.values(((d?.query as Raw)?.pages as Raw) ?? {})).sort((a, b) => Number(a.index) - Number(b.index)).flatMap((p) => { const t = text(p.title)?.replace(/\s*\([^)]*\)$/, ''); return t && plain(t).includes(plain(q)) ? hit(t, (p.thumbnail as Raw)?.source) : []; });
+/** Cartaz de filme na Wikipédia. A busca traz também atores e diretores: fica quem tem o nome pedido ou um cartaz, que na Wikipédia em português é imagem em pé guardada lá mesmo. */
+export const fromWiki = (d: Raw, q: string): Hit[] => rows(Object.values(((d?.query as Raw)?.pages as Raw) ?? {})).sort((a, b) => Number(a.index) - Number(b.index)).flatMap((p) => { const t = text(p.title)?.replace(/\s*\([^)]*\)$/, ''); const i = p.thumbnail as Raw, poster = /\/wikipedia\/pt\//.test(text(i?.source, 600) ?? '') && Number(i?.height) > Number(i?.width) * 1.2; return t && (poster || plain(t).includes(plain(q))) ? hit(t, i?.source) : []; });
 export const fromTvmaze = (d: unknown): Hit[] => rows(d).flatMap((r) => { const s = r.show as Raw, i = s?.image as Raw; return hit(s?.name, i?.original ?? i?.medium).map((h) => ({ ...h, thumb: https(i?.medium) })); });
 export const fromSteam = (d: Raw): { id: number; title: string }[] => rows(d?.items).flatMap((g) => { const t = text(g.name); return t && typeof g.id === 'number' ? [{ id: g.id, title: t }] : []; });
 
