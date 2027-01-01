@@ -30,9 +30,48 @@ async function get(user: string, what: string): Promise<Listen[]> {
   if (!r.ok) throw new Error(String(r.status));
   return ((await r.json()) as { payload?: { listens?: Listen[] } }).payload?.listens ?? [];
 }
-export async function hear(user: string): Promise<Listener> {
+// Serviço público que lê o Last.fm na hora e entrega só a última música.
+const LAST = 'https://lastfm-last-played.biancarosa.com.br/', FMLINK = /^https:\/\/www\.last\.fm\/music\//;
+export interface LastTrack { name?: string; url?: string; artist?: { '#text'?: string }; date?: { uts?: string }; '@attr'?: { nowplaying?: string } }
+export function lastOf(t: LastTrack | undefined, user: string): Heard | undefined {
+  const now = t?.['@attr']?.nowplaying === 'true', uts = Number(t?.date?.uts);
+  if (!t?.name || (!now && !(uts > 0))) return undefined;
+  return { title: t.name, artist: t.artist?.['#text'] ?? '', link: FMLINK.test(t.url ?? '') ? t.url! : `https://www.last.fm/user/${encodeURIComponent(user)}`, now: now || undefined, at: now ? undefined : new Date(uts * 1000).toISOString() };
+}
+const same = (a: Heard, b: Heard) => a.title.toLowerCase() === b.title.toLowerCase() && a.artist.toLowerCase() === b.artist.toLowerCase();
+/** Junta o que veio na hora com a lista que chega depois, sem repetir a mesma audição. */
+export function blend(live: Heard[], list: Heard[]): Heard[] {
+  const t = (h: Heard) => (h.now ? Infinity : Date.parse(h.at ?? '') || 0), out: Heard[] = [];
+  for (const h of [...live, ...list].sort((a, b) => t(b) - t(a))) {
+    const i = out.findIndex((o) => same(o, h) && (o.now ? out.length === 1 && Date.now() - t(h) < 900_000 : t(o) - t(h) < 900_000));
+    // A lista traz a capa e o link do Spotify; o aviso de "agora" continua.
+    if (i >= 0) out[i] = { ...out[i], cover: out[i].cover ?? h.cover, link: FMLINK.test(out[i].link) ? h.link : out[i].link }; else out.push(h);
+  }
+  return out.filter((h, i) => !h.now || i === 0);
+}
+// As músicas vistas enquanto o app está aberto preenchem o espaço até a lista chegar.
+const seen = new Map<string, Heard[]>();
+async function live(user: string): Promise<Heard[]> {
+  const old = seen.get(user) ?? [];
   try {
-    const list = await get(user, 'listens?count=100'), on = await get(user, 'playing-now').catch(() => []);
+    const r = await fetch(`${LAST}${encodeURIComponent(user)}/latest-song`, { signal: AbortSignal.timeout(8000), referrerPolicy: 'no-referrer' });
+    const h = r.ok ? lastOf(((await r.json()) as { track?: LastTrack }).track, user) : undefined;
+    if (!h) return old.filter((o) => !o.now);
+    const was = old.map((o) => (o.now ? { ...o, now: undefined, at: new Date().toISOString() } : o)).filter((o, i) => !(i === 0 && same(o, h)));
+    const next = [h, ...was].slice(0, 5);
+    seen.set(user, next);
+    return next;
+  } catch { return old.filter((o) => !o.now); }
+}
+/** As últimas músicas: a de agora pelo Last.fm, as outras pelo ListenBrainz. Basta um dos dois perfis. */
+export async function hear(user?: string, lastfm?: string): Promise<Listener> {
+  const [now, late] = await Promise.all([lastfm ? live(lastfm) : [], user ? listed(user) : undefined]);
+  const tracks = blend(now, late?.tracks ?? []).slice(0, 5);
+  return { user: user ?? lastfm ?? '', tracks, top: late?.top ?? [], error: tracks.length ? undefined : user ? late?.error : lastfm ? 'busy' : undefined };
+}
+async function listed(user: string): Promise<Listener> {
+  try {
+    const [list, on] = await Promise.all([get(user, 'listens?count=100'), get(user, 'playing-now').catch(() => [])]);
     const now = on[0] && heardOf(on[0], user, true), past = list.flatMap((l) => heardOf(l, user) ?? []);
     if (now && past[0]?.title === now.title && past[0].artist === now.artist) past.shift();
     return { user, tracks: [...(now ? [now] : []), ...past].slice(0, 5), top: weekOf(list, Date.now()) };
