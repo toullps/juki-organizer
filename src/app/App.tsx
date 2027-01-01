@@ -113,7 +113,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const shown = (id: string) => modules.some((m) => m.id === id);
   const elsewhere = pathname !== '/' && !(shown('agenda') && pathname === '/agenda') && !(shown('us') ? /^\/us(\/|$)/.test(pathname) : shown('notas') && /^\/notas(\/|$)/.test(pathname));
   return (
-    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : pathname === '/mais' ? 'tudo' : pathname === '/alimentacao' ? 'alimentacao' : 'outra'}>
+    <div className="shell" data-page={pathname === '/' ? 'hoje' : pathname === '/agenda' ? 'agenda' : pathname === '/kpop' || pathname.startsWith('/interesse/') ? 'kpop' : /^\/us(\/|$)/.test(pathname) ? 'us' : pathname === '/mais' ? 'tudo' : pathname === '/alimentacao' ? 'alimentacao' : pathname === '/biblioteca' ? 'biblioteca' : 'outra'}>
       <aside>
         <div className="brand"><Link to="/"><span className="portrait" {...menuPhoto}><img src={face} alt="" /></span><b>{s.title || 'pearl'}</b></Link>
           <button type="button" className="icon-btn" aria-label="+ Anotar" title="Anotar" onClick={() => ui.capture()}><Icon name="nota" /></button></div>
