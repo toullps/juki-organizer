@@ -36,16 +36,16 @@ public class Setup extends Activity {
 
     private void show() {
         LinearLayout box = Ui.column(this, 20);
-        Ui.head(box, "Juki");
+        Ui.head(box, "pearl");
         if (!s.ready()) connect(box); else ready(box);
         ScrollView all = new ScrollView(this); all.setFillViewport(true); all.addView(box); all.setClipToPadding(false);
         all.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets i) { v.setPadding(0, i.getSystemWindowInsetTop(), 0, i.getSystemWindowInsetBottom()); return i; } });
         setContentView(all);
     }
     private void connect(LinearLayout box) {
-        Ui.note(box, "No site do Juki, abra Ajustes, Celular, e crie a chave de Widgets. Copie e cole aqui.");
+        Ui.note(box, "No site do pearl, abra Ajustes, Celular, e crie a chave de Widgets. Copie e cole aqui.");
         final EditText key = Ui.field(box, "juki_…", ""); key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-        final EditText site = Ui.field(box, "Endereço do Juki", s.site()); site.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        final EditText site = Ui.field(box, "Endereço do pearl", s.site()); site.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         final Button go = Ui.button(box, "Ligar", true); final TextView say = Ui.note(box, "");
         go.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
             final String k = key.getText().toString().replaceAll("(?i)^\\s*bearer\\s+", "").replaceAll("\\s", ""), at = site.getText().toString().trim().replaceAll("/+$", "");
@@ -56,8 +56,8 @@ public class Setup extends Activity {
                 s.connect(k, at); String problem = null;
                 try {
                     Net.Answer a = Net.send(s, Net.ask("o", "tela"));
-                    if (a.ok()) { new JSONObject(a.text()); s.board(a.text()); } else problem = a.code == 401 ? "O Juki não aceitou essa chave. Use a de Widgets, que ainda não foi cancelada." : "O Juki respondeu com erro. Tente de novo daqui a pouco.";
-                } catch (IOException e) { problem = "Sem internet agora."; } catch (JSONException e) { problem = "Esse endereço não é o do Juki."; }
+                    if (a.ok()) { new JSONObject(a.text()); s.board(a.text()); } else problem = a.code == 401 ? "O pearl não aceitou essa chave. Use a de Widgets, que ainda não foi cancelada." : "O pearl respondeu com erro. Tente de novo daqui a pouco.";
+                } catch (IOException e) { problem = "Sem internet agora."; } catch (JSONException e) { problem = "Esse endereço não é o do pearl."; }
                 if (problem != null) s.connect("", at);
                 final String bad = problem;
                 runOnUiThread(new Runnable() { @Override public void run() { if (isDestroyed()) return; if (bad != null) { say.setText(bad); go.setEnabled(true); } else { Sync.soon(Setup.this); Widgets.draw(Setup.this); show(); } } });
@@ -69,7 +69,7 @@ public class Setup extends Activity {
         Ui.head(box, "Cartões");
         Ui.note(box, "Toque para pôr na tela de início. Segurando o cartão lá, dá para mudar o tamanho.");
         final AppWidgetManager m = getSystemService(AppWidgetManager.class); final boolean pin = m.isRequestPinAppWidgetSupported();
-        if (!pin) Ui.note(box, "Seu celular não deixa pôr por aqui. Segure um espaço vazio da tela de início e procure Juki em Widgets.");
+        if (!pin) Ui.note(box, "Seu celular não deixa pôr por aqui. Segure um espaço vazio da tela de início e procure pearl em Widgets.");
         else for (int i = 0; i < Widgets.ALL.length; i++) { final Class<?> w = Widgets.ALL[i]; Ui.button(box, Widgets.NAMES[i], false).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { m.requestPinAppWidget(new ComponentName(Setup.this, w), null, null); } }); }
         Ui.head(box, "Avisos do banco");
         final boolean may = allowed(); Set<String> banks = s.banks();
@@ -83,10 +83,10 @@ public class Setup extends Activity {
         Ui.note(box, "Nas informações do app, em Bateria, escolha Sem restrições.");
         Ui.button(box, "Informações do app", false).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } });
         Ui.button(box, "Desligar deste celular", false).setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
-            new AlertDialog.Builder(Setup.this).setMessage("Apaga a chave e o que está guardado neste app. Suas coisas no Juki continuam lá.").setPositiveButton("Desligar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int n) { s.forget(); Widgets.draw(Setup.this); show(); } }).setNegativeButton("Voltar", null).show();
+            new AlertDialog.Builder(Setup.this).setMessage("Apaga a chave e o que está guardado neste app. Suas coisas no pearl continuam lá.").setPositiveButton("Desligar", new DialogInterface.OnClickListener() { @Override public void onClick(DialogInterface d, int n) { s.forget(); Widgets.draw(Setup.this); show(); } }).setNegativeButton("Voltar", null).show();
         } });
     }
-    private void go(Intent i) { try { startActivity(i); } catch (android.content.ActivityNotFoundException e) { new AlertDialog.Builder(this).setMessage("Abra os Ajustes do celular e procure por Juki.").setPositiveButton("Certo", null).show(); } }
+    private void go(Intent i) { try { startActivity(i); } catch (android.content.ActivityNotFoundException e) { new AlertDialog.Builder(this).setMessage("Abra os Ajustes do celular e procure por pearl.").setPositiveButton("Certo", null).show(); } }
     private boolean allowed() { String on = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners"); return on != null && on.contains(getPackageName() + "/"); }
     private String names(Set<String> apps) { StringBuilder b = new StringBuilder(); for (String a : apps) { if (b.length() > 0) b.append(", "); try { b.append(getPackageManager().getApplicationLabel(getPackageManager().getApplicationInfo(a, 0))); } catch (android.content.pm.PackageManager.NameNotFoundException e) { b.append(a); } } return b.toString(); }
     private void choose() {

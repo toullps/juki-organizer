@@ -6,7 +6,7 @@ set -eu
 : "${FRAMEWORK:?}" "${KEYSTORE:?}" "${KEYSTORE_PASS:?}"
 here=$(cd "$(dirname "$0")" && pwd); out=${OUT:-$(mktemp -d)}; mkdir -p "$out/gen" "$out/classes"
 aapt2 compile --dir "$here/res" -o "$out/res.zip"
-aapt2 link -I "$FRAMEWORK" --manifest "$here/AndroidManifest.xml" --java "$out/gen" --min-sdk-version 26 --target-sdk-version 35 --version-code "${CODE:-2}" --version-name "${NAME:-1.1}" -o "$out/raw.apk" "$out/res.zip"
+aapt2 link -I "$FRAMEWORK" --manifest "$here/AndroidManifest.xml" --java "$out/gen" --min-sdk-version 26 --target-sdk-version 35 --version-code "${CODE:-3}" --version-name "${NAME:-1.2}" -o "$out/raw.apk" "$out/res.zip"
 javac -nowarn -Xlint:-options --release 8 -encoding UTF-8 -cp "$FRAMEWORK" -d "$out/classes" "$here"/src/app/juki/widgets/*.java "$out"/gen/app/juki/widgets/R.java
 dalvik-exchange --dex --min-sdk-version=26 --output="$out/classes.dex" "$out/classes"
 (cd "$out" && zip -q -X raw.apk classes.dex)

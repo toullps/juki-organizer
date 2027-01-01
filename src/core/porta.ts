@@ -114,7 +114,7 @@ export function habitBy(db: Db, text: string): Habit | undefined {
 /** Um toque soma um. Tocar em algo já completo só desmarca quando `flip` pede. */
 export function markCare(db: Db, c: Ctx, text: string, flip = false): { recs: Change; say: string } {
   const h = habitBy(db, text);
-  if (!h) return { recs: [], say: `Não achei o cuidado "${text}" no Juki.` };
+  if (!h) return { recs: [], say: `Não achei o cuidado "${text}" no pearl.` };
   const log = logOf(db, h.id, c.today);
   if ((h.target ?? 1) > 1) {
     const n = (log?.amount ?? 0) + 1;
@@ -178,7 +178,7 @@ const esc = (t: string) => t.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').r
 const fold = (line: string) => { const out = ['']; let size = 0; for (const ch of line) { const n = new TextEncoder().encode(ch).length; if (size + n > 73) { out.push(''); size = 1; } out[out.length - 1] += ch; size += n; } return out.join('\r\n '); };
 export function calendar(db: Db, c: Ctx, tz: string): string {
   const from = addDays(c.today, -31), to = addDays(c.today, 366), z = (d: Date) => d.toISOString().replace(/[-:]|\.\d+/g, ''), day = (d: Day) => d.replace(/-/g, '');
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Juki//Agenda//PT', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:Juki', `X-WR-TIMEZONE:${tz}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Juki//Agenda//PT', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:pearl', `X-WR-TIMEZONE:${tz}`, 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
   const seen = new Set<string>();
   for (const d of range(from, to)) for (const e of eventsOn(db, d)) {
     if (isApart(e.area)) continue;

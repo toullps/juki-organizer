@@ -30,12 +30,12 @@ async function draw(f: Facts): Promise<string> {
   const g = x.createLinearGradient(0, 0, 0, 420); g.addColorStop(0, color('--hero-b') || '#f8ecef'); g.addColorStop(1, color('--page') || '#fff'); x.fillStyle = g; x.fillRect(0, 0, W, 420);
   x.textBaseline = 'alphabetic';
   x.fillStyle = color('--soft'); font(30); x.fillText(f.year, PAD, 146);
-  x.fillStyle = color('--ink'); font(92, 700); x.fillText(f.month[0].toUpperCase() + f.month.slice(1), PAD - 4, 240);
+  x.fillStyle = color('--ink'); font(92, 700); x.fillText(f.month.toLowerCase(), PAD - 4, 240);
   let y = 340;
   for (const [n, label] of f.facts) {
     x.fillStyle = color('--line'); x.fillRect(PAD, y, W - PAD * 2, 2);
-    x.fillStyle = color('--soft'); font(32); x.fillText(label, PAD, y + 60);
-    x.fillStyle = color('--ink'); font(42, 600); x.textAlign = 'right'; x.fillText(n, W - PAD, y + 62); x.textAlign = 'left';
+    x.fillStyle = color('--soft'); font(32); x.fillText(label.toLowerCase(), PAD, y + 60);
+    x.fillStyle = color('--ink'); font(42, 600); x.textAlign = 'right'; x.fillText(n.toLowerCase(), W - PAD, y + 62); x.textAlign = 'left';
     y += 94;
   }
   const shown = f.media.slice(0, 4), cw = 150, ch = 216, top = Math.max(y + 30, H - PAD - ch - 50);
@@ -44,9 +44,9 @@ async function draw(f: Facts): Promise<string> {
     x.save(); x.beginPath(); x.roundRect(left, top, cw, ch, 12); x.clip();
     x.fillStyle = color('--fill'); x.fillRect(left, top, cw, ch);
     if (img) { const k = Math.max(cw / img.naturalWidth, ch / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k; x.drawImage(img, left + (cw - w) / 2, top + (ch - h) / 2, w, h); }
-    else { x.fillStyle = color('--on'); font(64, 600); x.textAlign = 'center'; x.fillText(m.title.trim()[0]?.toUpperCase() ?? '', left + cw / 2, top + ch / 2 + 22); x.textAlign = 'left'; }
+    else { x.fillStyle = color('--on'); font(64, 600); x.textAlign = 'center'; x.fillText(m.title.trim()[0]?.toLowerCase() ?? '', left + cw / 2, top + ch / 2 + 22); x.textAlign = 'left'; }
     x.restore();
-    x.fillStyle = color('--soft'); font(22); x.fillText(cut(m.title, cw + 24), left, top + ch + 36);
+    x.fillStyle = color('--soft'); font(22); x.fillText(cut(m.title.toLowerCase(), cw + 24), left, top + ch + 36);
   }
   for (const q of [0.9, 0.8, 0.65]) { const d = canvas.toDataURL('image/jpeg', q); if (photoOk(d)) return d; }
   return canvas.toDataURL('image/jpeg', 0.5);

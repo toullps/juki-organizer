@@ -18,7 +18,7 @@ export const newKey = (scope: Scope, label: string) => call<string>('key_new', {
 export const dropKey = (id: string) => call<null>('key_drop', { key_id: id });
 
 /** O código que a pessoa cola no Scriptable uma vez. Ele busca os cartões no site, então melhorias chegam sozinhas. */
-export const loader = (key: string, site: string) => `// Juki: não mostre este código para ninguém, ele tem a sua chave.
+export const loader = (key: string, site: string) => `// pearl: não mostre este código para ninguém, ele tem a sua chave.
 const CHAVE = "${key}";
 const SITE = "${site}";
 const fm = FileManager.local(), arquivo = fm.joinPath(fm.documentsDirectory(), "juki-widgets.js");
@@ -28,5 +28,5 @@ try {
   const texto = await r.loadString();
   if (r.response.statusCode === 200 && texto.startsWith("// juki-widgets")) fm.writeString(arquivo, texto);
 } catch (e) {}
-await importModule(arquivo)({ CHAVE, SITE });
+await importModule(arquivo)({ CHAVE, SITE, ATALHO: "Anotar no pearl" });
 `;

@@ -50,7 +50,7 @@ const CHANGES = new Set(['aviso', 'nota', 'gasto', 'link', 'foto', 'ver', 'cuida
 
 async function answer(request: Request): Promise<Response> {
   const secret = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
-  if (!/^juki_[0-9a-f]{48}$/.test(secret)) throw new Refused(401, 'Falta a chave do Juki, ou ela foi colada pela metade.');
+  if (!/^juki_[0-9a-f]{48}$/.test(secret)) throw new Refused(401, 'Falta a chave do pearl, ou ela foi colada pela metade.');
   const ask = await askOf(request), what = ask.o ?? '', now = new Date();
   if (CHANGES.has(what) && request.method !== 'POST') throw new Refused(405, 'No atalho, troque o método para POST.');
   const text = (ask.texto ?? '').trim(), title = (ask.titulo ?? '').trim();
@@ -114,6 +114,6 @@ export async function onRequest({ request }: { request: Request }): Promise<Resp
   if (request.method !== 'GET' && request.method !== 'POST') return plain('Use GET ou POST.', 405);
   try { return await answer(request); } catch (e) {
     if (e instanceof Refused) return plain(e.message, e.status);
-    return plain('Algo deu errado no Juki. Tente de novo.', 500);
+    return plain('Algo deu errado no pearl. Tente de novo.', 500);
   }
 }
