@@ -86,7 +86,7 @@ export function sayDay(db: Db, c: Ctx, day: Day): string {
 export function sayMoney(db: Db, c: Ctx): string {
   const o = overview(db, c.today), n = pendingBank(db).length;
   const known = all(db, 'money').some((m) => m.adjust) || o.free > 0;
-  const wait = n ? ` Há ${n === 1 ? 'um gasto' : `${n} gastos`} para conferir, que ainda não entraram na conta.` : '';
+  const wait = n ? ` Há ${n === 1 ? 'um gasto' : `${n} gastos`} para conferir, ainda fora dessa conta.` : '';
   if (!known) return `Ainda não sei o seu saldo. Escreva quanto você tem em Dinheiro.${wait}`;
   return `${o.after >= 0 ? `Devem sobrar ${brl(o.after)}` : `Vão faltar ${minus(o.after)}`} até o fim do mês.${wait}`;
 }
