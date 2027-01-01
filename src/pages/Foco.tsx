@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as A from '../core/actions';
 import { itemByKey, nextStep } from '../core/items';
-import { get } from '../core/model';
+import { get, settingsOf } from '../core/model';
 import { addTime } from '../core/timing';
-import { useDb, useStore } from '../app/store';
+import { useDb, useSettings, useStore } from '../app/store';
 import { Button, Icon, Pick, Ring } from '../ui/kit';
 import { StepsEditor } from './parts';
 import { usePatch } from '../app/ui';
 
 const KEY = 'juki2027:foco';
 interface Running { task: string; startedAt: number; pausedAt?: number; pausedMs: number; minutes: number }
-const read = (): Running | undefined => { try { return JSON.parse(sessionStorage.getItem(KEY) ?? 'null') ?? undefined; } catch { return undefined; } };
-const write = (r?: Running) => { try { if (r) sessionStorage.setItem(KEY, JSON.stringify(r)); else sessionStorage.removeItem(KEY); } catch { /* sem armazenamento */ } };
+const read = (): Running | undefined => { try { const r = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Running | null; return r && Date.now() - r.startedAt < 12 * 3_600_000 ? r : undefined; } catch { return undefined; } };
+const write = (r?: Running) => { try { if (r) localStorage.setItem(KEY, JSON.stringify(r)); else localStorage.removeItem(KEY); } catch { /* sem armazenamento */ } };
 const spent = (r: Running, now: number) => Math.max(0, (r.pausedAt ?? now) - r.startedAt - r.pausedMs);
 
 /** Uma coisa por vez. O tempo é medido pelo relógio, então continua certo se a tela apagar. */
@@ -21,6 +21,7 @@ export function Foco() {
   const db = useDb();
   const store = useStore();
   const patch = usePatch();
+  const { remind } = useSettings();
   const go = useNavigate();
   const item = itemByKey(db, key);
   const [run, setRun] = useState<Running | undefined>(() => { const r = read(); return r?.task === key ? r : undefined; });
@@ -28,6 +29,10 @@ export function Foco() {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { if (!run || run.pausedAt) return; const t = window.setInterval(() => setNow(Date.now()), 500); return () => window.clearInterval(t); }, [run]);
   useEffect(() => write(run), [run]);
+  // O fim do tempo vai para a lista de avisos do servidor: o celular toca mesmo com outro app aberto.
+  const title = item?.task.title ?? '', ends = run && !run.pausedAt ? new Date(run.startedAt + run.pausedMs + run.minutes * 60_000).toISOString() : undefined;
+  useEffect(() => { if (ends) store.run((d, c) => (settingsOf(d).focusEnd?.at === ends ? [] : A.saveSettings(d, c, { focusEnd: { key, title, at: ends } }))); }, [ends, key, title, store]);
+  const quiet = () => store.run((d, c) => (settingsOf(d).focusEnd ? A.saveSettings(d, c, { focusEnd: undefined }) : []));
   if (!item) return <div className="focus"><h1>Essa tarefa não está mais aqui</h1><Button kind="main" onClick={() => go('/')}>Voltar para hoje</Button></div>;
   const t = item.task;
   const ms = run ? spent(run, now) : 0;
@@ -40,11 +45,12 @@ export function Foco() {
     setRun({ task: key, startedAt: at, pausedMs: 0, minutes });
     if (t.status === 'open') store.run(() => A.setTaskStatus(t, 'doing'));
   };
-  const pause = () => { const at = Date.now(); setNow(at); setRun((r) => r && (r.pausedAt ? { ...r, pausedMs: r.pausedMs + at - r.pausedAt, pausedAt: undefined } : { ...r, pausedAt: at })); };
+  const pause = () => { if (!run?.pausedAt) quiet(); const at = Date.now(); setNow(at); setRun((r) => r && (r.pausedAt ? { ...r, pausedMs: r.pausedMs + at - r.pausedAt, pausedAt: undefined } : { ...r, pausedAt: at })); };
   const finish = (complete: boolean) => {
     const done = run ? Math.min(Math.round(spent(run, Date.now()) / 60_000), run.minutes) : 0;
     const seconds = run ? spent(run, Date.now()) / 1000 : 0;
     write();
+    quiet();
     setRun(undefined);
     store.run((d, c) => {
       const fresh = itemByKey(d, key);
@@ -62,6 +68,7 @@ export function Foco() {
       {step && <p className="lead">{over ? 'próximo passo' : 'agora'}: {step}</p>}
       {run ? <>
         <Ring left={left / (run.minutes * 60_000)}><p className="timer" role="timer" aria-label={over ? 'Tempo terminou' : `Faltam ${clock}`}>{over ? 'Tempo!' : clock}</p><small>de {run.minutes} minutos</small></Ring>
+        {!over && !run.pausedAt && <p className="fine">{remind.on ? 'O celular avisa no fim, mesmo com outro app aberto.' : <>Quer um aviso no fim? <Link to="/lembretes">Ligue os lembretes</Link>.</>}</p>}
         {over && <p>Como ficou? Parar por aqui também vale.</p>}
         <div className="actions">
           <Button kind="main" onClick={() => finish(true)}>Terminei a tarefa</Button>

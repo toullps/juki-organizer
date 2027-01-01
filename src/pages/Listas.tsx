@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import * as A from '../core/actions';
 import { addDays, addMonths, relativeDay, toDay } from '../core/dates';
 import { fits, starter } from '../core/daily';
-import { habitDue, habits, isLive, itemsOn, nextItem, nextStep, taskView, type TaskView } from '../core/items';
+import { habitDue, habits, isLive, itemsOn, nextItem, nextStep, taskView, tripOn, type TaskView } from '../core/items';
 import { all, get, type Inbox, type Note, type Rule } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useStore } from '../app/store';
@@ -12,6 +12,8 @@ import { photoOk } from '../core/photo';
 import { plain } from '../core/search';
 import { AutoText, Button, Card, DateInput, Empty, Field, Pick } from '../ui/kit';
 import { ImageButton } from '../ui/photos';
+import { Packs } from './Prontas';
+import { EmViagem } from './Viagem';
 import { HabitRow, PageTitle, TaskList } from './parts';
 
 const CONVERT: [A.ConvertTo, string][] = [['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['wish', 'Desejo'], ['media', 'Biblioteca'], ['goal', 'Meta']];
@@ -41,6 +43,7 @@ export function Tarefas() {
         {items.length > limit && <Button kind="text" onClick={() => setLimit(limit + 50)}>Ver mais</Button>}
         {view === 'review' && !find && items.length > 0 && <Link to="/retorno">Rever em conjunto</Link>}
       </Card>
+      {!find && <Packs />}
     </>
   );
 }
@@ -69,6 +72,7 @@ export function Casa() {
   return (
     <>
       <PageTitle icon="casa" title="Casa"><Button kind="main" onClick={() => ui.capture({ to: 'task', area: 'Casa' })}>+ Tarefa da casa</Button></PageTitle>
+      <EmViagem />
       {mine.length > 0 && turn === undefined && <Button className="start" onClick={() => setTurn(0)}>Tenho 10 minutos</Button>}
       {turn !== undefined && <Card title="Cabe em 10 minutos" action={<Button kind="text" className="mini" onClick={() => setTurn(undefined)}>fechar</Button>}>
         {quick.length ? <TaskList items={quick} timed /> : begin ? <><TaskList items={[begin]} timed /><p className="fine">Inteira não cabe, mas dá para só começar: {nextStep(begin.task)}.</p></> : <p className="fine">Nada curto por agora. Aproveite para descansar.</p>}
@@ -88,12 +92,14 @@ export function Habitos() {
   const ui = useUi();
   const { today } = useNow();
   const list = habits(db);
-  const now = list.filter((h) => habitDue(h, today));
-  const rest = list.filter((h) => !habitDue(h, today));
+  const trip = tripOn(db, today);
+  const now = list.filter((h) => habitDue(h, today) && !trip);
+  const rest = list.filter((h) => !habitDue(h, today) || trip);
   const groups = [...new Set(now.map((h) => h.routine ?? ''))].sort();
   return (
     <>
       <PageTitle icon="habitos" title="Cuidados e hábitos"><Button kind="main" onClick={() => ui.capture({ to: 'habit' })}>+ Hábito</Button></PageTitle>
+      <EmViagem />
       {!list.length && <Empty icon="habitos">Comece com um só. Cada hábito pode ter uma versão mínima, que conta igual.</Empty>}
       <div className="columns">{groups.map((g) => <Card key={g} title={g || 'Hoje'}><ul className="rows">{now.filter((h) => (h.routine ?? '') === g).map((h) => <HabitRow key={h.id} habit={h} date={today} />)}</ul></Card>)}
         {rest.length > 0 && <Card title="Outros dias e pausas"><ul className="rows">{rest.map((h) => <li key={h.id} className="row"><button type="button" className="row-main" onClick={() => ui.habit(h.id)}><b>{h.name}</b><small>{h.paused ? 'em pausa' : describeRule(h.rule)}</small></button></li>)}</ul></Card>}

@@ -1,5 +1,5 @@
 import { addDays, type Day } from './dates';
-import { all, get, isApart, type CalEvent, type Db, type Habit, type HabitLog, type Occurrence, type Task } from './model';
+import { all, get, isApart, settingsOf, type CalEvent, type Db, type Habit, type HabitLog, type Occurrence, type Task } from './model';
 import { nextOccurrence, occursOn } from './recurrence';
 
 /** Uma tarefa em um dia. Tarefas que se repetem viram um item por ocorrência, sem duplicar o registro. */
@@ -21,8 +21,13 @@ export const lastDay = (r: { date?: Day; endDate?: Day; rule?: unknown }): Day |
 export const covers = (r: { date?: Day; endDate?: Day; rule?: unknown }, day: Day): boolean => !!r.date && r.date <= day && day <= lastDay(r)!;
 const plainItem = (task: Task): TaskItem => ({ key: task.id, task, day: task.date, done: task.status === 'done' });
 
+/** A viagem em que o dia cai, se houver. */
+export const tripOn = (db: Db, day: Day) => settingsOf(db).trips?.find((t) => day >= t.from && day <= t.to);
+/** Na viagem, as rotinas da casa esperam. O que tem data marcada à mão continua. */
+const waits = (t: Task, trip: unknown) => !!trip && t.area === 'Casa';
+
 export function itemsOn(db: Db, day: Day): TaskItem[] {
-  const out: TaskItem[] = [];
+  const out: TaskItem[] = [], trip = tripOn(db, day);
   const moved = new Map<string, Occurrence[]>();
   for (const o of all(db, 'occurrence')) {
     if ((o.movedTo ?? o.date) !== day || o.status === 'skipped') continue;
@@ -35,7 +40,7 @@ export function itemsOn(db: Db, day: Day): TaskItem[] {
     }
     const records = moved.get(t.id) ?? [];
     for (const o of records) if (o.status === 'done' || isLive(t)) out.push(occItem(t, o.date, o));
-    if (isLive(t) && !occurrenceOf(db, t.id, day) && occursOn(t.rule, t.date, day)) out.push(occItem(t, day));
+    if (isLive(t) && !waits(t, trip) && !occurrenceOf(db, t.id, day) && occursOn(t.rule, t.date, day)) out.push(occItem(t, day));
   }
   return out.sort(byDay);
 }
@@ -62,7 +67,7 @@ export function nextItem(db: Db, t: Task, from: Day): TaskItem | undefined {
     d = nextOccurrence(t.rule, t.date, d!);
     if (!d) return undefined;
     const o = occurrenceOf(db, t.id, d);
-    if (!o || o.status === 'open') return occItem(t, d, o);
+    if ((!o || o.status === 'open') && !(o?.movedTo === undefined && waits(t, tripOn(db, d)))) return occItem(t, d, o);
     d = addDays(d, 1);
   }
   return undefined;
@@ -99,6 +104,12 @@ export const doneDay = (db: Db, i: TaskItem): Day | undefined => (i.occ ? occurr
 /** Compromissos do dia. Os de K-pop só vêm quando pedidos: na agenda eles tomariam o lugar dos outros. */
 export const eventsOn = (db: Db, day: Day, kpop = false): CalEvent[] =>
   all(db, 'event').filter((e) => (kpop || !isApart(e.area)) && !e.skip?.includes(day) && (covers(e, day) || (e.rule && occursOn(e.rule, e.date, day)))).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
+/** Hora de sair de casa, quando há tempo de caminho. Vale só no mesmo dia. */
+export function leaveAt(e: Pick<CalEvent, 'time' | 'travel'>): string | undefined {
+  if (!e.time || !e.travel) return undefined;
+  const m = Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3, 5)) - e.travel;
+  return m < 0 ? undefined : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
 export const deadlinesOn = (db: Db, day: Day): Task[] => all(db, 'task').filter((t) => isLive(t) && t.deadline === day && t.date !== day);
 export const projectDeadlinesOn = (db: Db, day: Day) => all(db, 'project').filter((p) => (p.status === 'open' || p.status === 'paused') && p.deadline === day);
 export function nextEvent(db: Db, today: Day, time: string, horizon = 60): { event: CalEvent; day: Day } | undefined {
@@ -115,7 +126,7 @@ export const logOf = (db: Db, habitId: string, date: Day): HabitLog | undefined 
 export const habitDue = (h: Habit, day: Day) => !h.paused && occursOn(h.rule, h.start, day);
 export const habitCounts = (l?: HabitLog) => l?.level === 'minimum' || l?.level === 'full';
 export const habits = (db: Db): Habit[] => all(db, 'habit').sort((a, b) => a.order - b.order);
-export const habitsOn = (db: Db, day: Day): Habit[] => habits(db).filter((h) => habitDue(h, day) || habitCounts(logOf(db, h.id, day)));
+export const habitsOn = (db: Db, day: Day): Habit[] => habits(db).filter((h) => (habitDue(h, day) && !tripOn(db, day)) || habitCounts(logOf(db, h.id, day)));
 
 export const blockers = (db: Db, t: Task): Task[] => (t.dependsOn ?? []).map((id) => get(db, 'task', id)).filter((x): x is Task => !!x && isLive(x));
 export const nextStep = (t: Task): string | undefined => t.steps?.find((s) => !s.done)?.title ?? (t.steps?.length ? undefined : t.firstStep);

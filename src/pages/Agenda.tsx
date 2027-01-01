@@ -3,7 +3,7 @@ import * as A from '../core/actions';
 import { addDays, addMonths, daysBetween, isDay, longDay, MONTHS, monthStart, niceTime, range, weekday, shortDay, toDay, weekStart, WEEKDAYS, type Day } from '../core/dates';
 import { offOn, worksOn } from '../core/folgas';
 import { categoryOf, MONEY, NONE, PROJECTS, toneOf, TONE_NAMES } from '../core/category';
-import { deadlinesOn, eventsOn, habitsOn, itemsOn, lastDay, projectDeadlinesOn, type TaskItem } from '../core/items';
+import { deadlinesOn, eventsOn, habitsOn, itemsOn, lastDay, leaveAt, projectDeadlinesOn, type TaskItem } from '../core/items';
 import { releasesOn } from '../core/library';
 import { brl, duesOn } from '../core/money';
 import { all, get, type Db } from '../core/model';
@@ -15,7 +15,7 @@ import { HabitRow, useTaskActions } from './parts';
 
 type View = 'day' | 'week' | 'month' | 'year';
 type Type = 'event' | 'task' | 'deadline' | 'bill' | 'media';
-interface Entry { id: string; type: Type; title: string; time?: string; end?: string; done?: boolean; block?: boolean; item?: TaskItem; open: () => void; cat: string; /** Período de vários dias. */ from?: Day; to?: Day }
+interface Entry { id: string; type: Type; title: string; time?: string; /** Hora de sair. */ leave?: string; end?: string; done?: boolean; block?: boolean; item?: TaskItem; open: () => void; cat: string; /** Período de vários dias. */ from?: Day; to?: Day }
 const ICON: Record<Type, IconName> = { event: 'agenda', task: 'tarefas', deadline: 'meta', bill: 'moeda', media: 'biblioteca' };
 const NAME: Record<Type, string> = { event: 'compromisso', task: 'tarefa', deadline: 'prazo', bill: 'conta', media: 'lançamento' };
 
@@ -23,7 +23,7 @@ const NAME: Record<Type, string> = { event: 'compromisso', task: 'tarefa', deadl
 function entries(db: Db, day: Day, types: Type[], ui: ReturnType<typeof useUi>, go: (to: string) => void, today: Day): Entry[] {
   const out: Entry[] = [];
   const long = (r: Parameters<typeof lastDay>[0]) => (lastDay(r) !== r.date ? { from: r.date, to: lastDay(r) } : {});
-  if (types.includes('event')) for (const e of eventsOn(db, day)) out.push({ id: e.id, type: 'event', title: e.title, time: e.time, end: e.endTime, block: e.block, open: () => ui.event(e.id), cat: categoryOf(db, e), ...long(e) });
+  if (types.includes('event')) for (const e of eventsOn(db, day)) out.push({ id: e.id, type: 'event', title: e.title, time: e.time, leave: leaveAt(e), end: e.endTime, block: e.block, open: () => ui.event(e.id), cat: categoryOf(db, e), ...long(e) });
   if (types.includes('task')) for (const i of itemsOn(db, day)) out.push({ id: i.key, type: 'task', title: i.task.title, time: i.task.time, done: i.done, item: i, open: () => ui.task(i.key), cat: categoryOf(db, i.task), ...long(i.task) });
   if (types.includes('deadline')) {
     for (const t of deadlinesOn(db, day)) out.push({ id: `d${t.id}`, type: 'deadline', title: t.title, open: () => ui.task(t.id), cat: categoryOf(db, t) });
@@ -64,7 +64,7 @@ export function Agenda() {
   const first = monthStart(day), last = addDays(addMonths(first, 1), -1);
   const title = view === 'day' ? cap(longDay(day)) : view === 'year' ? String(y) : view === 'month' ? `${cap(MONTHS[m - 1])} de ${y}` : `${shortDay(sunday)} a ${shortDay(saturday)}`;
   const open = (d: Day) => { setDay(d); setView('day'); };
-  const line = (e: Entry) => <li key={e.id} className={`row ${e.done ? 'done' : ''}`}>{e.item ? <Check on={!!e.done} label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)} /> : <Icon name={ICON[e.type]} />}<button type="button" className="row-main flat" onClick={e.open}><b>{e.title}</b><span><i className={`dot t${toneOf(db, e.cat)}`} aria-hidden="true" /><small>{[e.to && `${shortDay(e.from!)} a ${shortDay(e.to)}`, e.time && `${niceTime(e.time)}${e.end ? ` às ${niceTime(e.end)}` : ''}`, e.block ? 'período reservado' : !e.item && NAME[e.type]].filter(Boolean).join(' · ')}</small></span></button></li>;
+  const line = (e: Entry) => <li key={e.id} className={`row ${e.done ? 'done' : ''}`}>{e.item ? <Check on={!!e.done} label={`${e.done ? 'Reabrir' : 'Concluir'} ${e.title}`} onClick={() => act.toggle(e.item!)} /> : <Icon name={ICON[e.type]} />}<button type="button" className="row-main flat" onClick={e.open}><b>{e.title}</b><span><i className={`dot t${toneOf(db, e.cat)}`} aria-hidden="true" /><small>{[e.to && `${shortDay(e.from!)} a ${shortDay(e.to)}`, e.time && `${niceTime(e.time)}${e.end ? ` às ${niceTime(e.end)}` : ''}`, e.leave && `sair às ${niceTime(e.leave)}`, e.block ? 'período reservado' : !e.item && NAME[e.type]].filter(Boolean).join(' · ')}</small></span></button></li>;
   /** Vários dias seguidos: uma faixa só, desenhada no primeiro dia da semana em que aparece e larga o bastante para cobrir os outros. */
   const bar = (e: Entry, d: Day, w: Day) => {
     const head = d === e.from || d === w;
