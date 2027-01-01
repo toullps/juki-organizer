@@ -1,4 +1,4 @@
-import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import type { AuthChangeEvent, RealtimeChannel, Session } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { makeCtx, type Change, type Ctx } from '../core/actions';
 import { lastTouch } from '../core/items';
@@ -21,6 +21,7 @@ export class Store {
   private listeners = new Set<() => void>();
   private channel?: BroadcastChannel;
   private timer?: number;
+  private live?: RealtimeChannel;
   private running?: Promise<void>;
   private toasts = 0;
   private reminders = new Scheduler();
@@ -45,6 +46,12 @@ export class Store {
       window.addEventListener('focus', store.later);
       window.addEventListener('online', store.later);
       store.timer = window.setInterval(store.later, 60_000);
+      // Aviso de mudança feita em outro aparelho (ou no Lume). Os dados vêm pela sincronização normal;
+      // a segunda chamada pega o que chegar enquanto a primeira ainda está rodando.
+      const catchUp = () => { void store.syncNow().then(() => store.syncNow()); };
+      store.live = cloud!.channel('records-live')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'records' }, catchUp)
+        .subscribe((status) => { if (status === 'SUBSCRIBED') catchUp(); });
     }
     return store;
   }
@@ -53,6 +60,7 @@ export class Store {
     window.removeEventListener('focus', this.later);
     window.removeEventListener('online', this.later);
     window.clearInterval(this.timer);
+    if (this.live) void cloud!.removeChannel(this.live);
     this.local.close();
   }
   get online() { return !!cloud && this.local.scope !== 'local'; }
