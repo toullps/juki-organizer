@@ -87,7 +87,7 @@ function useHits(shelf: string, q: string) {
 }
 const Hits = ({ hits, state, onPick }: ReturnType<typeof useHits> & { onPick: (h: Hit) => void }) => <>
   <div aria-live="polite">{state === 'busy' && <p className="fine">Procurando capas</p>}{state === 'fail' && <p className="fine">A busca de capas não respondeu agora.</p>}{hits && !hits.length && state === 'idle' && <p className="fine">Nenhuma capa com esse nome.</p>}</div>
-  {hits && hits.length > 0 && <div className="lib-hits">{hits.map((h) => <button type="button" key={h.image} className="lib-item" onClick={() => onPick(h)}><img className="jacket" src={h.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.closest('button')!.hidden = true; }} /><b>{h.title}</b>{h.by && <small>{h.by}</small>}</button>)}</div>}
+  {hits && hits.length > 0 && <div className="lib-hits">{hits.map((h) => <button type="button" key={h.image} className="lib-item" onClick={() => onPick(h)}><img className="jacket" src={h.thumb ?? h.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.closest('button')!.hidden = true; }} /><b>{h.title}</b>{h.by && <small>{h.by}</small>}</button>)}</div>}
 </>;
 export function CoverPicker({ m, onClose }: { m: Media; onClose: () => void }) {
   const store = useStore();
