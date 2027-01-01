@@ -27,6 +27,7 @@ import { Tudo } from '../pages/Tudo';
 import { Retorno } from '../pages/Retorno';
 import { DrPage, PersonPage } from '../pages/Drs';
 import { UsDot, UsPage } from '../pages/Us';
+import { Novidades } from '../pages/Novidades';
 import { isDark } from '../core/themes';
 import { ownList } from '../core/kpop';
 import { Doll, faceOf, lastWho, MyDoll, useWho } from '../ui/doll';
@@ -43,7 +44,7 @@ export function App() {
   const wait = <main className="lone"><Doll who={lastWho()} act="walk" size={96} /><p>Abrindo</p></main>;
   if (account.state === 'loading') return wait;
   if (account.state === 'out' || account.state === 'recover') return <Login key={account.state} recover={account.state === 'recover'} stayLocal={stayLocal} />;
-  return <StoreProvider key={account.scope} scope={account.scope} guest={account.guest} wait={wait}><Look /><BrowserRouter><UiProvider><Frame email={account.email} goLogin={goLogin} /><Toasts /></UiProvider></BrowserRouter></StoreProvider>;
+  return <StoreProvider key={account.scope} scope={account.scope} guest={account.guest} wait={wait}><Look /><BrowserRouter><UiProvider><Frame email={account.email} goLogin={goLogin} /><Toasts /><Novidades /></UiProvider></BrowserRouter></StoreProvider>;
 }
 /** Aplica as preferências de conforto na página inteira. */
 function Look() {

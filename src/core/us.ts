@@ -20,13 +20,14 @@ export interface Data {
   /** Projeto dos dois: o alto dele ou uma coisa de dentro. */ head?: Omit<Head, 'name'>; entry?: Partial<Omit<Entry, 'id' | 'title' | 'photo'>>;
   /** Dr dos dois: o alto dela ou uma coisa de dentro. */ dr?: DrHead; bit?: DrBit;
   /** Plano que acontece toda semana, e as vezes que ficaram de fora. */ weekly?: boolean; skips?: string[]; /** Ocasião do desejo. */ occasion?: string;
+  /** Quem mexeu por último, no que os dois podem mudar. */ who?: string;
   /** No perfil: mostrar a foto no lugar do bonequinho. */ pic?: boolean; /** No caminho das metas: onde a pessoa está, sem dizer quais são. */ steps?: number;
   /** Refeição mandada para o feed: o nome dela e o que tinha, sem calorias nem quantidade. */ meal?: { name: string; what?: string };
 }
 export interface UsRow { id: string; kind: UsKind; mine: boolean; data: Data; openAt?: string | null; parent?: string | null; ep?: number | null; total?: number; at: string; updatedAt: string; deleted?: boolean }
 export interface Person { id: string; name: string; symbol: string; groups: string; utts: string }
 export interface Locked { kind: UsKind; openAt?: string | null; parent?: string | null; ep?: number | null }
-export interface UsSnap { state: 'none' | 'off' | 'invited' | 'on'; mine?: boolean; other?: Person | null; quiet?: boolean; items: UsRow[]; locked: Locked[] }
+export interface UsSnap { state: 'none' | 'off' | 'invited' | 'on'; pair?: string; mine?: boolean; other?: Person | null; quiet?: boolean; items: UsRow[]; locked: Locked[] }
 export const EMPTY: UsSnap = { state: 'none', items: [], locked: [] };
 
 /** O que está na fila deste aparelho aparece por cima do que veio do servidor. */
