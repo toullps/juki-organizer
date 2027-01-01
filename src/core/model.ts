@@ -139,6 +139,7 @@ interface NoteText extends Base {
   topicId?: string;
   goalId?: string;
   mediaId?: string;
+  /** A categoria da anotação. O nome do campo vem de quando eram pastas. */
   folder?: string;
   tags?: string;
   image?: string;
@@ -414,6 +415,8 @@ export interface Settings extends Base {
   charm: Charm;
   /** Cor escolhida para cada área na agenda. */
   tones?: Record<string, number>;
+  /** Categorias das anotações, com a cor de cada uma. */
+  noteCats?: { name: string; tone: number }[];
   /** Dias que um desejo novo descansa antes da pergunta. 0 desliga. */
   rest?: number;
   /** Cartões da tela Hoje, na ordem. Sem isto, valem os do começo. */

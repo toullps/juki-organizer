@@ -1,24 +1,20 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import * as A from '../core/actions';
-import { addDays, addMonths, relativeDay, toDay } from '../core/dates';
+import { addDays } from '../core/dates';
 import { fits, starter } from '../core/daily';
 import { isLive, itemsOn, nextItem, nextStep, taskView, type TaskView } from '../core/items';
-import { all, get, type Inbox, type Note, type Rule } from '../core/model';
+import { all, type Rule } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useStore } from '../app/store';
-import { useUi, usePatch } from '../app/ui';
-import { photoOk } from '../core/photo';
+import { useUi } from '../app/ui';
 import { plain } from '../core/search';
-import { AutoText, Button, Card, DateInput, Empty, Field, Icon, Pick, Sheet, useNarrow } from '../ui/kit';
+import { Button, Card, Icon, Pick, useNarrow } from '../ui/kit';
 import { QuickAdd } from './Cartoes';
-import { ImageButton } from '../ui/photos';
 import { Packs } from './Prontas';
 import { EmViagem } from './Viagem';
 import { PageTitle, TaskList } from './parts';
 
-const CONVERT: [A.ConvertTo, string][] = [['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['wish', 'Desejo'], ['media', 'Biblioteca'], ['goal', 'Meta']];
-const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
 
 const VIEWS: [TaskView, string][] = [['today', 'Hoje'], ['tomorrow', 'Amanhã'], ['week', '7 dias'], ['next', 'Próximas'], ['undated', 'Sem data'], ['doing', 'Em andamento'], ['review', 'Para rever'], ['done', 'Feitas'], ['archived', 'Arquivadas']];
 const NOTHING: Record<TaskView, string> = {
@@ -92,72 +88,6 @@ export function Casa() {
       </div>
       {ideas.length > 0 && <details open={!mine.length} className="card"><summary>Ideias de rotina</summary><p className="fine">Toque para adicionar. Dá para mudar tudo depois.</p>
         <ul className="rows">{ideas.map(({ rule, ...r }) => <li key={r.title} className="row"><div className="row-main"><b>{r.title}</b><small>{describeRule(rule)} · {r.minutes} min</small></div><Button onClick={() => store.run((_, c) => [A.newTask(c, r.title, { area: 'Casa', ...r, rule, date: today })], 'Rotina adicionada')}>+</Button></li>)}</ul></details>}
-    </>
-  );
-}
-
-export function Notas() {
-  const db = useDb();
-  const store = useStore();
-  const patch = usePatch();
-  const ui = useUi();
-  const [params] = useSearchParams();
-  const [q, setQ] = useState(params.get('q') ?? '');
-  const [folder, setFolder] = useState<string>();
-  const words = plain(q).split(/\s+/).filter(Boolean);
-  const [wide, setWide] = useState<string>();
-  const [old, setOld] = useState(false);
-  const phone = useNarrow();
-  const [reading, read] = useState<string>();
-  const go = useNavigate();
-  const { today } = useNow();
-  const every = A.notesOf(db), notes = every.filter(A.isOpenNote), closed = every.filter((n) => !A.isOpenNote(n));
-  const folders = [...new Set(notes.map((n) => n.folder).filter((f): f is string => !!f))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const list = notes.filter((n) => (!folder || n.folder === folder) && words.every((w) => plain(`${n.text} ${n.tags ?? ''} ${n.folder ?? ''}`).includes(w)))
-  const change = (n: Note | Inbox, f: Partial<Note>, message?: string) => patch(n.kind, n.id, f as Partial<Note & Inbox>, message);
-  const convert = (n: Note | Inbox, to: A.ConvertTo, name: string) => {
-    const [made] = store.run((d, c) => A.convertNote(d, c, n, to), `Virou ${name.toLowerCase()}`);
-    setWide(undefined);
-    if (to === 'event') ui.event(made.id);
-    if (to === 'media') ui.media(made.id);
-  };
-  const show = (n: Note | Inbox) => {
-    const r = n.convertedTo ? db.get(n.convertedTo) : undefined;
-    if (!r || r.deletedAt) return undefined;
-    if (r.kind === 'task') return () => ui.task(r.id);
-    if (r.kind === 'event') return () => ui.event(r.id);
-    if (r.kind === 'habit') return () => ui.habit(r.id);
-    if (r.kind === 'wish') return () => ui.wish(r.id);
-    if (r.kind === 'media') return () => ui.media(r.id);
-    if (r.kind === 'goal') return () => go(`/metas/${r.id}`);
-    if (r.kind === 'project') return () => go(`/projetos/${r.id}`);
-    return undefined;
-  };
-  const open = phone ? notes.find((n) => n.id === reading) : undefined;
-  const page = (n: Note | Inbox) => <><AutoText multiline aria-label="Anotação" value={n.text} onSave={(text) => change(n, { text })} />
-          {isLink(n.text) && <a href={n.text.trim()} target="_blank" rel="noreferrer">Abrir o link</a>}
-          {photoOk(n.image) && <img className="note-pic" src={n.image} alt="" />}
-          <p className="fine">{[relativeDay(toDay(new Date(n.createdAt)), today), n.folder, n.tags].filter(Boolean).join(' · ')}</p>
-          {n.projectId && get(db, 'project', n.projectId) && <Link to={`/projetos/${n.projectId}`}>{get(db, 'project', n.projectId)!.name}</Link>}
-          {wide === n.id && <div className="stack note-more"><small>Transformar em</small><div className="pick" role="group" aria-label="Transformar em">{CONVERT.map(([to, name]) => <button type="button" key={to} onClick={() => convert(n, to, name)}>{name}</button>)}<button type="button" className="ghost" onClick={() => change(n, { status: 'archived' }, 'Arquivada')}>Arquivar</button></div>
-            <Field label="Pasta">{(x) => <AutoText id={x} list="pastas" value={n.folder ?? ''} onSave={(v) => change(n, { folder: v.trim() || undefined })} />}</Field>
-            <Field label="Etiquetas" hint="Separe por vírgula">{(x) => <AutoText id={x} value={n.tags ?? ''} onSave={(v) => change(n, { tags: v.trim() || undefined })} />}</Field>
-            {n.kind === 'note' && <Field label="Me mostrar de novo" hint={n.showOn ? `Volta em Hoje: ${relativeDay(n.showOn, today)}` : 'Aparece na tela Hoje no dia escolhido'}>{(x) => <div className="when"><Pick label="Quando mostrar" clearable value={n.showOn} options={[[addDays(today, 1), 'Amanhã'], [addDays(today, 7), 'Em uma semana'], [addMonths(today, 1), 'Em um mês']]} onPick={(d) => change(n, { showOn: d }, d ? `Volta ${relativeDay(d, today)}` : undefined)} /><DateInput id={x} min={today} value={n.showOn ?? ''} onPick={(d) => change(n, { showOn: d || undefined })} /></div>}</Field>}
-            <div className="actions"><ImageButton label={n.image ? 'Trocar imagem' : 'Pôr imagem'} onPick={(image) => change(n, { image }, 'Imagem guardada')} />{n.image && <Button kind="text" onClick={() => change(n, { image: undefined }, 'Imagem retirada')}>Tirar imagem</Button>}</div>
-          </div>}
-          <div className="actions quiet"><Button kind="text" aria-expanded={wide === n.id} onClick={() => setWide(wide === n.id ? undefined : n.id)}>Organizar</Button><Button kind="text" aria-pressed={!!n.favorite} onClick={() => change(n, { favorite: !n.favorite })}>{n.favorite ? 'Tirar do topo' : 'Fixar no topo'}</Button><Button kind="text" onClick={() => { read(undefined); store.run((_, c) => A.remove(c, n), 'Anotação apagada'); }}>Apagar</Button></div></>;
-  return (
-    <>
-      <PageTitle icon="nota" title="Anotações"><Button kind="main" className="wide-only" onClick={() => ui.capture()}>+ Anotar</Button></PageTitle>
-      {(notes.length > 5 || q) && <input type="search" aria-label="Buscar anotação" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />}
-      {folders.length > 0 && <Pick className="strip" label="Pastas" clearable value={folder} options={folders.map((f) => [f, f] as const)} onPick={setFolder} />}
-      {!list.length && <Empty icon="nota">{words.length || folder ? 'Nada com essas palavras.' : 'Tudo que você anotar rápido cai aqui. Organizar pode ficar para depois.'}</Empty>}
-      {phone ? <div className="slips-of-paper">{list.map((n) => <button type="button" key={n.id} onClick={() => read(n.id)}>{photoOk(n.image) && <img src={n.image} alt="" />}<span>{n.text || 'Em branco'}</span><small>{n.favorite && <Icon name="favorito" scale={1.4} full />}{[relativeDay(toDay(new Date(n.createdAt)), today), n.folder].filter(Boolean).join(' · ')}</small></button>)}</div>
-        : <div className="columns">{list.map((n) => <Card key={n.id}>{page(n)}</Card>)}</div>}
-      {open && <Sheet title="Anotação" onClose={() => { read(undefined); setWide(undefined); }}>{page(open)}</Sheet>}
-      {closed.length > 0 && <Button kind="text" className="start" onClick={() => setOld(!old)}>{old ? 'Esconder' : 'Ver'} o que já foi organizado</Button>}
-      {old && <ul className="rows card">{closed.map((n) => { const to = show(n); return <li key={n.id} className="row"><div className="row-main"><b className="pre">{n.text}</b><small>{n.status === 'archived' ? 'arquivada' : 'organizada'}</small></div>{to && <Button kind="text" className="mini" onClick={to}>abrir</Button>}<Button kind="text" className="mini" onClick={() => change(n, { status: 'open' }, 'De volta às anotações')}>devolver</Button></li>; })}</ul>}
-      <datalist id="pastas">{folders.map((f) => <option key={f} value={f} />)}</datalist>
     </>
   );
 }
