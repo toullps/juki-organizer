@@ -14,7 +14,8 @@ import { busyNow, overload, suggest, type Suggestion } from '../core/suggest';
 import { phraseOf, safeUrl, setWidget as saveWidget } from '../core/widgets';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
-import { AutoText, Button, Check, Icon, Pick, Ring, useNarrow, type IconName } from '../ui/kit';
+import { AutoText, Button, Check, Icon, Pick, Ring, useNarrow } from '../ui/kit';
+import { lookOf } from '../ui/look-habit';
 import { usePhoto } from '../ui/photos';
 import { Pixel } from '../ui/pixel';
 import { Chooser, Cover } from './Biblioteca';
@@ -43,9 +44,6 @@ function Today({ now }: Props) {
     {overload(db, today) > 0 && now.mode === 'complete' && <p className="fine">Hoje parece cheio. Se quiser, <Link to="/tarefas">mude algo de dia</Link>.</p>}
   </>;
 }
-/** Um desenho pelo nome do cuidado, só para reconhecer de longe. */
-const LOOKS: [RegExp, IconName][] = [[/água|agua|hidrat/i, 'agua'], [/dente|fio dental|boca/i, 'dente'], [/skin|rosto|pele|protetor/i, 'pontos'], [/remédio|remedio|vitamina|comprimido/i, 'remedio'], [/treino|academia|exerc|caminh|along/i, 'treino'], [/dormir|sono|cama|deitar/i, 'sono'], [/ler|leitura|livro|capítulo/i, 'livro'], [/estud/i, 'estudos'], [/casa|louça|arrumar/i, 'casa'], [/cabelo|unha|banho/i, 'laco'], [/escrever|diário/i, 'nota'], [/café|chá|comer|almoç/i, 'xicara']];
-const lookOf = (name: string): IconName => LOOKS.find(([re]) => re.test(name))?.[1] ?? 'cuidado';
 function Care({ w, now }: Props) {
   const db = useDb();
   const ui = useUi();
@@ -60,8 +58,8 @@ function Care({ w, now }: Props) {
       : !shown.length ? <p className="fine">Hoje pode ficar para depois.</p>
         : w.h > 1 ? <HabitWeek list={shown.slice(0, 8)} today={today} />
           : phone ? <ul className="rounds">{shown.slice(0, 8).map((h) => { const { on, amount, tap } = habit(h); return <li key={h.id} className={on ? 'on' : ''}>
-            {h.target ? <button type="button" className="round" aria-label={`Mais ${h.unit ?? ''} em ${h.name}, ${amount} de ${h.target}`} onClick={tap}><Icon name={lookOf(h.name)} scale={2.6} /></button>
-              : <button type="button" className="round" role="checkbox" aria-checked={on} aria-label={`${on ? 'Desmarcar' : 'Marcar'} ${h.name}`} onClick={tap}>{on ? <b aria-hidden="true">✓</b> : <Icon name={lookOf(h.name)} scale={2.6} />}</button>}
+            {h.target ? <button type="button" className="round" aria-label={`Mais ${h.unit ?? ''} em ${h.name}, ${amount} de ${h.target}`} onClick={tap}><Icon name={lookOf(h)} scale={2.6} /></button>
+              : <button type="button" className="round" role="checkbox" aria-checked={on} aria-label={`${on ? 'Desmarcar' : 'Marcar'} ${h.name}`} onClick={tap}>{on ? <b aria-hidden="true">✓</b> : <Icon name={lookOf(h)} scale={2.6} />}</button>}
             <button type="button" className="round-name" onClick={() => ui.habit(h.id)}>{h.name}{h.target && <small>{amount} de {h.target}</small>}</button></li>; })}</ul>
           : <ul className="cares">{shown.slice(0, 8).map((h) => { const { on, amount, tap } = habit(h); return <li key={h.id} className={on ? 'on' : ''}>
             {h.target ? <button type="button" className="check on" aria-label={`Mais ${h.unit ?? ''} em ${h.name}`} onClick={tap}><span aria-hidden="true">+</span></button> : <Check on={on} label={`${on ? 'Desmarcar' : 'Marcar'} ${h.name}`} onClick={tap} />}

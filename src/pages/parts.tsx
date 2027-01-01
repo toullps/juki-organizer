@@ -20,12 +20,12 @@ export function useTaskActions() {
   };
 }
 /** Aparece nas primeiras vezes, até o app saber quanto aquilo costuma levar. */
-export function TimeButton({ of, itemKey, date, name, always }: { of: Timed; itemKey: string; date: Day; name: string; always?: boolean }) {
+export function TimeButton({ of, itemKey, date, name, always, icon }: { of: Timed; itemKey: string; date: Day; name: string; always?: boolean; icon?: boolean }) {
   const store = useStore();
   const { timer } = useSettings();
   if (timer?.of === of.id) return <small className="timing">contando</small>;
   if (timer || (!always && !learning(of))) return null;
-  return <Button kind={always ? 'plain' : 'text'} className={always ? '' : 'mini'} aria-label={`Medir o tempo de ${name}`} onClick={() => store.run((d, c) => startTimer(d, c, of.id, itemKey, date), 'Contando o tempo')}>{always ? 'Medir agora' : 'medir tempo'}</Button>;
+  return <Button kind={always ? 'plain' : 'text'} className={always ? '' : 'mini'} aria-label={`Medir o tempo de ${name}`} onClick={() => store.run((d, c) => startTimer(d, c, of.id, itemKey, date), 'Contando o tempo')} title={icon ? 'medir tempo' : undefined}>{icon ? <Icon name="timer" /> : always ? 'Medir agora' : 'medir tempo'}</Button>;
 }
 /** Cor da etiqueta: sempre a mesma para o mesmo nome. */
 export const tone = (name: string) => `t${[...name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % 5}`;

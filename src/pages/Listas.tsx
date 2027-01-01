@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import * as A from '../core/actions';
 import { addDays, addMonths, relativeDay, toDay } from '../core/dates';
 import { fits, starter } from '../core/daily';
-import { habitDue, habits, isLive, itemsOn, nextItem, nextStep, taskView, tripOn, type TaskView } from '../core/items';
+import { isLive, itemsOn, nextItem, nextStep, taskView, type TaskView } from '../core/items';
 import { all, get, type Inbox, type Note, type Rule } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useStore } from '../app/store';
@@ -15,7 +15,7 @@ import { QuickAdd } from './Cartoes';
 import { ImageButton } from '../ui/photos';
 import { Packs } from './Prontas';
 import { EmViagem } from './Viagem';
-import { HabitRow, PageTitle, TaskList } from './parts';
+import { PageTitle, TaskList } from './parts';
 
 const CONVERT: [A.ConvertTo, string][] = [['task', 'Tarefa'], ['event', 'Compromisso'], ['habit', 'Hábito'], ['project', 'Projeto'], ['wish', 'Desejo'], ['media', 'Biblioteca'], ['goal', 'Meta']];
 const isLink = (s: string) => /^https?:\/\/\S+$/i.test(s.trim());
@@ -92,27 +92,6 @@ export function Casa() {
       </div>
       {ideas.length > 0 && <details open={!mine.length} className="card"><summary>Ideias de rotina</summary><p className="fine">Toque para adicionar. Dá para mudar tudo depois.</p>
         <ul className="rows">{ideas.map(({ rule, ...r }) => <li key={r.title} className="row"><div className="row-main"><b>{r.title}</b><small>{describeRule(rule)} · {r.minutes} min</small></div><Button onClick={() => store.run((_, c) => [A.newTask(c, r.title, { area: 'Casa', ...r, rule, date: today })], 'Rotina adicionada')}>+</Button></li>)}</ul></details>}
-    </>
-  );
-}
-
-export function Habitos() {
-  const db = useDb();
-  const ui = useUi();
-  const { today } = useNow();
-  const list = habits(db);
-  const trip = tripOn(db, today);
-  const now = list.filter((h) => habitDue(h, today) && !trip);
-  const rest = list.filter((h) => !habitDue(h, today) || trip);
-  const groups = [...new Set(now.map((h) => h.routine ?? ''))].sort();
-  return (
-    <>
-      <PageTitle icon="habitos" title="Cuidados e hábitos"><Button kind="main" className="wide-only" onClick={() => ui.capture({ to: 'habit' })}>+ Hábito</Button></PageTitle>
-      <EmViagem />
-      {!list.length && <Empty icon="habitos">Comece com um só. Cada hábito pode ter uma versão mínima, que conta igual.</Empty>}
-      <div className="columns">{groups.map((g) => <Card key={g} title={g || 'Hoje'}><ul className="rows">{now.filter((h) => (h.routine ?? '') === g).map((h) => <HabitRow key={h.id} habit={h} date={today} />)}</ul></Card>)}
-        {rest.length > 0 && <Card title="Outros dias e pausas"><ul className="rows">{rest.map((h) => <li key={h.id} className="row"><button type="button" className="row-main" onClick={() => ui.habit(h.id)}><b>{h.name}</b><small>{h.paused ? 'em pausa' : describeRule(h.rule)}</small></button></li>)}</ul></Card>}
-      </div>
     </>
   );
 }
