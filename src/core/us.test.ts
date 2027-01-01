@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as A from './actions';
 import type { Db, Rec } from './model';
-import { blend, fuse, heardOf, lastOf, weekOf } from './listens';
+import { blend, catchUp, fuse, heardOf, lastOf, latest, slim } from './listens';
 import { reportOf, together, type Listen } from './listens';
 import * as U from './us';
 
@@ -121,9 +121,26 @@ describe('Ouvindo no us', () => {
     expect(heardOf({ listened_at: 1, track_metadata: { ...t, additional_info: { origin_url: 'https://open.spotify.com/track/abc' }, mbid_mapping: { caa_id: 5, caa_release_mbid: id } } }, 'x')).toEqual({ title: 'Faixa', artist: 'A', link: 'https://open.spotify.com/track/abc', cover: `https://coverartarchive.org/release/${id}/5-250.jpg`, now: undefined, at: '1970-01-01T00:00:01.000Z' });
     expect(heardOf({ track_metadata: { ...t, additional_info: { origin_url: 'javascript:alert(1)' }, mbid_mapping: null } }, 'x', true)).toMatchObject({ link: 'https://listenbrainz.org/user/x/', now: true, cover: undefined });
   });
-  it('mais ouvidos contam só os últimos 7 dias', () => {
-    const at = (d: number, artist_name: string) => ({ listened_at: d * 86400, track_metadata: { track_name: 't', artist_name } });
-    expect(weekOf([at(99, 'A'), at(98, 'B'), at(98, 'B'), at(80, 'C')], 100 * 86_400_000)).toEqual(['B', 'A']);
+  it('o que fica guardado é leve e dá a mesma música', () => {
+    const l: Listen = { listened_at: 9, track_metadata: { track_name: 'Faixa', artist_name: 'A', release_name: 'D', additional_info: { spotify_id: 'https://open.spotify.com/track/abc', duration_ms: 5 }, mbid_mapping: { caa_id: 5, caa_release_mbid: 'e96c2e7b-94fd-4fbe-9c44-1a27d8664825' } } };
+    expect(heardOf(slim(l), 'x')).toEqual(heardOf(l, 'x')); expect(JSON.stringify(slim(l))).not.toContain('duration');
+  });
+  it('com histórico guardado, pede só o que é novo', async () => {
+    const t = Math.floor(Date.now() / 1000), l = (ago: number, track_name: string): Listen => ({ listened_at: t - ago * 86_400, track_metadata: { track_name, artist_name: 'A' } });
+    const asked: string[] = [], answer = (list: Listen[]) => vi.stubGlobal('fetch', async (u: string) => { asked.push(u); return new Response(JSON.stringify({ payload: { listens: list } })); });
+    const names = (x: Listen[]) => x.map((i) => i.track_metadata!.track_name);
+    answer([l(1, 'B'), l(5, 'A')]);
+    const first = await catchUp('x', 35);
+    expect(asked[0]).toContain('max_ts'); expect(names(first.list)).toEqual(['B', 'A']);
+    answer([l(0, 'C'), l(1, 'B')]);
+    const next = await catchUp('x', 2, first);
+    expect(asked[1]).toContain(`min_ts=${t - 3 * 86_400}`); expect(names(next.list)).toEqual(['C', 'B', 'A']); expect(next.days).toBe(35);
+    await catchUp('x', 60, next); expect(asked[2]).toContain('max_ts');
+    vi.unstubAllGlobals();
+  });
+  it('mostra as últimas com o que já chegou, sem esperar o resto', () => {
+    const p = { mine: true, at: '2027-01-10T10:00:00.000Z', title: 'Um', artist: 'A', album: '', link: '' };
+    expect(latest([], [p], [], 'x', 'x').map((h) => h.title)).toEqual(['Um']);
   });
 });
 

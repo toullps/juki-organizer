@@ -1,34 +1,20 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { hear, profileOf, type Heard, type Listener } from '../core/listens';
+import { profileOf, type Heard } from '../core/listens';
 import { LASTFM, LISTENBRAINZ, of, profileName, profiles, shownAt, weeklyId, weekOf, weeksWith, type UsRow } from '../core/us';
 import { shortDay, weekStart } from '../core/dates';
-import { useNow, useStore } from '../app/store';
-import { playsOf, useUs } from '../app/us';
-import { Button, Field, Sheet } from '../ui/kit';
+import { useHearing, type Hearing } from '../app/ouvido';
+import { useNow, useSettings, useStore } from '../app/store';
+import { useUs } from '../app/us';
+import { Button, Field, Icon, Sheet } from '../ui/kit';
 import { Capa } from './Capa';
-import { CardView, Keep, MusicPicker, songCard } from './Mandar';
-import { Relatorio } from './Relatorio';
+import { CardView, Keep, MusicPicker, songCard, type Song } from './Mandar';
+import { Painel } from './Relatorio';
 import { Face, useMe, useWhen } from './Us';
 
 const Out = ({ href, children }: { href: string; children: string }) => <a href={href} target="_blank" rel="noreferrer noopener">{children}</a>;
 
-/** Atualiza enquanto a página está aberta. */
-function useHeard(mine: boolean, user?: string, lastfm?: string): Listener | undefined {
-  const [p, set] = useState<Listener>();
-  useEffect(() => {
-    if (!user && !lastfm) return;
-    let on = true;
-    // Uma falha passageira não apaga o que já estava na tela.
-    const load = () => { if (!document.hidden) void hear(user, lastfm, playsOf(2).then((l) => l.filter((x) => x.mine === mine).slice(0, 8))).then((x) => on && set((old) => (x.error === 'busy' && old?.tracks.length ? old : x))); };
-    load();
-    const t = window.setInterval(load, 60_000);
-    document.addEventListener('visibilitychange', load);
-    return () => { on = false; window.clearInterval(t); document.removeEventListener('visibilitychange', load); };
-  }, [mine, user, lastfm]);
-  return p;
-}
-const why = (linked: boolean, p: Listener | undefined) => (!linked ? 'As músicas ainda não estão ligadas.' : !p ? 'Procurando…' : p.error === 'missing' ? 'Não achei este nome no ListenBrainz.' : p.error ? 'O serviço de música não respondeu agora.' : 'Nenhuma música chegou ainda.');
+const why = (linked: boolean, p: Hearing) => (!linked ? 'As músicas ainda não estão ligadas.' : p.waiting ? 'Procurando…' : p.error === 'missing' ? 'Não achei este nome no ListenBrainz.' : p.error ? 'O serviço de música não respondeu agora.' : 'Nenhuma música chegou ainda.');
 const Disc = ({ t }: { t: Heard }) => <Capa cover={t.cover} want={{ kind: 'song', title: t.title, artist: t.artist }} />;
 const Now = () => <span className="us-bars"><i /><i /><i /><span className="sr">tocando agora</span></span>;
 
@@ -42,24 +28,40 @@ export function Listening() {
 }
 function Song({ mine, user, lastfm }: { mine: boolean; user?: string; lastfm?: string }) {
   const when = useWhen();
-  const p = useHeard(mine, user, lastfm), t = p?.tracks[0];
+  const p = useHearing(mine, user, lastfm, 2), t = p.tracks[0];
   return <div className="us-song"><Face mine={mine} />{t ? <><Disc t={t} /><div><b><Out href={t.link}>{t.title}</Out></b><span>{t.artist}</span></div>{t.now ? <Now /> : t.at && <small>{when(t.at).replace(/^hoje, /, '')}</small>}</> : <p className="fine">{why(!!(user || lastfm), p)}</p>}</div>;
 }
 
-/** Página Músicas: as últimas de cada um e as que foram mandadas no feed. */
-export function Musicas() {
-  const { items, name, quiet } = useUs();
+/** Página Músicas: um painel com o que os dois ouvem, a música da semana e as que foram mandadas no feed. */
+export function Musicas({ nav }: { nav: ReactNode }) {
+  const { items, name, quiet, us } = useUs();
+  const store = useStore();
+  const s = useSettings();
   const lb = profiles(items, LISTENBRAINZ), fm = profiles(items, LASTFM);
   const [edit, setEdit] = useState(false);
+  const [find, setFind] = useState(false);
   const sent = quiet ? [] : of(items, 'post').filter((p) => p.data.card?.type === 'music' && shownAt(p) <= new Date().toISOString()).sort((a, b) => shownAt(b).localeCompare(shownAt(a))).slice(0, 24);
+  const post = (song: Song) => { const row = us.put('post', { card: songCard(song) }); store.say('Foi para o feed', () => { us.remove(row); store.dismiss(); }); };
+  const any = !!(lb.mine || lb.theirs || fm.mine || fm.theirs);
   return <>
-    <div className="actions"><Button onClick={() => setEdit(true)}>{lb.mine || fm.mine ? 'Mudar os perfis' : 'Ligar as suas'}</Button></div>
+    <header className="mu-top"><h1>Olá{s.name ? <>, <em>{s.name}!</em></> : '!'}</h1>
+      <button type="button" className="mu-find" onClick={() => setFind(true)}><Icon name="busca" />Mandar uma música para {name}</button>
+      <button type="button" className="icon-btn" aria-label="Mudar os perfis" title="Mudar os perfis" onClick={() => setEdit(true)}><Icon name="ajustes" /></button></header>
+    {nav}
+    {!quiet && !fm.mine && !lb.mine && <div className="actions"><Button kind="main" onClick={() => setEdit(true)}>Ligar as suas músicas</Button></div>}
+    {!quiet && any && <Painel key={`${lb.mine}${fm.mine}${lb.theirs}${fm.theirs}`} lbMine={lb.mine} lbTheirs={lb.theirs} fmMine={fm.mine} fmTheirs={fm.theirs} post={post} />}
     {!quiet && <SongWeek />}
-    {!quiet && <div className="us-both"><Listens key={`m${lb.mine}${fm.mine}`} who="Você" mine user={lb.mine} lastfm={fm.mine} /><Listens key={`t${lb.theirs}${fm.theirs}`} who={name} mine={false} user={lb.theirs} lastfm={fm.theirs} /></div>}
-    {!quiet && (lb.mine || lb.theirs || fm.mine || fm.theirs) && <Relatorio mine={lb.mine} theirs={lb.theirs} fmMine={fm.mine} fmTheirs={fm.theirs} />}
     <section><h2 className="part">Mandadas no feed</h2>{sent.length ? <ul className="us-grid">{sent.map((p) => <li key={p.id}><CardView card={p.data.card!} photo={p.data.photo}><small className="us-from"><Face mine={p.mine} />{p.data.text?.slice(0, 80)}</small></CardView></li>)}</ul> : <p className="fine">As músicas e álbuns que vocês mandarem ficam aqui.</p>}</section>
     {edit && <ProfilesSheet onClose={() => setEdit(false)} />}
+    {find && <MusicPicker onClose={() => setFind(false)} onPick={(x) => { post(x); setFind(false); }} />}
   </>;
+}
+/** A faixa do que cada um está ouvindo, ou ouviu por último. */
+export function Agora({ sides, post }: { sides: { mine: boolean; who: string; on: boolean; h: Hearing }[]; post: (s: Song) => void }) {
+  const when = useWhen();
+  return <section className="mu-now" aria-label="Ouvindo agora">{sides.map(({ mine, who, on, h }) => { const t = h.tracks[0]; return <div key={who} className="us-song">
+    {t ? <><Disc t={t} /><div><small>{who}{t.now ? ', agora' : t.at && `, ${when(t.at).replace(/^hoje, /, '')}`}</small><b><Out href={t.link}>{t.title}</Out></b><span>{t.artist}</span></div>{t.now && <Now />}{mine && <button type="button" className="icon-btn" aria-label={`Mandar ${t.title} no feed`} title="Mandar no feed" onClick={() => post({ type: 'track', title: t.title, artist: t.artist, link: t.link })}><Icon name="desejo" /></button>}</>
+      : <><Face mine={mine} /><p className="fine">{who}: {why(on, h).toLowerCase()}</p></>}</div>; })}</section>;
 }
 /** Cada um escolhe uma música por semana. As anteriores viram a lista dos dois. */
 function SongWeek() {
@@ -75,14 +77,13 @@ function SongWeek() {
     {open && <MusicPicker onClose={() => set(false)} onPick={(s) => { us.put('item', { list: 'song', title: s.title, card: songCard(s) }, {}, weeklyId('song', week, me)); set(false); }} />}
   </section>;
 }
-function Listens({ who, mine, user, lastfm }: { who: string; mine: boolean; user?: string; lastfm?: string }) {
+/** As últimas cinco de um dos dois. */
+export function Listens({ who, mine, user, lastfm, h: p }: { who: string; mine: boolean; user?: string; lastfm?: string; h: Hearing }) {
   const when = useWhen();
-  const p = useHeard(mine, user, lastfm);
   return <section className="card us-hear">
     <header><Face mine={mine} /><h3>{who}</h3><small>{lastfm && <Out href={`https://www.last.fm/user/${lastfm}`}>Last.fm</Out>}{lastfm && user && ' · '}{user && <Out href={profileOf(user)}>ListenBrainz</Out>}</small></header>
-    {!p?.tracks.length ? <p className="fine">{why(!!(user || lastfm), p)}</p>
-      : <><ul>{p.tracks.map((t, i) => <li key={`${t.link}${i}`} className="us-song"><Disc t={t} /><div><b><Out href={t.link}>{t.title}</Out></b><span>{t.artist}</span></div>{t.now ? <Now /> : t.at && <small>{when(t.at).replace(/^hoje, /, '')}</small>}</li>)}</ul>
-        {p.top.length > 0 && <p className="fine">Na semana: {p.top.join(', ')}</p>}</>}
+    {!p.tracks.length ? <p className="fine">{why(!!(user || lastfm), p)}</p>
+      : <ul>{p.tracks.map((t, i) => <li key={`${t.link}${i}`} className="us-song"><Disc t={t} /><div><b><Out href={t.link}>{t.title}</Out></b><span>{t.artist}</span></div>{t.now ? <Now /> : t.at && <small>{when(t.at).replace(/^hoje, /, '')}</small>}</li>)}</ul>}
   </section>;
 }
 function ProfilesSheet({ onClose }: { onClose: () => void }) {

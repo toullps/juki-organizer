@@ -13,4 +13,8 @@ it('capa: nomes em outro alfabeto, álbum e artista', () => {
   expect(pickCover({ kind: 'song', title: 'Soul', artist: '소녀시대' }, [f('track', 'Soul', "Girls' Generation", 'a')])).toBe('a');
   expect(pickCover({ kind: 'album', title: 'Lua', artist: 'Lia & Nico' }, [f('track', 'Lua', 'Lia', 'faixa'), f('album', 'Lua', 'Lia', 'disco')])).toBe('disco');
   expect(pickCover({ kind: 'artist', title: '', artist: 'LIA' }, [f('track', 'x', 'Nico', 'n'), f('album', 'y', 'Lia', 'l')])).toBe('l');
+  const a = (name: string) => f('artist', name, name, `${name}.foto`);
+  expect(pickCover({ kind: 'artist', title: '', artist: 'LIA' }, [a('Liam'), a('Lia')])).toBe('Lia.foto');
+  expect(pickCover({ kind: 'artist', title: '', artist: 'LIA' }, [a('Liam')])).toBeUndefined();
+  expect(pickCover({ kind: 'artist', title: '', artist: '소녀시대' }, [a("Girls' Generation")])).toBe("Girls' Generation.foto");
 });

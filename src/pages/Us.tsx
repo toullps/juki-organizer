@@ -26,9 +26,10 @@ export function UsPage() {
   const { part = '' } = useParams();
   const [sheet, setSheet] = useState(false);
   if (u.state !== 'on') return <><PageTitle icon="us" title="us" /><Door /></>;
-  const page = US_PAGES.find((p) => p.path === `/us/${part}`), body = part === 'planos' ? <Planos /> : part === 'musicas' ? <Musicas /> : part === 'listas' ? <Listas /> : part === 'desejos' ? <Desejos /> : null;
+  const page = US_PAGES.find((p) => p.path === `/us/${part}`), body = part === 'planos' ? <Planos />  : part === 'listas' ? <Listas /> : part === 'desejos' ? <Desejos /> : null;
   const sub = <nav className="us-nav" aria-label="Partes do us">{US_PAGES.map((p) => <NavLink key={p.path} to={p.path} end>{p.name}{p.path === '/us/planos' && <UsDot at="planos" />}</NavLink>)}</nav>;
   const offline = u.offline && <p className="fine">Sem conexão. O que você escrever sobe depois.</p>;
+  if (part === 'musicas') return <Musicas nav={<>{sub}{offline}</>} />;
   if (page && body) return <><PageTitle icon={page.icon} title={page.name} />{sub}{offline}{body}</>;
   return <><Profile onLimits={() => setSheet(true)} />{sub}{offline}<Feed />{sheet && <Limits onClose={() => setSheet(false)} />}</>;
 }

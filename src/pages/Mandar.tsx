@@ -10,7 +10,7 @@ import { cloud } from '../data/cloud';
 import { Button, Field, Icon, Sheet, Toggle, type IconName } from '../ui/kit';
 import { shrink } from '../ui/photos';
 
-export interface Song { type: 'track' | 'album'; title: string; artist: string; image?: string; link: string }
+export interface Song { type: 'track' | 'album' | 'artist'; title: string; artist: string; image?: string; link: string }
 const ICON: Record<UsCard['type'], IconName> = { media: 'biblioteca', wish: 'desejo', event: 'agenda', kpop: 'musica', music: 'musica', win: 'pontos' };
 const NAMES: Record<UsCard['type'], string> = { media: 'Da biblioteca', wish: 'Um desejo', event: 'Compromisso', kpop: 'K-pop', music: 'Música', win: 'Conquista' };
 /** Capa de fora do app: só a do Spotify. */
@@ -78,9 +78,9 @@ export function Keep({ id, card, photo }: { id: string; card: UsCard; photo?: st
 }
 
 export const songCard = (s: Song): UsCard => ({ type: 'music', title: s.title, sub: [s.type === 'album' ? 'Álbum' : 'Música', s.artist].filter(Boolean).join(' · '), link: s.link || undefined, cover: s.image, copy: { shelf: 'music', creator: s.artist || undefined, format: s.type === 'album' ? 'Álbum' : 'Música', link: s.link || undefined } });
-export async function findSongs(q: string): Promise<Song[]> {
+export async function findSongs(q: string, only?: 'artist'): Promise<Song[]> {
   const token = (await cloud?.auth.getSession())?.data.session?.access_token;
-  const r = await fetch(`/api/musica?q=${encodeURIComponent(q)}`, { headers: { Authorization: `Bearer ${token ?? ''}` }, signal: AbortSignal.timeout(20_000) });
+  const r = await fetch(`/api/musica?q=${encodeURIComponent(q)}${only ? `&de=${only}` : ''}`, { headers: { Authorization: `Bearer ${token ?? ''}` }, signal: AbortSignal.timeout(20_000) });
   if (!r.ok || !/json/.test(r.headers.get('content-type') ?? '')) throw new Error('busca');
   return ((await r.json()) as { songs: Song[] }).songs;
 }
