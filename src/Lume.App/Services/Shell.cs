@@ -98,7 +98,23 @@ public sealed class Shell : IDisposable
         _ = Media.StartAsync();
         if (Settings.ChatAlerts) _ = Alerts.StartAsync(ask: false);
         _ = Juki.SyncAsync();
+        StartLive();
         if (_settingsFile.Recovered) _tray.Notify("As preferências estavam danificadas. Carreguei a última cópia íntegra.");
+    }
+
+    // ---------- Juki em tempo real ----------
+    private readonly CancellationTokenSource _liveStop = new();
+    private JukiLive? _live;
+    public bool JukiLiveOn => _live?.Subscribed == true;
+
+    private void StartLive()
+    {
+        var url = new Uri(Branding.JukiUrl.Replace("https://", "wss://") + "/realtime/v1/websocket?vsn=1.0.0&apikey=" + Branding.JukiKey);
+        _live = new JukiLive(url, Juki.SessionAsync, () => _app.Dispatcher.InvokeAsync(() => Juki.SyncAsync()).Task.Unwrap());
+        // com o aviso ligado, a conferência periódica vira só uma rede de segurança
+        _live.StateChanged += () => OnUi(() => { _sync.Interval = JukiLiveOn ? TimeSpan.FromMinutes(5) : TimeSpan.FromSeconds(60); SettingsChanged?.Invoke(); });
+        var live = _live;
+        _ = Task.Run(() => live.RunAsync(_liveStop.Token));
     }
 
     // ---------- janelas ----------
@@ -231,7 +247,6 @@ public sealed class Shell : IDisposable
     private void CheckFullscreen()
     {
         var full = Native.ForegroundIsFullscreen();
-        SyncTaskbar(); // o Explorer pode mostrar a barra de novo
         foreach (var (id, w) in _windows)
         {
             if (!w.AlwaysOnTop || !ShouldShow(id)) continue;
@@ -479,9 +494,16 @@ public sealed class Shell : IDisposable
     private void SyncTaskbar()
     {
         if (!_capturing && Settings.HideTaskbar && _windows.ContainsKey(AppSettings.Dock) && ShouldShow(AppSettings.Dock))
+        {
             Taskbar.Hide(App.DataFolder);
-        else Taskbar.Restore(App.DataFolder);
+            // o Explorer mostra a barra de novo logo depois de mudar o modo; repete só enquanto ela deve sumir
+            if (!_keepHidden.IsEnabled) { _keepHidden.Tick -= KeepHidden; _keepHidden.Tick += KeepHidden; _keepHidden.Start(); }
+        }
+        else { _keepHidden.Stop(); Taskbar.Restore(App.DataFolder); }
     }
+
+    private readonly DispatcherTimer _keepHidden = new() { Interval = TimeSpan.FromMilliseconds(500) };
+    private void KeepHidden(object? sender, EventArgs e) => SyncTaskbar();
 
     private bool _capturing;
 
@@ -533,6 +555,7 @@ public sealed class Shell : IDisposable
             _panel.Closing += OnPanelClosing;
         }
         _panel.Go(section ?? Settings.LastSection);
+        if (!_capturing) _ = Juki.SyncAsync();
         _panel.Show();
         if (_panel.WindowState == WindowState.Minimized) _panel.WindowState = WindowState.Normal;
         _panel.Activate();
@@ -630,8 +653,9 @@ public sealed class Shell : IDisposable
 
     public void Dispose()
     {
+        _liveStop.Cancel();
         _tick.Stop(); _sync.Stop(); _fullscreen.Stop();
-        Taskbar.Restore(App.DataFolder);
+        _keepHidden.Stop(); Taskbar.Restore(App.DataFolder);
         SystemEvents.DisplaySettingsChanged -= OnDisplays;
         SystemEvents.PowerModeChanged -= OnPower;
         SystemEvents.TimeChanged -= OnTimeChanged;

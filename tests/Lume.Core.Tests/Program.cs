@@ -239,6 +239,78 @@ Test("Juki: servidor sem a tabela mostra erro e não perde a fila", () =>
     Eq(1, store.Pending().Count);
 });
 
+Test("Juki: edição no site no meio do envio não faz a mudança do Lume se perder", () =>
+{
+    var (store, fake, juki, svc) = Connected(Task_("s1", "Do site"));
+    fake.BeforePush = () =>
+    {
+        var other = fake.Data("s1");
+        other["title"] = "Renomeada no celular";
+        other["updatedAt"] = "2099-01-01T00:00:00.000Z"; // mais nova que a do Lume: o servidor recusa a do Lume
+        fake.Put(other);
+    };
+    svc.SetDone(svc.All().Single(), true);
+    juki.SyncAsync().Wait();
+    Eq("done", fake.Data("s1")["status"]!.GetValue<string>());
+    Eq("Renomeada no celular", fake.Data("s1")["title"]!.GetValue<string>());
+    Eq(0, store.Pending().Count);
+    Eq(true, svc.All().Single().Done);
+});
+
+Test("tempo real: atualiza ao assinar e a cada aviso, e reconecta se cair", () =>
+{
+    var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+    probe.Start();
+    var port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+    probe.Stop();
+    using var server = new HttpListener();
+    server.Prefixes.Add($"http://127.0.0.1:{port}/");
+    server.Start();
+    var updates = 0;
+    var joins = new List<JsonObject>();
+    using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    var live = new JukiLive(new Uri($"ws://127.0.0.1:{port}/"), _ => Task.FromResult<(string, string)?>(("tok", "u1")),
+        () => { Interlocked.Increment(ref updates); return Task.CompletedTask; }, TimeSpan.FromMilliseconds(100));
+    var running = live.RunAsync(stop.Token);
+
+    async Task<System.Net.WebSockets.WebSocket> Accept()
+    {
+        var context = await server.GetContextAsync().WaitAsync(stop.Token);
+        var ws = (await context.AcceptWebSocketAsync(null)).WebSocket;
+        var buffer = new byte[8192];
+        var read = await ws.ReceiveAsync(buffer, stop.Token);
+        joins.Add(Obj(Encoding.UTF8.GetString(buffer, 0, read.Count)));
+        return ws;
+    }
+    Task Send(System.Net.WebSockets.WebSocket ws, string json) =>
+        ws.SendAsync(Encoding.UTF8.GetBytes(json), System.Net.WebSockets.WebSocketMessageType.Text, true, stop.Token);
+    async Task Until(Func<bool> ok) { while (!ok()) await Task.Delay(20, stop.Token); }
+
+    Task.Run(async () =>
+    {
+        var first = await Accept();
+        await Send(first, """{"topic":"realtime:lume","event":"system","payload":{"status":"ok","extension":"postgres_changes"},"ref":null}""");
+        await Until(() => updates == 1 && live.Subscribed);
+        await Send(first, """{"topic":"realtime:lume","event":"postgres_changes","payload":{"data":{"type":"UPDATE"}},"ref":null}""");
+        await Until(() => updates == 2);
+        await first.CloseOutputAsync(System.Net.WebSockets.WebSocketCloseStatus.EndpointUnavailable, "queda", stop.Token); // o servidor derruba
+        var second = await Accept();
+        await Send(second, """{"topic":"realtime:lume","event":"system","payload":{"status":"ok","extension":"postgres_changes"},"ref":null}""");
+        await Until(() => updates == 3);
+        await Send(second, """{"topic":"realtime:lume","event":"system","payload":{"status":"error","extension":"postgres_changes"},"ref":null}""");
+        await Until(() => !live.Subscribed);
+    }).ContinueWith(t => { if (!t.IsCompletedSuccessfully) throw new Exception($"parou com {joins.Count} conexões, {updates} atualizações, assinado={live.Subscribed}, cliente={running.Status}: {t.Exception?.InnerException?.Message}"); }).GetAwaiter().GetResult();
+
+    Eq("phx_join", joins[0]["event"]!.GetValue<string>());
+    Eq("tok", joins[0]["payload"]!["access_token"]!.GetValue<string>());
+    var filter = joins[0]["payload"]!["config"]!["postgres_changes"]![0]!;
+    Eq("records", filter["table"]!.GetValue<string>());
+    Eq("user_id=eq.u1", filter["filter"]!.GetValue<string>());
+    Eq(2, joins.Count);
+    stop.Cancel();
+    running.Wait(3000);
+});
+
 Test("temas: texto legível em todos os looks, claro e escuro", () =>
 {
     Eq("rosa,perola,baunilha,lavanda,ceu,jardim,lago", string.Join(",", Looks.All.Select(l => l.Id)));
@@ -398,6 +470,8 @@ sealed class FakeJuki : HttpMessageHandler
     public int Writes, LastPush;
     public long LastSince;
     public bool Offline, Broken;
+    /// <summary>Simula outro aparelho gravando entre a leitura e a escrita do Lume.</summary>
+    public Action? BeforePush;
 
     public void Put(JsonObject record) => _rows[record["id"]!.GetValue<string>()] = (++_rev, (JsonObject)record.DeepClone());
     public JsonObject Data(string id) => (JsonObject)_rows[id].Data.DeepClone();
@@ -420,6 +494,7 @@ sealed class FakeJuki : HttpMessageHandler
         }
         var items = JsonNode.Parse(await req.Content!.ReadAsStringAsync(ct))!["items"]!.AsArray();
         LastPush = items.Count;
+        var other = BeforePush; BeforePush = null; other?.Invoke();
         foreach (var item in items)
         {
             var data = (JsonObject)item!["data"]!;
