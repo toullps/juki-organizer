@@ -39,7 +39,7 @@ export function usEntries(items: UsRow[]): Entry[] {
     else if (r.kind === 'plan' && !d.off) add(r, 'plano', d.title, d.note ?? '', '/us/planos');
     else if (r.kind === 'wish') add(r, 'desejo', d.title, d.note ?? '', '/us/desejos');
     else if (r.kind === 'item' && d.list === 'song') add(r, 'música da semana', d.title, d.card?.sub ?? '', '/us/musicas');
-    else if (r.kind === 'item' && d.list === DR) add(r, r.parent ? 'nas drs' : 'dr', d.title, `${d.bit?.note ?? ''} ${d.bit?.role ?? ''} ${d.bit?.group ?? ''} ${d.dr?.world ?? ''}`, `/us/drs/${r.parent ?? r.id}${r.parent ? `?ver=${r.id}` : ''}`);
+    else if (r.kind === 'item' && d.list === DR) add(r, r.parent ? 'nas drs' : 'dr', d.title, `${d.bit?.note ?? ''} ${d.bit?.role ?? ''} ${d.bit?.group ?? ''} ${d.bit?.quote ?? ''} ${d.bit?.past ?? ''} ${d.bit?.facts?.flat().join(' ') ?? ''} ${d.dr?.world ?? ''}`, `/us/drs/${r.parent ?? r.id}${!r.parent ? '' : d.bit?.block === 'who' ? `/${r.id}` : `?ver=${r.id}`}`);
     else if (r.kind === 'item' && d.list && !['ask', 'face', 'walk', LASTFM, LISTENBRAINZ].includes(d.list)) add(r, 'lista', d.title, d.list, '/us/listas');
   }
   return out;
