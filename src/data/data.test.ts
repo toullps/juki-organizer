@@ -49,6 +49,15 @@ describe('persistência e sincronização', () => {
     expect((a.db.get('1') as Task).title).toBe('do iPad');
     expect((b.db.get('1') as Task).title).toBe('do iPad');
   });
+  it('a arrumação do celular e a do computador não se apagam', async () => {
+    const cloud = fakeCloud(), pc = await device('pc'), cel = await device('cel');
+    const set = (base: Rec | undefined, at: string, patch: object) => ({ ...base, id: 'settings', kind: 'settings', createdAt: 'x', updatedAt: `2027-01-01T${at}:00.000Z`, ...patch }) as Rec;
+    await pc.write(set(undefined, '09:00', { name: 'Ana' })); await pc.sync(cloud); await cel.sync(cloud);
+    await pc.write(set(pc.db.get('settings'), '10:00', { home: [1], homeAt: '10' }));
+    await cel.write(set(cel.db.get('settings'), '10:01', { phoneHome: [2], phoneHomeAt: '11' }));
+    for (const d of [pc, cel, pc, pc, cel]) await d.sync(cloud);
+    for (const d of [pc, cel]) { expect(d.db.get('settings')).toMatchObject({ name: 'Ana', home: [1], phoneHome: [2] }); expect(await d.local.pending()).toHaveLength(0); }
+  });
   it('sem internet nada se perde: envia quando voltar', async () => {
     const cloud = fakeCloud(), a = await device('offline');
     await a.write(task('1', 'guardada', '2027-01-01'));

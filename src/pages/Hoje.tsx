@@ -38,8 +38,9 @@ export function Hoje() {
   const total = list.length + care.length;
   const did = list.filter((i) => i.done).length + care.filter((h) => habitCounts(logOf(db, h.id, today))).length;
   const start = () => {
-    // Guarda a ordem que está na tela, para nada pular de lugar ao começar.
-    if (!(phone ? s.phoneHome : s.home)) store.run((d, c) => W.saveHome(d, c, W.homeOf(s, phone), phone));
+    // Guarda os lugares que estão na tela, para nada pular ao começar.
+    const list = W.shownIn(W.homeOf(s, phone), 'complete', s);
+    if (!(phone ? s.phoneHome : s.home) || list.some((w) => w.x === undefined)) store.run((d, c) => W.placeWidgets(d, c, W.pack(list, W.colsOf(phone)), phone));
     edit(true);
   };
   return (
