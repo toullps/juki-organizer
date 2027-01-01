@@ -1,44 +1,31 @@
 import type { DoodleId, PlateId, SceneId } from '../core/plate';
 
 /** Desenhos da alimentação em texto SVG, para servirem na tela e também na imagem que vai para o us. Tudo em folhas de 100 por 100; as comidinhas, em 32 por 32. */
-interface Pal { a: string; b: string; c: string; w: string; in: string; leaf: string; y: string; sky: string; lil: string; ink: string; glow: string }
-export const ROSE: Pal = { a: '#fdeef2', b: '#f6cbd7', c: '#e79bb0', w: '#ffffff', in: '#fff7f9', leaf: '#b3d6b6', y: '#f9e3a8', sky: '#d9eaf6', lil: '#e6dcf5', ink: '#6b4450', glow: '#ffffff' };
-export const GOTH: Pal = { a: '#1f1617', b: '#4b1a21', c: '#b32c39', w: '#2b2223', in: '#171213', leaf: '#76826a', y: '#cbb894', sky: '#2c3036', lil: '#392a40', ink: '#eee2dd', glow: '#eee2dd' };
+interface Pal { rosa: string; azul: string; lilas: string; creme: string; mark: string; w: string; rim: string; ink: string; glow: string }
+export const ROSE: Pal = { rosa: '#fbe9ee', azul: '#e6f0f8', lilas: '#eeebf8', creme: '#fbf4e6', mark: '#ffffff', w: '#ffffff', rim: '#ead9de', ink: '#6b4450', glow: '#ffffff' };
+export const GOTH: Pal = { rosa: '#451a20', azul: '#2c2f34', lilas: '#33283a', creme: '#211c1d', mark: '#ffffff', w: '#151112', rim: '#8e2f3b', ink: '#eee2dd', glow: '#eee2dd' };
 export const palOf = (goth: boolean) => (goth ? GOTH : ROSE);
 
-const ring = (n: number, r: number, f: (x: number, y: number, deg: number) => string) => Array.from({ length: n }, (_, i) => { const t = (i / n) * 2 * Math.PI - Math.PI / 2; return f(Math.round((50 + r * Math.cos(t)) * 10) / 10, Math.round((50 + r * Math.sin(t)) * 10) / 10, Math.round((i / n) * 360)); }).join('');
+const around = (n: number, r: number, f: (x: number, y: number) => string) => Array.from({ length: n }, (_, i) => { const t = (i / n) * 2 * Math.PI - Math.PI / 2; return f(Math.round((50 + r * Math.cos(t)) * 10) / 10, Math.round((50 + r * Math.sin(t)) * 10) / 10); }).join('');
 const HEART = 'M50 89C22 70 9 54 9 36 9 22 19 13 31 13c9 0 15 5 19 12 4-7 10-12 19-12 12 0 22 9 22 23 0 18-13 34-41 53Z';
-const BAT = 'M0-2c1-2 2-2 2-4l1.500 1.500h1L6-6c0 2 1 2 2 4 3-3 7-4 11-3-3 2-4 4-4 7-3-1-5 0-6 2-2-1-3 0-5 3-2-3-3-4-5-3-1-2-3-3-6-2 0-3-1-5-4-7 4-1 8 0 11 3Z';
-const BERRY = (p: Pal) => `<path d="M0 7C-5 4-6 0-5-3c1-2 9-2 10 0 1 3 0 7-5 10Z" fill="${p.c}"/><path d="M-4-4c2 1 3 0 4-2 1 2 2 3 4 2-1 2-2 2-4 2s-3 0-4-2Z" fill="${p.leaf}"/><path d="M-2 0v1M2 0v1M0 3v1" stroke="${p.w}" stroke-width="1" stroke-linecap="round"/>`;
-const MOON = 'M3-6A6.500 6.500 0 1 0 6 3 5.500 5.500 0 0 1 3-6Z', STAR = 'M0-5l1.400 3.300 3.600.3-2.700 2.400.8 3.500L0 2.700l-3.100 1.800.8-3.500L-5-1.400l3.600-.3Z';
-const at = (x: number, y: number, body: string, more = '') => `<g transform="translate(${x} ${y})${more}">${body}</g>`;
-/** Espalha um desenho pelo fundo, sem cair atrás do meio do prato. */
-const spread = (body: (i: number) => string) => [[10, 12], [36, 6], [64, 7], [90, 13], [5, 40], [95, 42], [8, 68], [93, 72], [14, 92], [40, 96], [66, 95], [90, 94]].map(([x, y], i) => at(x, y, body(i), ` rotate(${(i % 3) * 14 - 14})`)).join('');
 
 export function sceneSvg(id: SceneId, p: Pal): string {
-  const base = (c: string) => `<rect width="100" height="100" fill="${c}"/>`;
-  if (id === 'xadrez') return base(p.a) + [0, 1, 2, 3, 4].map((i) => `<path d="M${i * 20} 0h10v100h-10ZM0 ${i * 20}h100v10H0Z" fill="${p.b}" opacity=".5"/>`).join('');
-  if (id === 'bolinhas') return base(p.sky) + Array.from({ length: 50 }, (_, i) => { const r = Math.floor(i / 7); return `<circle cx="${(i % 7) * 16 + (r % 2 ? 10 : 2)}" cy="${r * 14 + 3}" r="2.600" fill="${p.glow}" opacity="${p === GOTH ? 0.22 : 0.9}"/>`; }).join('');
-  if (id === 'morangos') return base(p.a) + spread(() => BERRY(p));
-  if (id === 'lacos') return base(p.lil) + spread(() => `<path d="M0 0C-3-5-8-5-8-1s5 4 8 1c3 3 8 3 8-1S3-5 0 0ZM0 1l-4 6M0 1l4 6" fill="${p.b}" stroke="${p.c}" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>`);
-  if (id === 'estrelas') return base(p.lil) + spread((i) => `<path d="${STAR}" fill="${p.y}" transform="scale(${i % 2 ? 1 : 0.7})"/>`);
-  if (id === 'nuvens') return base(p.sky) + spread((i) => `<path d="M-8 3a3.500 3.500 0 0 1 1-7 5 5 0 0 1 9-1 4 4 0 0 1 5 8Z" fill="${p.glow}" opacity="${p === GOTH ? 0.2 : 0.95}" transform="scale(${i % 2 ? 1 : 0.75})"/>`);
-  if (id === 'morcegos') return base(p.b) + spread((i) => `<path d="${BAT}" fill="${p.in}" transform="translate(-3 0) scale(${i % 2 ? 0.62 : 0.45})"/>`);
-  if (id === 'luas') return base(p.lil) + spread((i) => (i % 2 ? `<path d="${MOON}" fill="${p.y}" transform="scale(.8)"/>` : `<path d="${STAR}" fill="${p.ink}" opacity=".7" transform="scale(.5)"/>`));
-  return base(p.a) + spread(() => `<path d="M2 3c3 1 5 4 4 7-3 0-5-3-4-7Z" fill="${p.leaf}"/><circle r="5" fill="${p.c}"/><path d="M-2.500-1a3 3 0 0 1 5 0 2.500 2.500 0 0 1-4 2M-3.500 1.500a4 4 0 0 0 6.500 1" fill="none" stroke="${p.in}" stroke-width="1" stroke-linecap="round"/>`);
+  const base = (c: string) => `<rect width="100" height="100" fill="${c}"/>`, soft = p === GOTH ? 0.045 : 0.6;
+  if (id === 'xadrez') return base(p.rosa) + [0, 1, 2, 3, 4].map((i) => `<path d="M${i * 20} 0h10v100h-10ZM0 ${i * 20}h100v10H0Z" fill="${p.mark}" opacity="${soft * 0.8}"/>`).join('');
+  if (id === 'bolinhas') return base(p.azul) + Array.from({ length: 42 }, (_, i) => `<circle cx="${(i % 6) * 20 + (Math.floor(i / 6) % 2 ? 10 : 0)}" cy="${Math.floor(i / 6) * 17}" r="2" fill="${p.mark}" opacity="${soft * 1.4}"/>`).join('');
+  return base(p[id]);
 }
+/** Uma forma lisa com uma borda fina. */
 export function plateSvg(id: PlateId, p: Pal): string {
-  const inner = (r = 30) => `<circle cx="50" cy="50" r="${r}" fill="${p.in}" stroke="${p.b}" stroke-width="1"/>`, line = `stroke="${p.c}" stroke-width="1.300" stroke-linejoin="round" stroke-linecap="round"`;
-  if (id === 'coracao') return `<path d="${HEART}" fill="${p.w}" ${line}/><path d="${HEART}" transform="translate(8 7.500) scale(.84)" fill="${p.in}" stroke="${p.b}" stroke-width="1.300" stroke-dasharray=".1 3.200" stroke-linecap="round"/>`;
-  if (id === 'gatinho') return `<g fill="${p.w}" ${line}><path d="M17 38 15 8c0-2 2-3 4-2l21 11M83 38 85 8c0-2-2-3-4-2L60 17"/><circle cx="50" cy="53" r="39"/></g><path d="m20 26-1-13 11 6ZM80 26l1-13-11 6Z" fill="${p.b}"/><circle cx="50" cy="53" r="31" fill="${p.in}" stroke="${p.b}"/><g ${line} fill="none"><path d="M12 58 3 56M12 64l-8 2M88 58l9-2M88 64l8 2"/></g><g fill="${p.w}" ${line}><ellipse cx="34" cy="90" rx="8" ry="5.500"/><ellipse cx="66" cy="90" rx="8" ry="5.500"/><path d="M32 89v3M36 89v3M64 89v3M68 89v3" fill="none"/></g>`;
-  if (id === 'flor') return `<g fill="${p.w}" ${line}>${ring(8, 28, (x, y) => `<circle cx="${x}" cy="${y}" r="15"/>`)}</g><circle cx="50" cy="50" r="33" fill="${p.w}"/>${ring(8, 37, (x, y) => `<circle cx="${x}" cy="${y}" r="1.300" fill="${p.c}"/>`)}${inner(31)}`;
-  if (id === 'morango') return `<path d="M50 96C24 82 9 60 13 36c3-15 20-18 37-18s34 3 37 18c4 24-11 46-37 60Z" fill="${p.b}" ${line}/><path d="M50 20c-5 6-12 8-20 5 3-5 7-7 12-8-3-3-4-6-3-10 5 0 9 3 11 7 2-4 6-7 11-7 1 4 0 7-3 10 5 1 9 3 12 8-8 3-15 1-20-5Z" fill="${p.leaf}"/><g fill="${p.w}">${[[18, 42], [20, 58], [29, 74], [41, 86], [59, 86], [71, 74], [80, 58], [82, 42], [25, 30], [75, 30]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1.300" ry="2"/>`).join('')}</g><circle cx="50" cy="54" r="29" fill="${p.in}" stroke="${p.w}" stroke-width="2"/>`;
-  if (id === 'nuvem') return `<path d="M25 84C10 84 4 73 8 63c-7-8-3-22 9-24 1-14 15-22 27-16 10-10 29-7 33 8 14 1 20 15 14 25 6 12-1 27-17 27-7 7-18 8-25 3-8 4-18 3-24-2Z" fill="${p.w}" stroke="${p === GOTH ? p.c : p.b}" stroke-width="1.500"/><ellipse cx="50" cy="54" rx="31" ry="28" fill="${p.in}" stroke="${p.b}" stroke-dasharray=".1 3.200" stroke-linecap="round" stroke-width="1.300"/>`;
-  if (id === 'morcego') return `<g fill="${p.w}" ${line}><path d="M24 40C17 27 8 24 1 27c5 5 5 10 3 16 5-1 8 1 9 6 3-2 7-2 9 2ZM76 40c7-13 16-16 23-13-5 5-5 10-3 16-5-1-8 1-9 6-3-2-7-2-9 2Z"/><path d="M27 27 29 7c0-1 1-1 2 0l13 11h12L69 7c1-1 2-1 2 0l2 20Z"/><circle cx="50" cy="53" r="36"/></g><path d="m32 21 1-7 7 7ZM68 21l-1-7-7 7Z" fill="${p.c}"/><circle cx="50" cy="53" r="29" fill="${p.in}" stroke="${p.b}"/>`;
-  if (id === 'caixao') return `<path d="M35 4h30l20 27-14 65H29L15 31Z" fill="${p.w}" ${line}/><path d="M37 9h26l17 23-13 59H33L20 32Z" fill="${p.in}" stroke="${p.b}" stroke-width="1.300"/><path d="M50 10v8M46.500 13h7" ${line}/>`;
-  if (id === 'teia') return `<circle cx="50" cy="50" r="42" fill="${p.w}" ${line}/><g fill="none" stroke="${p.ink}" stroke-width=".7" opacity=".55">${ring(12, 42, (x, y) => `<path d="M50 50 ${x} ${y}"/>`)}${[22, 30, 37].map((r) => `<path d="M${ring(12, r, (x, y) => `${x} ${y} `).trim().replace(/ (?=(?:\S+ \S+ ?)+$)/g, ' ')}Z"/>`).join('')}</g><circle cx="50" cy="50" r="29" fill="${p.in}" opacity=".93"/><g transform="translate(83 20)" stroke="${p.ink}" stroke-width=".9" fill="none"><path d="M-3-1l-4-3M-3 1h-5M3-1l4-3M3 1h5M-2 3l-3 4M2 3l3 4"/><circle r="3.300" fill="${p.c}" stroke="none"/></g>`;
-  if (id === 'lua') return `<circle cx="50" cy="50" r="42" fill="${p.y}"/><circle cx="55" cy="47" r="37" fill="${p.w}" stroke="${p.b}"/><g fill="${p.a}" opacity=".35"><circle cx="15" cy="58" r="2.500"/><circle cx="23" cy="75" r="3.500"/><circle cx="40" cy="87" r="2.500"/></g><circle cx="55" cy="47" r="30" fill="${p.in}"/>`;
-  return `<g fill="${p.w}" ${line}>${ring(18, 37, (x, y) => `<circle cx="${x}" cy="${y}" r="6.500"/>`)}</g><circle cx="50" cy="50" r="38" fill="${p.w}"/>${ring(18, 37, (x, y) => `<circle cx="${x}" cy="${y}" r="1.400" fill="${p.b}"/>`)}${inner(32)}`;
+  const line = `fill="${p.w}" stroke="${p.rim}" stroke-width="1.200" stroke-linejoin="round"`;
+  if (id === 'coracao') return `<path d="${HEART}" ${line}/>`;
+  if (id === 'flor') return `<g ${line}>${around(8, 28, (x, y) => `<circle cx="${x}" cy="${y}" r="14.500"/>`)}</g><circle cx="50" cy="50" r="34" fill="${p.w}"/>`;
+  if (id === 'nuvem') return `<path d="M25 84C10 84 4 73 8 63c-7-8-3-22 9-24 1-14 15-22 27-16 10-10 29-7 33 8 14 1 20 15 14 25 6 12-1 27-17 27-7 7-18 8-25 3-8 4-18 3-24-2Z" ${line}/>`;
+  if (id === 'gatinho') return `<path d="M17 36 16 11c0-2 2-3 4-2l18 9.500a40 40 0 0 1 24 0L80 9c2-1 4 0 4 2l-1 25a38.500 38.500 0 1 1-66 0Z" ${line}/>`;
+  if (id === 'morcego') return `<path d="M20 33 24 8c0-1 1-1 2 0l14 10.500a40 40 0 0 1 20 0L74 8c1-1 2-1 2 0l4 25a38.500 38.500 0 1 1-60 0Z" ${line}/>`;
+  if (id === 'caixao') return `<path d="M35 5h30l20 26-14 64H29L15 31Z" ${line}/>`;
+  if (id === 'quadrado') return `<rect x="12" y="12" width="76" height="76" rx="17" ${line}/>`;
+  return `<circle cx="50" cy="50" r="40" ${line}/><circle cx="50" cy="50" r="31" fill="none" stroke="${p.rim}" stroke-width=".8" opacity=".7"/>`;
 }
 
 /** Comidinhas: contorno na cor do texto e poucas cores chapadas. */
