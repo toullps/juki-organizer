@@ -33,6 +33,11 @@ export const nameOf = (artist: string) => artist.replace(/ \(.*/, '');
 const SOLO: Record<string, string> = { 'NCT WISH': 'NCT WISH', Yuta: 'NCT 127', V: 'BTS', Heeseung: 'ENHYPEN', CHEN: 'EXO', Jongdae: 'EXO', Kyungsoo: 'EXO', Gahyun: 'DREAMCATCHER' };
 export const lineups = new Map(LOOK.flatMap(([, names]) => { const [first] = Object.keys(names); return Object.keys(names).map((a) => [nameOf(a), SOLO[a] ?? first] as const); }));
 
+/** Quem canta só com o próprio nome, mesmo que já tenha sido de um grupo. */
+const ALONE: Record<string, string> = { 'G-Dragon': 'solo', WOODZ: 'solo', EVAN: 'solo', Heeseung: 'solo' };
+/** O grupo de uma pessoa, ou nada quando o nome já é de um grupo ou não está no catálogo. */
+export const groupOf = (a: string): string | undefined => { const g = ALONE[a] ?? lineups.get(nameOf(a)); return g === a ? undefined : g; };
+
 const GUESS: [KpopType, RegExp][] = [
   ['mag', /\b(revista|capa|vogue|elle|esquire|gq|w korea|bazaar|dazed|cosmopolitan|allure|photoshoot|ensaio|magazine|cover)\b/i],
   ['bday', /\b(anivers[aá]rio|birthday)\b/i],
@@ -56,6 +61,13 @@ export const namesIn = (text = ''): string[] => [...new Set(text.split(/[,;\n]+/
 export const ownList = (s: Settings) => s.kpop?.groups !== undefined || s.kpop?.utts !== undefined;
 const utts = (s: Settings) => namesIn(s.kpop?.utts);
 export const artistsOf = (s: Settings): string[] => (ownList(s) ? [...new Set([...namesIn(s.kpop?.groups), ...utts(s)])] : ARTISTS);
+/** Os grupos e as pessoas de quem usa o app, separados. Quem escreveu a própria lista já disse o que é cada um. */
+export function following(s: Settings): { groups: string[]; utts: string[] } {
+  const off = s.kpop?.off ?? [], on = (list: string[]) => list.filter((a) => !off.includes(a));
+  if (!ownList(s)) return { groups: on(ARTISTS.filter((a) => !groupOf(a))), utts: on(ARTISTS.filter((a) => groupOf(a))) };
+  const mine = utts(s);
+  return { groups: on(namesIn(s.kpop?.groups).filter((a) => !mine.includes(a))), utts: on(mine) };
+}
 /** Ainda sem nenhuma data pesquisada. */
 export const withoutDates = (s: Settings): string[] => (ownList(s) ? artistsOf(s).filter((a) => !KNOWN.includes(a)) : []);
 
@@ -129,6 +141,24 @@ export const addNotice = (c: Ctx, n: Notice, text: string, topic?: string): Chan
 export const actOf = (i: Item): string => i.act ?? (i.who[0] ? nameOf(i.who[0]) : '');
 export const eventOf = (i: Item): string => i.name ?? (i.type === 'bday' ? 'Aniversário' : i.title);
 export const labelOf = (i: Item): string => (i.own || !actOf(i) ? i.title : [`${actOf(i)} · ${eventOf(i)}`, i.city].filter(Boolean).join(', '));
+/** Data do grupo inteiro. Show solo ou de uma dupla não conta para os outros integrantes. */
+const whole = (i: Item, group: string) => i.type !== 'bday' && actOf(i).split(/, | e /).includes(group);
+/** O que é desta pessoa ou deste grupo. Para uma pessoa, entra o que ela faz com o grupo todo. */
+export const isOf = (i: Item, a: string): boolean => { const g = groupOf(a); return i.who.includes(a) ? i.type !== 'bday' || !g || i.who[0] === a : !!g && i.who.includes(g) && whole(i, g); };
+export const withGroup = (i: Item, a: string): boolean => { const g = groupOf(a); return !!g && whole(i, g); };
+/** O grupo a mostrar ao lado do nome, quando a data é só de um integrante. */
+export const sideOf = (i: Item): string | undefined => { const g = i.who.find((w) => !groupOf(w)) ?? (i.who[0] && groupOf(i.who[0])); return !g || g === 'solo' || i.own || actOf(i).includes(g) || i.who.filter((w) => !groupOf(w)).length > 1 ? undefined : g; };
+/** O mais perto de alguém. Para uma pessoa, a revista do mês vem antes, porque já está nas bancas; para o grupo, a data marcada. */
+export const nearest = (list: Item[], a: string, today: Day): Item | undefined => { const month = thisMonth(list, today), next = upcoming(list, today); return (groupOf(a) ? [...month, ...next] : [...next, ...month]).find((i) => isOf(i, a)); };
+export interface Tour { item: Item; stops: Item[] }
+const tourKey = (i: Item) => (i.type === 'show' && i.name && !i.own ? `${actOf(i)}|${i.name}` : i.id);
+/** Cada turnê vira uma coisa só, no lugar da data mais perto, com todas as cidades dentro. */
+export function tours(list: Item[]): Tour[] {
+  const out = new Map<string, Tour>();
+  for (const i of list) { const t = out.get(tourKey(i)); if (t) t.stops.push(i); else out.set(tourKey(i), { item: i, stops: [i] }); }
+  return [...out.values()];
+}
+export const stopsOf = (list: Item[], item: Item, today: Day): Item[] => upcoming(list, today).filter((i) => tourKey(i) === tourKey(item));
 export interface Bar { item: Item; from: number; size: number; lane: number; came: boolean; goes: boolean }
 /** Põe as datas em fileiras sem uma cobrir a outra. `room` diz quantos dias o nome ocupa, quando é mais largo que a faixa. */
 export function bars(list: Item[], first: Day, last: Day, room: (i: Item) => number = () => 1): Bar[] {
