@@ -39,14 +39,26 @@ public sealed class LumeStore : IDisposable
         });
     }
 
+    /// <summary>Registros do Juki como estão na nuvem (id → registro).</summary>
+    public JsonObject JukiCache() { lock (_gate) return Doc("juki-records") ?? new JsonObject(); }
+
+    public void SaveJukiCache(JsonObject records, long rev)
+    {
+        lock (_gate) _db.Transaction(() =>
+        {
+            SaveDoc("juki-records", records);
+            _db.Exec("INSERT OR REPLACE INTO meta(key,value) VALUES('juki.rev',?)", rev.ToString());
+        });
+    }
+
     /// <summary>Cópia do Juki já com o que ainda não foi enviado.</summary>
     public JsonObject? JukiView()
     {
         lock (_gate)
         {
-            var doc = Doc("juki");
-            if (doc is null) return null;
-            foreach (var (_, op) in Pending()) TaskDocument.Apply(doc, op);
+            var doc = Doc("juki-records") ?? new JsonObject();
+            var changed = new HashSet<string>();
+            foreach (var (_, op) in Pending()) JukiRecords.Apply(doc, op, changed);
             return doc;
         }
     }
@@ -63,7 +75,7 @@ public sealed class LumeStore : IDisposable
     {
         lock (_gate) _db.Transaction(() =>
         {
-            SaveDoc("juki", remote);
+            SaveDoc("juki-records", remote);
             foreach (var id in sentIds) _db.Exec("DELETE FROM outbox WHERE id=?", id.ToString());
         });
     }
@@ -72,9 +84,9 @@ public sealed class LumeStore : IDisposable
     {
         lock (_gate) _db.Transaction(() =>
         {
-            _db.Exec("DELETE FROM doc WHERE name='juki'");
+            _db.Exec("DELETE FROM doc WHERE name IN ('juki', 'juki-records')");
             _db.Exec("DELETE FROM outbox");
-            _db.Exec("DELETE FROM meta WHERE key IN ('juki.lastsync', 'juki.notice')");
+            _db.Exec("DELETE FROM meta WHERE key IN ('juki.lastsync', 'juki.notice', 'juki.rev')");
         });
     }
 

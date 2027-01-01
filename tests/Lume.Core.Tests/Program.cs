@@ -120,33 +120,89 @@ Test("dados de exemplo do Juki não aparecem; atrasadas de rotina não acumulam"
     Eq(1, TaskQueries.Overdue(all, today, new()).Count);
 });
 
-Test("Juki: sincroniza, grava só a tarefa e reaplica depois de um conflito", () =>
+(LumeStore Store, FakeJuki Fake, JukiService Juki, TaskService Svc) Connected(params string[] records)
 {
     var store = new LumeStore(Temp());
     var fake = new FakeJuki();
+    foreach (var r in records) fake.Put(Obj(r));
     var juki = new JukiService(store, new Plain(), new HttpClient(fake));
     var svc = new TaskService(store, juki, () => today);
     juki.SignInAsync("a@b.c", "senha").Wait();
+    return (store, fake, juki, svc);
+}
+var iso = Dates.Iso(today);
+string Task_(string id, string title, string extra = "") =>
+    $$"""{"id":"{{id}}","kind":"task","status":"open","title":"{{title}}","date":"{{iso}}","createdAt":"2026-12-01T10:00:00.000Z","updatedAt":"2026-12-01T10:00:00.000Z"{{extra}}}""";
+
+Test("Juki: baixa as tarefas, envia só o que mudou e mantém campos do site", () =>
+{
+    var (store, fake, juki, svc) = Connected(Task_("s1", "Do site", ""","area":"Casa","steps":[{"id":"e","title":"x","done":false}]"""),
+        Task_("x", "Apagada", ""","deletedAt":"2026-12-02T10:00:00.000Z" """),
+        """{"id":"n1","kind":"note","text":"nota","createdAt":"","updatedAt":"2026-12-01T10:00:00.000Z"}""");
     Eq(JukiStatus.Synced, juki.Status);
     Eq("Do site", svc.All().Single().Title);
-
-    fake.ConflictOnce = true; // outro aparelho grava no meio
-    store.Enqueue(TaskOp.Add("Do Lume", today));
+    var writes = fake.Writes;
+    var t = svc.All().Single();
+    svc.Edit(t, "Renomeada", t.Date, "09:30", "alta", null);
     juki.SyncAsync().Wait();
-    Eq(JukiStatus.Synced, juki.Status);
-    Eq(3, fake.Data["tasks"]!.AsArray().Count);
-    Eq("intacto", fake.Data.Str("outraArea"));
-    Eq(0, store.Pending().Count);
+    var r = fake.Data("s1");
+    Eq("Renomeada", r.Str("title"));
+    Eq("09:30", r.Str("time"));
+    Eq(1, r.Int("priority"));
+    Eq("Casa", r.Str("area"));
+    Eq(1, r["steps"]!.AsArray().Count);
+    Eq(writes + 1, fake.Writes);
+    Eq(1, fake.LastPush);
     Eq(true, Directory.GetFiles(Path.Combine(store.Folder, "recuperacao")).Length > 0);
+});
+
+Test("Juki: tarefa nova com repetição usa o formato do site", () =>
+{
+    var (_, fake, juki, svc) = Connected();
+    svc.Add("Academia", today, "dias_uteis");
+    juki.SyncAsync().Wait();
+    var r = fake.All().Single(x => x.Str("kind") == "task");
+    Eq("open", r.Str("status"));
+    Eq("week", r["rule"].Str("freq"));
+    Eq(1, r["rule"].Int("every"));
+    Eq(5, r["rule"]!["weekdays"]!.AsArray().Count);
+});
+
+Test("Juki: concluir dá os pontos uma vez e desfazer devolve", () =>
+{
+    var day = new DateOnly(2027, 1, 4);
+    var (store, fake, juki, _) = Connected("""{"id":"s1","kind":"task","status":"open","title":"T","date":"2027-01-04","createdAt":"2026-12-01T10:00:00.000Z","updatedAt":"2026-12-01T10:00:00.000Z"}""");
+    var svc = new TaskService(store, juki, () => day);
+    var done = TaskOp.Done(svc.All().Single(), true) with { At = "2027-01-04T12:00:00.000Z" };
+    store.Enqueue(done); store.Enqueue(done);
+    juki.SyncAsync().Wait();
+    Eq("done", fake.Data("s1").Str("status"));
+    Eq("2027-01-04", fake.Data("s1").Str("doneOn"));
+    Eq(10, fake.All().Where(x => x.Str("kind") == "ledger").Sum(x => x.Int("points") ?? 0));
+    store.Enqueue(TaskOp.Done(svc.All().Single(), false) with { At = "2027-01-04T12:05:00.000Z" });
+    juki.SyncAsync().Wait();
+    Eq("open", fake.Data("s1").Str("status"));
+    Eq(0, fake.All().Where(x => x.Str("kind") == "ledger").Sum(x => x.Int("points") ?? 0));
+});
+
+Test("Juki: ocorrência de rotina vira registro próprio; mover também", () =>
+{
+    var (_, fake, juki, svc) = Connected(Task_("r", "Rotina", ""","rule":{"freq":"day","every":1}"""));
+    var first = svc.All().Single(x => x.Date == today);
+    svc.SetDone(first, true);
+    var second = svc.All().Single(x => x.Date == today.AddDays(1));
+    svc.Move(second, today.AddDays(3));
+    juki.SyncAsync().Wait();
+    Eq("done", fake.Data($"occ:r:{iso}").Str("status"));
+    Eq(Dates.Iso(today.AddDays(3)), fake.Data($"occ:r:{Dates.Iso(today.AddDays(1))}").Str("movedTo"));
+    Eq("open", fake.Data("r").Str("status"));
+    Eq(true, svc.All().Single(x => x.Date == today).Done);
+    Eq(2, svc.All().Count(x => x.Date == today.AddDays(3)));
 });
 
 Test("Juki offline: a mudança fica na fila e aparece na tela; depois é enviada", () =>
 {
-    var store = new LumeStore(Temp());
-    var fake = new FakeJuki();
-    var juki = new JukiService(store, new Plain(), new HttpClient(fake));
-    var svc = new TaskService(store, juki, () => today);
-    juki.SignInAsync("a@b.c", "senha").Wait();
+    var (store, fake, juki, svc) = Connected(Task_("s1", "Do site"));
     fake.Offline = true;
     svc.SetDone(svc.All().Single(), true);
     juki.SyncAsync().Wait();
@@ -156,19 +212,30 @@ Test("Juki offline: a mudança fica na fila e aparece na tela; depois é enviada
     fake.Offline = false;
     juki.SyncAsync().Wait();
     Eq(0, store.Pending().Count);
-    Eq("concluida", fake.Data["tasks"]![0].Str("status"));
+    Eq("done", fake.Data("s1").Str("status"));
 });
 
-Test("Juki com formato desconhecido: não grava nada", () =>
+Test("Juki: tarefa apagada no site não volta; só baixa o que é novo", () =>
+{
+    var (store, fake, juki, svc) = Connected(Task_("s1", "Vai sumir"));
+    var t = svc.All().Single();
+    var gone = fake.Data("s1"); gone["deletedAt"] = "2027-01-01T00:00:00.000Z"; gone["updatedAt"] = "2027-01-01T00:00:00.000Z"; fake.Put(gone);
+    svc.SetDone(t, true);
+    juki.SyncAsync().Wait();
+    Eq(0, svc.All().Count);
+    Eq(0, fake.Writes);
+    Eq(0, store.Pending().Count);
+    Eq(true, fake.LastSince > 0);
+});
+
+Test("Juki: servidor sem a tabela mostra erro e não perde a fila", () =>
 {
     var store = new LumeStore(Temp());
-    var fake = new FakeJuki();
-    fake.Data["version"] = 2;
+    var fake = new FakeJuki { Broken = true };
     var juki = new JukiService(store, new Plain(), new HttpClient(fake));
     store.Enqueue(TaskOp.Add("x", today));
     juki.SignInAsync("a@b.c", "senha").Wait();
     Eq(JukiStatus.Error, juki.Status);
-    Eq(0, fake.Writes);
     Eq(1, store.Pending().Count);
 });
 
@@ -289,31 +356,45 @@ sealed class Plain : ISecretProtector
     public string? Unprotect(string cipher) => cipher;
 }
 
-/// <summary>Imita o Supabase do Juki (login, leitura e save_app_state).</summary>
+/// <summary>Imita o Supabase do Juki novo: login, leitura por revisão e push_records (vale o mais recente).</summary>
 sealed class FakeJuki : HttpMessageHandler
 {
-    public JsonObject Data = (JsonObject)JsonNode.Parse("""{"version":1,"outraArea":"intacto","tasks":[{"id":"s1","title":"Do site","status":"pendente","date":"2026-12-31"}]}""")!;
-    public long Rev = 7;
-    public int Writes;
-    public bool Offline, ConflictOnce;
+    private readonly Dictionary<string, (long Rev, JsonObject Data)> _rows = [];
+    private long _rev;
+    public int Writes, LastPush;
+    public long LastSince;
+    public bool Offline, Broken;
+
+    public void Put(JsonObject record) => _rows[record["id"]!.GetValue<string>()] = (++_rev, (JsonObject)record.DeepClone());
+    public JsonObject Data(string id) => (JsonObject)_rows[id].Data.DeepClone();
+    public IEnumerable<JsonObject> All() => _rows.Values.Select(r => r.Data);
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
     {
         if (Offline) throw new HttpRequestException("offline");
         var path = req.RequestUri!.AbsolutePath;
         if (path.EndsWith("/token")) return Reply("""{"access_token":"a","refresh_token":"r","expires_in":3600,"user":{"id":"u1"}}""");
-        if (path.EndsWith("/app_state")) return Reply(new JsonArray(new JsonObject { ["data"] = Data.DeepClone(), ["rev"] = Rev }).ToJsonString());
-        var body = JsonNode.Parse(await req.Content!.ReadAsStringAsync(ct))!;
-        if (ConflictOnce)
+        if (Broken) return Reply("""{"message":"relation does not exist"}""", HttpStatusCode.NotFound);
+        if (path.EndsWith("/records"))
         {
-            ConflictOnce = false;
-            Rev++;
-            Data["tasks"]!.AsArray().Add(JsonNode.Parse("""{"id":"c1","title":"Do celular","status":"pendente"}"""));
-            return Reply("""{"code":"P0001","message":"conflito"}""", HttpStatusCode.BadRequest);
+            var since = long.Parse(System.Text.RegularExpressions.Regex.Match(req.RequestUri.Query, @"rev=gt\.(\d+)").Groups[1].Value);
+            LastSince = since;
+            var kinds = new[] { "task", "occurrence", "settings", "ledger" };
+            var rows = _rows.Values.Where(r => r.Rev > since && kinds.Contains(r.Data["kind"]!.GetValue<string>())).OrderBy(r => r.Rev).Take(500)
+                .Select(r => (JsonNode)new JsonObject { ["data"] = r.Data.DeepClone(), ["rev"] = r.Rev }).ToArray();
+            return Reply(new JsonArray(rows).ToJsonString());
         }
-        if (body["p_base_rev"]!.GetValue<long>() != Rev) return Reply("""{"message":"conflito"}""", HttpStatusCode.BadRequest);
-        Data = (JsonObject)body["p_data"]!.DeepClone(); Rev++; Writes++;
-        return Reply("[]");
+        var items = JsonNode.Parse(await req.Content!.ReadAsStringAsync(ct))!["items"]!.AsArray();
+        LastPush = items.Count;
+        foreach (var item in items)
+        {
+            var data = (JsonObject)item!["data"]!;
+            if (_rows.TryGetValue(item["id"]!.GetValue<string>(), out var old) &&
+                string.CompareOrdinal(item["updated_at"]!.GetValue<string>(), old.Data["updatedAt"]!.GetValue<string>()) <= 0) continue;
+            Put(data);
+        }
+        Writes++;
+        return Reply("null");
     }
 
     private static HttpResponseMessage Reply(string json, HttpStatusCode code = HttpStatusCode.OK) =>

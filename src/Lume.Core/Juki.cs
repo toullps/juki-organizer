@@ -20,9 +20,9 @@ public sealed class JukiException(string message, bool auth = false) : Exception
 }
 
 /// <summary>
-/// Liga o Lume à mesma conta do Juki Organizer. A senha não é guardada; só o token de sessão,
-/// protegido. Toda gravação relê a versão da nuvem, aplica apenas as alterações pendentes e usa
-/// save_app_state com a versão lida, então nunca passa por cima do que outro aparelho gravou.
+/// Liga o Lume à mesma conta do Juki. A senha não é guardada; só o token de sessão, protegido.
+/// Cada sincronização baixa o que mudou, aplica as alterações pendentes sobre a versão atual e envia
+/// só os registros alterados por push_records (no servidor, vale a edição mais recente).
 /// </summary>
 public sealed class JukiService(LumeStore store, ISecretProtector protector, HttpClient http)
 {
@@ -126,7 +126,7 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
         return (res.StatusCode, await res.Content.ReadAsStringAsync(ct));
     }
 
-    /// <summary>Envia o que está na fila e traz as novidades.</summary>
+    /// <summary>Traz o que mudou desde a última vez e envia o que está na fila.</summary>
     public async Task SyncAsync(CancellationToken ct = default)
     {
         if (!Connected) return;
@@ -134,44 +134,59 @@ public sealed class JukiService(LumeStore store, ISecretProtector protector, Htt
         try
         {
             Set(JukiStatus.Syncing);
-            for (var attempt = 0; attempt < 4; attempt++)
+            var db = await PullAsync(ct);
+            var ops = store.Pending();
+            var next = (JsonObject)db.DeepClone();
+            var changed = new HashSet<string>();
+            var conflicts = new List<string>();
+            foreach (var (_, op) in ops) JukiRecords.Apply(next, op, changed, conflicts);
+            if (changed.Count > 0)
             {
-                var ops = store.Pending();
-                var (code, body) = await SendAsync(HttpMethod.Get, "/rest/v1/app_state?select=data,rev", null, ct);
-                if (code != HttpStatusCode.OK) throw new JukiException($"Não consegui ler o Juki (erro {(int)code}).", code == HttpStatusCode.Unauthorized);
-                if (JsonNode.Parse(body) is not JsonArray { Count: > 0 } rows)
-                    throw new JukiException("A conta ainda não tem dados. Abra o Juki no navegador uma vez.");
-                var data = rows[0]!["data"] as JsonObject;
-                var rev = rows[0]!["rev"]!.GetValue<long>();
-                if (data is null || data.Int("version") != Branding.JukiDataVersion || data["tasks"] is not JsonArray)
-                    throw new JukiException("O formato dos dados do Juki mudou. Atualize o Lume antes de sincronizar.");
-
-                var next = (JsonObject)data.DeepClone();
-                var changed = false;
-                var conflicts = new List<string>();
-                foreach (var (_, op) in ops) changed |= TaskDocument.Apply(next, op, conflicts);
-                if (changed)
+                var before = new JsonObject();
+                foreach (var id in changed)
+                    if (db[id] is JsonObject old) before[id] = old.DeepClone();
+                store.BackupRemote(long.Parse(store.GetMeta("juki.rev") ?? "0"), before);
+                foreach (var batch in changed.Chunk(200))
                 {
-                    store.BackupRemote(rev, data);
-                    var (pc, pb) = await SendAsync(HttpMethod.Post, "/rest/v1/rpc/save_app_state",
-                        new JsonObject { ["p_data"] = next.DeepClone(), ["p_base_rev"] = rev, ["p_force"] = false }, ct);
-                    if (pc != HttpStatusCode.OK)
+                    var items = new JsonArray(batch.Select(id => (JsonNode)new JsonObject
                     {
-                        if (pb.Contains("conflito", StringComparison.Ordinal)) continue; // outro aparelho gravou: relê e reaplica
-                        throw new JukiException($"Não consegui gravar no Juki (erro {(int)pc}).", pc == HttpStatusCode.Unauthorized);
-                    }
+                        ["id"] = id, ["kind"] = next[id]!["kind"]!.DeepClone(), ["updated_at"] = next[id]!["updatedAt"]!.DeepClone(), ["data"] = next[id]!.DeepClone(),
+                    }).ToArray());
+                    var (code, _) = await SendAsync(HttpMethod.Post, "/rest/v1/rpc/push_records", new JsonObject { ["items"] = items }, ct);
+                    if (code is not (HttpStatusCode.OK or HttpStatusCode.NoContent))
+                        throw new JukiException($"Não consegui gravar no Juki (erro {(int)code}).", code == HttpStatusCode.Unauthorized);
                 }
-                store.CommitSync(next, ops.Select(o => o.Id));
-                if (conflicts.Count > 0) store.SetMeta("juki.notice", string.Join("\n", conflicts.Distinct()));
-                store.SetMeta("juki.lastsync", DateTime.Now.ToString("o"));
-                Set(JukiStatus.Synced);
-                return;
             }
-            throw new JukiException("O Juki está mudando em outro aparelho. Tento de novo em instantes.");
+            store.CommitSync(next, ops.Select(o => o.Id));
+            if (conflicts.Count > 0) store.SetMeta("juki.notice", string.Join("\n", conflicts.Distinct()));
+            store.SetMeta("juki.lastsync", DateTime.Now.ToString("o"));
+            Set(JukiStatus.Synced);
         }
         catch (JukiException e) { Set(e.Auth ? JukiStatus.NeedsLogin : JukiStatus.Error, e.Message); }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Set(JukiStatus.Offline, $"Sem conexão: {ConnectionProblem.Describe(e)}. As mudanças ficam guardadas e vão depois."); }
-        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or InvalidOperationException or InvalidDataException) { Set(JukiStatus.Error, "Não consegui sincronizar: " + e.Message); }
+        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or InvalidOperationException or InvalidDataException or FormatException) { Set(JukiStatus.Error, "Não consegui sincronizar: " + e.Message); }
         finally { _lock.Release(); }
+    }
+
+    /// <summary>Baixa em páginas os registros com revisão maior que a guardada.</summary>
+    private async Task<JsonObject> PullAsync(CancellationToken ct)
+    {
+        var db = store.JukiCache();
+        var rev = long.Parse(store.GetMeta("juki.rev") ?? "0");
+        var kinds = string.Join(",", JukiRecords.Kinds);
+        while (true)
+        {
+            var (code, body) = await SendAsync(HttpMethod.Get, $"/rest/v1/records?select=data,rev&rev=gt.{rev}&kind=in.({kinds})&order=rev&limit=500", null, ct);
+            if (code != HttpStatusCode.OK) throw new JukiException($"Não consegui ler o Juki (erro {(int)code}).", code == HttpStatusCode.Unauthorized);
+            if (JsonNode.Parse(body) is not JsonArray rows) throw new JukiException("O formato dos dados do Juki mudou. Atualize o Lume antes de sincronizar.");
+            foreach (var row in rows)
+            {
+                if (row?["data"] is JsonObject record) JukiRecords.Merge(db, record);
+                rev = Math.Max(rev, row!["rev"]!.GetValue<long>());
+            }
+            if (rows.Count < 500) break;
+        }
+        store.SaveJukiCache(db, rev);
+        return db;
     }
 }

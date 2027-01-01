@@ -15,7 +15,7 @@ public sealed class TaskService(LumeStore store, JukiService juki, Func<DateOnly
         var from = t.AddDays(-30);
         var to = t.AddDays(60);
         var all = TaskDocument.Project(store.LocalDoc(), TaskSource.Local, from, to);
-        if (juki.Connected && store.JukiView() is { } doc) all.AddRange(TaskDocument.Project(doc, TaskSource.Juki, from, to));
+        if (juki.Connected && store.JukiView() is { } doc) all.AddRange(JukiRecords.Project(doc, from, to));
         return all;
     }
 

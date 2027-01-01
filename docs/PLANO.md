@@ -54,10 +54,11 @@ reservando a borda. Testar Iniciar, bandeja, notificações, vários monitores e
 - https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows
 - https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars
 
-## Juki novo (bloqueia a sincronização)
-O Juki atual usa outro servidor e outro formato (registros com tarefas e ocorrências), diferente do que o Lume
-lê hoje (`app_state`). É preciso um conector novo: entrar, baixar desde a última revisão, enviar só o que mudou,
-respeitar repetição, exclusões e conflitos. Testar primeiro com dados fictícios.
+## Juki novo (ligado, falta testar com a conta real)
+O Lume usa o servidor e o formato do Juki atual (`records` + `push_records`). Testado só com servidor fictício.
+Lê tarefas, ocorrências, ajustes e pontos; grava tarefas, ocorrências e pontos (10 por tarefa, como no site,
+a partir de 01/01/2027). Não mostra etapas, prazos, vários dias, agenda, hábitos nem os lembretes do celular
+(a lista de lembretes só é recalculada quando o site abre).
 
 ## Próxima etapa de design (ainda não implementada)
 Referência observada no vídeo do Windrobe: onda na dock, nome do ícone, looks que combinam wallpaper, widgets,

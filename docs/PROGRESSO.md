@@ -29,6 +29,8 @@ Atualizado em 31/12/2026.
 - Teste da build 53058062192: dock, três modos e Spotify web funcionaram. Juki não entrou ("Sem conexão";
   causa desconhecida — a próxima build mostra a etapa que falhou). Corrigido sem confirmação no PC: mensagens
   dos avisos não apareciam; widgets sumiam ao clicar/Win+D/cancelar edição (hipótese de ordem das janelas).
+- Conector refeito para o Juki novo (25/25 testes com servidor fictício). O Juki em desenvolvimento muda
+  rápido: se `src/core/model.ts` ou `actions.ts` mudarem no site, revisar `JukiRecords.cs`.
 - Próximo passo: roteiro de `docs/PLANO.md` no PC.
 
 ## Decisões
