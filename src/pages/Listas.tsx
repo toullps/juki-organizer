@@ -1,15 +1,16 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import * as A from '../core/actions';
-import { relativeDay, toDay } from '../core/dates';
-import { habitDue, habits, isLive, itemsOn, nextItem, taskView, type TaskView } from '../core/items';
+import { addDays, addMonths, relativeDay, toDay } from '../core/dates';
+import { fits, starter } from '../core/daily';
+import { habitDue, habits, isLive, itemsOn, nextItem, nextStep, taskView, type TaskView } from '../core/items';
 import { all, get, type Inbox, type Note, type Rule } from '../core/model';
 import { describeRule } from '../core/recurrence';
 import { useDb, useNow, useStore } from '../app/store';
 import { useUi, usePatch } from '../app/ui';
 import { photoOk } from '../core/photo';
 import { plain } from '../core/search';
-import { AutoText, Button, Card, Empty, Field, Pick } from '../ui/kit';
+import { AutoText, Button, Card, DateInput, Empty, Field, Pick } from '../ui/kit';
 import { ImageButton } from '../ui/photos';
 import { HabitRow, PageTitle, TaskList } from './parts';
 
@@ -62,13 +63,19 @@ export function Casa() {
   const mine = all(db, 'task').filter((t) => t.area === 'Casa' && isLive(t));
   const now = itemsOn(db, today).filter((i) => i.task.area === 'Casa');
   const later = mine.filter((t) => !now.some((i) => i.task.id === t.id)).map((t) => nextItem(db, t, today)).filter((i) => !!i).sort((a, b) => (a.day ?? '9').localeCompare(b.day ?? '9'));
+  const [turn, setTurn] = useState<number>();
+  const quick = turn === undefined ? [] : fits(db, 'Casa', today, 10, turn), begin = turn !== undefined && !quick.length ? starter(db, 'Casa', today) : undefined;
   const ideas = ROUTINES.filter((r) => !mine.some((t) => t.title === r.title));
   return (
     <>
       <PageTitle icon="casa" title="Casa"><Button kind="main" onClick={() => ui.capture({ to: 'task', area: 'Casa' })}>+ Tarefa da casa</Button></PageTitle>
+      {mine.length > 0 && turn === undefined && <Button className="start" onClick={() => setTurn(0)}>Tenho 10 minutos</Button>}
+      {turn !== undefined && <Card title="Cabe em 10 minutos" action={<Button kind="text" className="mini" onClick={() => setTurn(undefined)}>fechar</Button>}>
+        {quick.length ? <TaskList items={quick} /> : begin ? <><TaskList items={[begin]} /><p className="fine">Inteira não cabe, mas dá para só começar: {nextStep(begin.task)}.</p></> : <p className="fine">Nada curto por agora. Aproveite para descansar.</p>}
+        {quick.length > 0 && <Button kind="text" className="start" onClick={() => setTurn(turn + quick.length)}>outra escolha</Button>}</Card>}
       <div className="columns">
-        <Card title="Hoje">{now.length ? <TaskList items={now} /> : <p className="fine">A casa pode esperar hoje.</p>}</Card>
-        {later.length > 0 && <Card title="Depois"><TaskList items={later.slice(0, 12)} showDay /></Card>}
+        <Card title="Hoje">{now.length ? <TaskList items={now} last /> : <p className="fine">A casa pode esperar hoje.</p>}</Card>
+        {later.length > 0 && <Card title="Depois"><TaskList items={later.slice(0, 12)} showDay last /></Card>}
       </div>
       {ideas.length > 0 && <details open={!mine.length} className="card"><summary>Ideias de rotina</summary><p className="fine">Toque para adicionar. Dá para mudar tudo depois.</p>
         <ul className="rows">{ideas.map(({ rule, ...r }) => <li key={r.title} className="row"><div className="row-main"><b>{r.title}</b><small>{describeRule(rule)} · {r.minutes} min</small></div><Button onClick={() => store.run((_, c) => [A.newTask(c, r.title, { ...r, rule, area: 'Casa', date: today })], 'Rotina adicionada')}>+</Button></li>)}</ul></details>}
@@ -145,9 +152,10 @@ export function Notas() {
           {wide === n.id && <div className="stack note-more"><small>Transformar em</small><div className="pick" role="group" aria-label="Transformar em">{CONVERT.map(([to, name]) => <button type="button" key={to} onClick={() => convert(n, to, name)}>{name}</button>)}<button type="button" className="ghost" onClick={() => change(n, { status: 'archived' }, 'Arquivada')}>Arquivar</button></div>
             <Field label="Pasta">{(x) => <AutoText id={x} list="pastas" value={n.folder ?? ''} onSave={(v) => change(n, { folder: v.trim() || undefined })} />}</Field>
             <Field label="Etiquetas" hint="Separe por vírgula">{(x) => <AutoText id={x} value={n.tags ?? ''} onSave={(v) => change(n, { tags: v.trim() || undefined })} />}</Field>
+            {n.kind === 'note' && <Field label="Me mostrar de novo" hint={n.showOn ? `Volta em Hoje: ${relativeDay(n.showOn, today)}` : 'Aparece na tela Hoje no dia escolhido'}>{(x) => <div className="when"><Pick label="Quando mostrar" clearable value={n.showOn} options={[[addDays(today, 1), 'Amanhã'], [addDays(today, 7), 'Em uma semana'], [addMonths(today, 1), 'Em um mês']]} onPick={(d) => change(n, { showOn: d }, d ? `Volta ${relativeDay(d, today)}` : undefined)} /><DateInput id={x} min={today} value={n.showOn ?? ''} onPick={(d) => change(n, { showOn: d || undefined })} /></div>}</Field>}
             <div className="actions"><ImageButton label={n.image ? 'Trocar imagem' : 'Pôr imagem'} onPick={(image) => change(n, { image }, 'Imagem guardada')} />{n.image && <Button kind="text" onClick={() => change(n, { image: undefined }, 'Imagem retirada')}>Tirar imagem</Button>}</div>
           </div>}
-          <div className="actions quiet"><Button kind="text" aria-expanded={wide === n.id} onClick={() => setWide(wide === n.id ? undefined : n.id)}>Organizar</Button><Button kind="text" aria-pressed={!!n.favorite} onClick={() => change(n, { favorite: !n.favorite })}>{n.favorite ? 'Tirar dos favoritos' : 'Favoritar'}</Button><Button kind="text" onClick={() => store.run((_, c) => A.remove(c, n), 'Anotação apagada')}>Apagar</Button></div></Card>))}</div>
+          <div className="actions quiet"><Button kind="text" aria-expanded={wide === n.id} onClick={() => setWide(wide === n.id ? undefined : n.id)}>Organizar</Button><Button kind="text" aria-pressed={!!n.favorite} onClick={() => change(n, { favorite: !n.favorite })}>{n.favorite ? 'Tirar do topo' : 'Fixar no topo'}</Button><Button kind="text" onClick={() => store.run((_, c) => A.remove(c, n), 'Anotação apagada')}>Apagar</Button></div></Card>))}</div>
       {closed.length > 0 && <Button kind="text" className="start" onClick={() => setOld(!old)}>{old ? 'Esconder' : 'Ver'} o que já foi organizado</Button>}
       {old && <ul className="rows card">{closed.map((n) => { const to = show(n); return <li key={n.id} className="row"><div className="row-main"><b className="pre">{n.text}</b><small>{n.status === 'archived' ? 'arquivada' : 'organizada'}</small></div>{to && <Button kind="text" className="mini" onClick={to}>abrir</Button>}<Button kind="text" className="mini" onClick={() => change(n, { status: 'open' }, 'De volta às anotações')}>devolver</Button></li>; })}</ul>}
       <datalist id="pastas">{folders.map((f) => <option key={f} value={f} />)}</datalist>

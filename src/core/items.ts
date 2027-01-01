@@ -47,6 +47,7 @@ export function byDay(a: TaskItem, b: TaskItem): number {
     || (a.task.priority ?? 4) - (b.task.priority ?? 4)
     || a.task.createdAt.localeCompare(b.task.createdAt);
 }
+export const notDone = (items: TaskItem[]): TaskItem[] => items.filter((i) => !i.done);
 export function itemByKey(db: Db, key: string): TaskItem | undefined {
   const [id, occ] = key.split('@');
   const task = get(db, 'task', id);

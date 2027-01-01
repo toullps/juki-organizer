@@ -4,7 +4,7 @@ import * as A from '../core/actions';
 import { addDays, niceTime, relativeDay, type Day } from '../core/dates';
 import { eventsOn, isLive, nextItem } from '../core/items';
 import { all, get, type CalEvent, type Db, type Sphere, type Topic, type TopicType, type Win } from '../core/model';
-import { useDb, useNow, useStore } from '../app/store';
+import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { usePatch, useUi } from '../app/ui';
 import { AutoText, Button, Card, Empty, Field, Pick } from '../ui/kit';
 import { PageTitle, StepsEditor, TaskList } from './parts';
@@ -43,10 +43,18 @@ export function Topicos({ sphere }: { sphere: Sphere }) {
         {open.length > 0 && <Card title="Em andamento" icon={sphere === 'study' ? 'estudos' : 'trabalho'}><ul className="rows">{open.map(row)}</ul></Card>}
         {items.length + events.length > 0 && <Card title="Próximas coisas" icon="agenda">{events.length > 0 && <Events list={events} onOpen={ui.event} today={today} />}{items.length > 0 && <TaskList items={items.slice(0, 8)} showDay />}</Card>}
         <Wins sphere={sphere} />
+        {sphere === 'work' && <NextShift />}
       </div>
       {rest.length > 0 && <details className="card"><summary>Em pausa e concluídos ({rest.length})</summary><ul className="rows">{rest.map(row)}</ul></details>}
     </>
   );
+}
+/** Recado que só aparece em Hoje quando o próximo dia de trabalho começa. */
+function NextShift() {
+  const store = useStore();
+  const s = useSettings();
+  return <Card title="Para o próximo dia" icon="nota">
+    {s.work ? <><AutoText multiline aria-label="Recado para o próximo dia de trabalho" placeholder="O que eu preciso lembrar quando começar" value={s.workNote?.text ?? ''} onSave={(v) => store.run((d, c) => A.saveSettings(d, c, { workNote: v.trim() ? { text: v.trim(), at: c.now } : undefined }))} /><p className="fine">Aparece em Hoje quando o horário de trabalho começar.</p></> : <p className="fine">Ponha seu horário de trabalho em <Link to="/ajustes">Ajustes</Link> para usar este recado.</p>}</Card>;
 }
 const Events = ({ list, onOpen, today }: { list: { e: CalEvent; day: Day }[]; onOpen: (id: string) => void; today: Day }) => <ul className="rows">{list.map(({ e, day }) => <li key={e.id} className="row"><button type="button" className="row-main" onClick={() => onOpen(e.id)}><b>{e.title}</b><small>{relativeDay(day, today)}{e.time ? ` às ${niceTime(e.time)}` : ''}</small></button></li>)}</ul>;
 function Wins({ sphere, topicId }: { sphere: Sphere; topicId?: string }) {
