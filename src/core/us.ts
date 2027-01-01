@@ -168,7 +168,7 @@ export function profiles(items: UsRow[], service: Service): { row?: UsRow; mine?
   const [a, b] = [row?.data.title || undefined, row?.data.note || undefined];
   return { row, mine: row?.mine ? a : b, theirs: row?.mine ? b : a };
 }
-export const LISTS = ['Filmes', 'Jogos', 'Músicas', 'Para fazer online'];
+export const LISTS = ['Filmes', 'K-pop', 'Jogos', 'Para ler', 'Músicas', 'Para fazer online'];
 /** Foto e recado curto de cada conta, no alto do us. */
 export const faceId = (user: string) => `face:${user}`;
 export const faces = (items: UsRow[]): { mine?: UsRow; theirs?: UsRow } => { const all = of(items, 'item').filter((i) => i.id.startsWith('face:')); return { mine: all.find((i) => i.mine), theirs: all.find((i) => !i.mine) }; };

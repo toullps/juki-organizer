@@ -313,6 +313,8 @@ export interface Media extends Base {
   startedOn?: Day;
   /** Item do us que os dois acompanham; o avanço daqui vai junto. */
   together?: string;
+  /** Linha das listas do us que é esta mesma coisa, quando a linha já existia antes. */
+  usItem?: string;
   /** Cada vez que terminou. Reler soma, nunca apaga. */
   finishes: Day[];
 }

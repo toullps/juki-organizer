@@ -18,7 +18,8 @@ import { Drs } from './Drs';
 import { Listening, Musicas } from './Ouvindo';
 import { PageTitle } from './parts';
 import { Juntos } from './Projetos';
-import { Desejos, Listas, PlanSheet } from './UsJuntos';
+import { Desejos, PlanSheet } from './UsJuntos';
+import { Listas } from './Listas';
 import { Planos } from './UsPlanos';
 
 const EMOJIS = ['❤️', '🥹', '😂', '🔥', '👏', '😭', '🖤', '👀'];
@@ -108,7 +109,7 @@ function Lists() {
   const { items, us } = useUs();
   const open = of(items, 'item').filter((i) => LISTS.includes(i.data.list ?? '') && !i.data.done).slice(-4).reverse();
   if (!open.length) return null;
-  return <section className="card us-few"><header><h2>Para fazer juntos</h2><Link to="/us/listas">ver tudo</Link></header><ul>{open.map((i) => <li key={i.id}><Check on={false} label={`Marcar ${i.data.title}`} onClick={() => us.edit(i, { done: true })} /><span>{i.data.title}</span></li>)}</ul></section>;
+  return <section className="card us-few"><header><h2>Para fazer juntos</h2><Link to="/us/listas">ver tudo</Link></header><ul>{open.map((i) => <li key={i.id}><Check on={false} label={`Marcar ${i.data.title}`} onClick={() => us.mark(i, true)} /><span>{i.data.title}</span></li>)}</ul></section>;
 }
 function Mural() {
   const { items, name, quiet, other, locked } = useUs();
