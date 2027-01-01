@@ -74,7 +74,7 @@ export function Lembretes() {
           {(r.dues || r.releases) && time('noticeAt', 'Hora de contas, prazos e estreias')}
         </div></Card>
       </div>
-      <details className="card"><summary>Pôr o app na tela do celular</summary><ul className="plain"><li>Android: abra no Chrome, toque nos três pontinhos e em Instalar app ou Adicionar à tela inicial. Se os avisos atrasarem, deixe a bateria do app em Sem restrições nas configurações do aparelho.</li><li>iPhone e iPad: abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início.</li></ul></details>
+      {store.guest && <><details className="card"><summary>Pôr o app na tela do celular</summary><ul className="plain"><li>Android: abra no Chrome, toque nos três pontinhos e em Instalar app ou Adicionar à tela inicial. Se os avisos atrasarem, deixe a bateria do app em Sem restrições nas configurações do aparelho.</li><li>iPhone e iPad: abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início.</li></ul></details>
       <details className="card"><summary>Até onde os avisos vão</summary><ul className="plain">
         <li>Eles são preparados para os próximos {R.HORIZON} dias. Abrir o app de vez em quando renova a lista.</li>
         <li>O que você muda sem internet só vale para os avisos quando o app sincronizar.</li>
@@ -82,7 +82,7 @@ export function Lembretes() {
         <li>Os botões Feito e Daqui a 1 h aparecem no Android e no computador. No iPhone e no iPad, toque no aviso para responder.</li>
         <li>O computador só recebe com o navegador aberto, ainda que em segundo plano.</li>
         <li>Para remédios ou algo que não pode falhar, use também o alarme do aparelho.</li>
-      </ul></details>
+      </ul></details></>}
     </>
   );
 }

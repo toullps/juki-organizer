@@ -74,7 +74,7 @@ export function Wishlist() {
         </button>); })}</div> : <Empty icon="desejo">{past ? 'Nada por aqui ainda.' : 'Escreva só o nome. Ou cole o link da loja, e eu procuro foto e preço.'}</Empty>}
       {!past && total > 0 && <Card title="Somando"><dl className="facts"><div><dt>Tudo que tem preço</dt><dd>{M.brl(total)}</dd></div>{planned > 0 && <div><dt>Planejados</dt><dd>{M.brl(planned)}</dd></div>}<div><dt>Guardado para eles</dt><dd>{M.brl(kept)}</dd></div></dl></Card>}
       {!past && open.length > 0 && <Cap />}
-      {!past && <><FromComputer /><FromPhone /><Resting /></>}
+      {!past && store.guest && <><FromComputer /><FromPhone /><details className="plain-details"><summary>Esperar antes de comprar</summary><div className="stack tight"><p className="fine">Um desejo novo descansa esses dias. Depois, pergunto aqui se você ainda quer.</p><RestDays /></div></details></>}
     </>
   );
 }
@@ -119,31 +119,40 @@ function Cap() {
     <label className="field"><span className={left === undefined ? 'fine' : 'sr'}>Quanto quer gastar por mês com desejos? É opcional.</span><MoneyInput optional label="Teto do mês" value={wishCap} onSave={(v) => store.run((d, c) => A.saveSettings(d, c, { wishCap: v || undefined }), v ? 'Teto guardado' : 'Sem teto')} /></label>
   </div></Card>;
 }
-function Resting() {
+function RestDays() {
   const store = useStore();
   const { rest = REST_DAYS } = useSettings();
-  return <details className="plain-details"><summary>Esperar antes de comprar</summary><div className="stack tight"><p className="fine">Um desejo novo descansa esses dias. Depois, pergunto aqui se você ainda quer.</p>
-    <Pick label="Dias de descanso" value={rest} options={[[0, 'não esperar'], [3, '3 dias'], [7, '7 dias'], [15, '15 dias'], [30, '30 dias']]} onPick={(v) => store.run((d, c) => A.saveSettings(d, c, { rest: v }), 'Vale para os próximos desejos')} /></div></details>;
+  return <Pick label="Dias de descanso" value={rest} options={[[0, 'não esperar'], [3, '3 dias'], [7, '7 dias'], [15, '15 dias'], [30, '30 dias']]} onPick={(v) => store.run((d, c) => A.saveSettings(d, c, { rest: v }), 'Vale para os próximos desejos')} />;
+}
+// O React não aceita endereço "javascript:", então ele entra direto no elemento. É um texto fixo do app.
+const Grabber = () => <a className="btn mini" draggable ref={(el) => { el?.setAttribute('href', grabber(location.origin)); }} onClick={(e) => e.preventDefault()}>Guardar na wishlist</a>;
+const shortcut = () => `${location.origin}/wishlist?link=`;
+const copyShortcut = (say: (m: string) => void) => navigator.clipboard.writeText(shortcut()).then(() => say('Endereço copiado'), () => say('Não consegui copiar. Selecione o endereço e copie.'));
+/** Os ajustes da wishlist, sem o passo a passo. Ficam em Ajustes para quem já leu as explicações. */
+export function WishSettings() {
+  const store = useStore();
+  return <Card title="Wishlist"><div className="stack">
+    <Field label="Esperar antes de comprar">{() => <RestDays />}</Field>
+    <div className="from-pc"><Field label="Botão para a barra de favoritos">{() => <div><Grabber /></div>}</Field></div>
+    <Field label="Endereço do atalho do iPhone">{() => <div className="stack tight"><code className="secret">{shortcut()}</code><div><Button className="mini" onClick={() => copyShortcut((m) => store.say(m))}>copiar</Button></div></div>}</Field>
+  </div></Card>;
 }
 function FromComputer() {
-  // O React não aceita endereço "javascript:", então ele entra direto no elemento. É um texto fixo do app.
   return <details className="plain-details from-pc"><summary>Salvar direto do computador</summary><div className="stack tight">
     <p className="fine">Mercado Livre, Magalu, Shopee e KaBuM! não deixam o app ler a página pelo link. Este botão lê a página que você está vendo, com foto e preço.</p>
     <ol className="how">
       <li>Mostre a barra de favoritos do navegador (Ctrl + Shift + B, ou ⌘ + Shift + B no Mac).</li>
-      <li>Arraste este botão para ela: <a className="btn mini" draggable ref={(el) => { el?.setAttribute('href', grabber(location.origin)); }} onClick={(e) => e.preventDefault()}>Guardar na wishlist</a></li>
+      <li>Arraste este botão para ela: <Grabber /></li>
       <li>Na página do produto, clique nele.</li>
     </ol>
   </div></details>;
 }
 function FromPhone() {
   const store = useStore();
-  const address = `${location.origin}/wishlist?link=`;
-  const copy = async () => { try { await navigator.clipboard.writeText(address); store.say('Endereço copiado'); } catch { store.say('Não consegui copiar. Selecione o endereço e copie.'); } };
   return <details className="plain-details"><summary>Salvar direto do iPhone</summary><div className="stack tight">
     <p className="fine">Você monta um atalho uma vez. Depois, em qualquer loja: Compartilhar e Guardar na wishlist.</p>
     <ol className="how">
-      <li>Copie este endereço: <code>{address}</code> <Button className="mini" onClick={copy}>copiar</Button></li>
+      <li>Copie este endereço: <code>{shortcut()}</code> <Button className="mini" onClick={() => copyShortcut((m) => store.say(m))}>copiar</Button></li>
       <li>No app Atalhos, toque em + e adicione a ação <b>Abrir URLs</b>.</li>
       <li>No campo da ação, cole o endereço. Logo depois dele, sem espaço, escolha a variável <b>Entrada do Atalho</b>.</li>
       <li>Nas informações do atalho (o i), ligue <b>Mostrar na Folha de Compartilhamento</b>. Nos tipos que ele recebe, deixe só <b>URLs</b>.</li>
