@@ -8,7 +8,7 @@ import { useNow, useSettings, useStore } from '../app/store';
 import { useUs } from '../app/us';
 import { Button, Field, Icon, Sheet } from '../ui/kit';
 import { Capa } from './Capa';
-import { coverUrl, Keep, MusicPicker, songCard, type Song } from './Mandar';
+import { artistOf, coverUrl, Keep, MusicPicker, songCard, wantOf, type Song } from './Mandar';
 import { Painel } from './Relatorio';
 import { Face, useMe, useWhen } from './Us';
 
@@ -65,8 +65,7 @@ export function Agora({ sides, post }: { sides: { mine: boolean; who: string; on
     {t ? <><Cd t={t} /><div><small>{who}{t.now ? ', agora' : t.at && `, ${when(t.at).replace(/^hoje, /, '')}`}</small><b><Out href={t.link}>{t.title}</Out></b><span>{t.artist}</span></div>{t.now && <Now />}{mine && <button type="button" className="icon-btn" aria-label={`Mandar ${t.title} no feed`} title="Mandar no feed" onClick={() => post({ type: 'track', title: t.title, artist: t.artist, link: t.link })}><Icon name="desejo" /></button>}</>
       : <><Face mine={mine} /><p className="fine">{who}: {why(on, h).toLowerCase()}</p></>}</div>; })}</section>;
 }
-const artistOf = (c: UsCard) => (c.copy as { creator?: string } | undefined)?.creator ?? c.sub?.split(' · ')[1] ?? '';
-const Art = ({ card: c }: { card: UsCard }) => <Capa cover={coverUrl(c.cover)} want={{ kind: c.sub?.startsWith('Álbum') ? 'album' : 'song', title: c.title, artist: artistOf(c) }} />;
+const Art = ({ card: c }: { card: UsCard }) => <Capa cover={coverUrl(c.cover)} want={wantOf(c)} />;
 /** Uma música mandada, como capa grande. */
 function Tile({ card: c, children }: { card: UsCard; children: ReactNode }) {
   const body = <><Art card={c} /><b>{c.title}</b>{artistOf(c) && <span>{artistOf(c)}</span>}</>;
