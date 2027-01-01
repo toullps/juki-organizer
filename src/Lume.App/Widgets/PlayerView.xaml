@@ -5,25 +5,32 @@
     <TextBlock x:Name="Empty" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" Margin="4,8"/>
     <StackPanel x:Name="Area">
       <DockPanel>
-        <Border Width="64" Height="64" CornerRadius="10" Margin="0,0,12,0" DockPanel.Dock="Left" Background="{DynamicResource FieldBrush}">
+        <Border Width="46" Height="46" CornerRadius="10" Margin="0,0,11,0" DockPanel.Dock="Left" Background="{DynamicResource FieldBrush}">
           <Border x:Name="Cover" CornerRadius="10"/>
         </Border>
+        <Grid x:Name="ControlsTop" DockPanel.Dock="Right" VerticalAlignment="Center">
+          <StackPanel x:Name="Controls" Orientation="Horizontal" HorizontalAlignment="Center">
+            <Button x:Name="Prev" Style="{DynamicResource IconButton}" Content="&#xE892;" Click="Previous" AutomationProperties.Name="Anterior"/>
+            <Button x:Name="Play" Style="{DynamicResource IconButton}" Width="38" FontSize="17" Click="Toggle" AutomationProperties.Name="Reproduzir ou pausar"/>
+            <Button x:Name="Next" Style="{DynamicResource IconButton}" Content="&#xE893;" Click="NextTrack" AutomationProperties.Name="Próxima"/>
+          </StackPanel>
+        </Grid>
         <StackPanel VerticalAlignment="Center">
-          <TextBlock x:Name="SongTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-          <TextBlock x:Name="SongArtist" FontSize="13" Foreground="{DynamicResource Text2Brush}" TextTrimming="CharacterEllipsis"/>
-          <TextBlock x:Name="SongState" FontSize="11" Foreground="{DynamicResource Text2Brush}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="SongTitle" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock x:Name="SongArtist" FontSize="12" Foreground="{DynamicResource Text2Brush}" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
       </DockPanel>
-      <Slider x:Name="Seek" Style="{DynamicResource Seek}" Maximum="1" Margin="0,10,0,0" AutomationProperties.Name="Posição na faixa"/>
-      <DockPanel>
-        <TextBlock x:Name="Elapsed" FontSize="11" Width="44"/>
-        <TextBlock x:Name="Total" FontSize="11" Width="44" TextAlignment="Right" DockPanel.Dock="Right"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-          <Button x:Name="Prev" Style="{DynamicResource IconButton}" Content="&#xE892;" Click="Previous" AutomationProperties.Name="Anterior"/>
-          <Button x:Name="Play" Style="{DynamicResource IconButton}" Width="40" Click="Toggle" AutomationProperties.Name="Reproduzir ou pausar"/>
-          <Button x:Name="Next" Style="{DynamicResource IconButton}" Content="&#xE893;" Click="NextTrack" AutomationProperties.Name="Próxima"/>
-        </StackPanel>
+      <DockPanel Margin="0,8,0,0">
+        <TextBlock x:Name="Elapsed" FontSize="11" Width="36" VerticalAlignment="Center" Foreground="{DynamicResource Text2Brush}"/>
+        <TextBlock x:Name="Total" FontSize="11" Width="36" TextAlignment="Right" VerticalAlignment="Center" DockPanel.Dock="Right" Foreground="{DynamicResource Text2Brush}"/>
+        <Slider x:Name="Seek" Style="{DynamicResource Seek}" Maximum="1" AutomationProperties.Name="Posição na faixa"/>
       </DockPanel>
+      <StackPanel x:Name="LyricBox" Margin="0,8,0,0" Visibility="Collapsed">
+        <TextBlock x:Name="LyricNow" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="LyricNext" FontSize="12" Foreground="{DynamicResource Text2Brush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+      </StackPanel>
+      <Grid x:Name="ControlsBottom" Margin="0,4,0,0"/>
+      <TextBlock x:Name="SongState" FontSize="11" Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap" HorizontalAlignment="Center"/>
       <Button x:Name="SourceButton" Click="ChangeSource" HorizontalAlignment="Center" FontSize="11" Padding="8,2"/>
     </StackPanel>
   </StackPanel>

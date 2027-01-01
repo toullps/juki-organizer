@@ -37,6 +37,10 @@ Atualizado em 31/12/2026.
 - Juki: corrigida perda de alteração quando o site gravava o mesmo item durante o envio; escuta de
   tempo real com reconexão. 29 testes. Falta o ok para ligar a tabela ao tempo real e publicar o site.
 
+## Ilha como nas referências (31/12, noite)
+- Letras (LRCLIB) na ilha, na pílula e no widget; cabeçalho só com ícones; fundo tingido pela capa.
+- Falta ver no PC. Próximos: visuais completos (papel de parede, cor e vidro), widgets e galeria, mascote e janela central.
+
 ## Decisões
 - Sem pacotes de terceiros: SQLite do Windows via P/Invoke; MVVM próprio; testes em console.
 - Juki é um documento JSON por pessoa (`app_state`, `save_app_state` com `p_base_rev`). O Lume aplica

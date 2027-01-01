@@ -40,6 +40,46 @@ public sealed class MediaService(Dispatcher dispatcher)
     public TimeSpan Position => MediaPick.Position(_position, _updated, DateTimeOffset.Now, Playing, Duration, _rate);
     public event Action? Changed;
 
+    private static readonly HttpClient Web = NewClient();
+    private IReadOnlyList<LyricLine> _lyrics = [];
+    private string _lyricsKey = "";
+    private bool _wantLyrics;
+    public bool WantLyrics
+    {
+        get => _wantLyrics;
+        set { if (_wantLyrics == value) return; _wantLyrics = value; _ = LoadLyricsAsync(); }
+    }
+    public bool HasLyrics => _wantLyrics && HasMedia && _lyrics.Count > 0;
+    public (string Now, string Next) Line => HasLyrics ? Lyrics.At(_lyrics, Position) : ("", "");
+
+    private static HttpClient NewClient()
+    {
+        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("LumeDesktop/0.2");
+        return http;
+    }
+
+    private async Task LoadLyricsAsync()
+    {
+        var key = _wantLyrics && HasMedia && Lyrics.Worth(Title, Artist, Duration) ? Title + "\n" + Artist + "\n" + (int)Duration.TotalSeconds : "";
+        if (key == _lyricsKey) return;
+        _lyricsKey = key;
+        _lyrics = [];
+        Changed?.Invoke();
+        if (key.Length == 0) return;
+        try
+        {
+            var found = await Lyrics.FetchAsync(Web, Title, Artist, Duration);
+            if (key != _lyricsKey) return; // a faixa já mudou
+            _lyrics = found;
+            Changed?.Invoke();
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            if (key == _lyricsKey) _lyricsKey = ""; // tenta de novo na próxima atualização do player
+        }
+    }
+
     public async Task StartAsync()
     {
         try
@@ -91,6 +131,7 @@ public sealed class MediaService(Dispatcher dispatcher)
     private void Clear(string state)
     {
         (HasMedia, Playing, Cover, State) = (false, false, null, state);
+        (_lyrics, _lyricsKey) = ([], "");
         (CanNext, CanPrevious, CanToggle, CanSeek) = (false, false, false, false);
         Changed?.Invoke();
     }
@@ -142,6 +183,7 @@ public sealed class MediaService(Dispatcher dispatcher)
             Clear("O player parou de responder.");
             return;
         }
+        _ = LoadLyricsAsync();
         Changed?.Invoke();
     }
 
@@ -194,6 +236,8 @@ public sealed class MediaService(Dispatcher dispatcher)
         (Title, Artist, Source, State, HasMedia, Playing) = ("Faixa de exemplo", "Artista fictício", "Spotify", "Pausado", true, false);
         (CanNext, CanPrevious, CanToggle, CanSeek, Sources) = (true, true, true, true, 2);
         (Duration, _position, _updated) = (TimeSpan.FromSeconds(168), TimeSpan.FromSeconds(64), DateTimeOffset.MinValue);
+        _wantLyrics = true;
+        _lyrics = [new(TimeSpan.FromSeconds(60), "verso de exemplo desta faixa"), new(TimeSpan.FromSeconds(70), "e o próximo verso vem aqui")];
         Cover = new DrawingImage(new GeometryDrawing(new LinearGradientBrush(Color.FromRgb(0xFF, 0xC1, 0xAA), Color.FromRgb(0x5A, 0x7F, 0xA8), 45), null, new RectangleGeometry(new System.Windows.Rect(0, 0, 64, 64))));
         Changed?.Invoke();
     }

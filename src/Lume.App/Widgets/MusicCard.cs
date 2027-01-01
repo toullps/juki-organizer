@@ -14,6 +14,7 @@ public sealed class MusicCard : Border
         SetResourceReference(StyleProperty, "Card");
         Width = 280;
         Child = Player;
+        Player.UseCardLayout();
         Player.Attach(media);
     }
 }

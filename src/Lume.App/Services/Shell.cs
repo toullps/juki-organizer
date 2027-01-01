@@ -64,7 +64,7 @@ public sealed class Shell : IDisposable
         _store = new LumeStore(App.DataFolder);
         Juki = new JukiService(_store, new DpapiProtector(), _http);
         Tasks = new TaskService(_store, Juki, () => DateOnly.FromDateTime(DateTime.Now));
-        Media = new MediaService(app.Dispatcher);
+        Media = new MediaService(app.Dispatcher) { WantLyrics = Settings.Lyrics };
         _foregroundProc = OnForeground;
         _showProc = OnWindowShown;
         _barCheck.Tick += (_, _) => CheckBar();
@@ -72,6 +72,7 @@ public sealed class Shell : IDisposable
 
     public void Start()
     {
+        Media.WantLyrics = Settings.Lyrics && !_capturing;
         Motion.UserReduced = Settings.ReduceMotion;
         Motion.Bouncy = Settings.LiquidMotion;
         Settings.Widget(AppSettings.Dock).AlwaysOnTop = Settings.DockMode != "atras";

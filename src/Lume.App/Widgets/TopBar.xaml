@@ -19,7 +19,7 @@
           <Image.Clip><RectangleGeometry Rect="0,0,21,21" RadiusX="5" RadiusY="5"/></Image.Clip>
         </Image>
         <TextBlock x:Name="PillIcon" FontFamily="{DynamicResource IconFont}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}" Margin="0,0,7,0"/>
-        <TextBlock x:Name="PillText" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" MaxWidth="201" MinWidth="45" TextAlignment="Center"
+        <TextBlock x:Name="PillText" VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" MaxWidth="232" MinWidth="45" TextAlignment="Center"
                    TextTrimming="CharacterEllipsis" Typography.NumeralAlignment="Tabular"/>
         <StackPanel x:Name="Wave" Margin="9,0,1,0" Height="14" Orientation="Horizontal" VerticalAlignment="Center"/>
         <Button x:Name="PillToggle" Style="{DynamicResource IconButton}" Width="23" Height="22" FontSize="11"
@@ -29,18 +29,17 @@
 
     <Border x:Name="Panel" Style="{DynamicResource Card}" CornerRadius="0,0,24,24" Width="398" Padding="0" Visibility="Collapsed">
       <Grid>
-        <Border x:Name="AlbumWash" CornerRadius="0,0,23,23" IsHitTestVisible="False" Opacity="0.16"/>
+        <Border x:Name="AlbumWash" CornerRadius="0,0,23,23" IsHitTestVisible="False"/>
         <StackPanel Margin="14,8,14,14">
-          <DockPanel Margin="0,0,0,8">
-            <Button DockPanel.Dock="Right" Style="{DynamicResource IconButton}" Content="&#xE70E;" Click="Fold" ToolTip="Recolher (Esc)" AutomationProperties.Name="Recolher ilha"/>
-            <TextBlock x:Name="SectionName" DockPanel.Dock="Right" Foreground="{DynamicResource Text2Brush}" FontSize="12"
-                       FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <DockPanel Margin="-4,0,0,6">
+            <Button x:Name="LyricsButton" DockPanel.Dock="Right" Content="Letras" Click="ToggleLyrics" FontSize="11" FontWeight="SemiBold"
+                    Padding="11,3" VerticalAlignment="Center" ToolTip="Mostrar letras. Envia o nome da faixa e do artista (também de vídeos curtos) ao LRCLIB."/>
             <StackPanel Orientation="Horizontal">
-              <Button x:Name="TabMusic" Style="{DynamicResource IconButton}" Content="&#xE8D6;" Tag="0" Click="Tab" ToolTip="Música" AutomationProperties.Name="Música"/>
-              <Button x:Name="TabTasks" Style="{DynamicResource IconButton}" Content="&#xE9D5;" Tag="1" Click="Tab" ToolTip="Hoje" AutomationProperties.Name="Hoje"/>
-              <Button x:Name="TabFocus" Style="{DynamicResource IconButton}" Content="&#xE916;" Tag="2" Click="Tab" ToolTip="Foco" AutomationProperties.Name="Foco"/>
-              <Button x:Name="TabMore" Style="{DynamicResource IconButton}" Content="&#xF0E2;" Tag="3" Click="Tab" ToolTip="Atalhos" AutomationProperties.Name="Atalhos"/>
-              <Button x:Name="TabAlerts" Style="{DynamicResource IconButton}" Content="&#xEA8F;" Tag="4" Click="Tab" ToolTip="Avisos de conversas" AutomationProperties.Name="Avisos de conversas"/>
+              <Button x:Name="TabMusic" Style="{DynamicResource IconButton}" Width="28" Height="26" FontSize="13" Content="&#xE8D6;" Tag="0" Click="Tab" ToolTip="Música" AutomationProperties.Name="Música"/>
+              <Button x:Name="TabTasks" Style="{DynamicResource IconButton}" Width="28" Height="26" FontSize="13" Content="&#xE9D5;" Tag="1" Click="Tab" ToolTip="Hoje" AutomationProperties.Name="Hoje"/>
+              <Button x:Name="TabFocus" Style="{DynamicResource IconButton}" Width="28" Height="26" FontSize="13" Content="&#xE916;" Tag="2" Click="Tab" ToolTip="Foco" AutomationProperties.Name="Foco"/>
+              <Button x:Name="TabMore" Style="{DynamicResource IconButton}" Width="28" Height="26" FontSize="13" Content="&#xF0E2;" Tag="3" Click="Tab" ToolTip="Atalhos" AutomationProperties.Name="Atalhos"/>
+              <Button x:Name="TabAlerts" Style="{DynamicResource IconButton}" Width="28" Height="26" FontSize="13" Content="&#xEA8F;" Tag="4" Click="Tab" ToolTip="Avisos de conversas" AutomationProperties.Name="Avisos de conversas"/>
             </StackPanel>
           </DockPanel>
           <Grid x:Name="Pages" ClipToBounds="True">

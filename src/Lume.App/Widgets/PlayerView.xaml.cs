@@ -10,10 +10,14 @@ public partial class PlayerView : UserControl
 {
     private MediaService? _media;
     private bool _dragging;
+    // Os versos mudam mais depressa que o relógio; só roda com a letra à vista e a música tocando.
+    private readonly System.Windows.Threading.DispatcherTimer _verse = new() { Interval = TimeSpan.FromMilliseconds(250) };
 
     public PlayerView()
     {
         InitializeComponent();
+        _verse.Tick += (_, _) => Update();
+        IsVisibleChanged += (_, _) => Update();
         Seek.PreviewMouseLeftButtonDown += (_, _) => _dragging = true;
         Seek.PreviewMouseLeftButtonUp += (_, _) => { _dragging = false; _media?.Seek(Seek.Value); };
         Seek.LostMouseCapture += (_, _) => _dragging = false;
@@ -25,6 +29,16 @@ public partial class PlayerView : UserControl
         _media = media;
         media.Changed += Update;
         Update();
+    }
+
+    /// <summary>No widget da área de trabalho o verso é maior e os controles ficam embaixo.</summary>
+    public void UseCardLayout()
+    {
+        ControlsTop.Children.Remove(Controls);
+        ControlsBottom.Children.Add(Controls);
+        LyricNow.FontSize = 16;
+        LyricNow.MaxHeight = 66;
+        LyricNext.Visibility = Visibility.Collapsed;
     }
 
     private static string Time(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
@@ -39,7 +53,13 @@ public partial class PlayerView : UserControl
             Cover.Background = m.Cover is null ? null : new ImageBrush(m.Cover) { Stretch = Stretch.UniformToFill };
         SongTitle.Text = m.Title;
         SongArtist.Text = m.Artist;
-        SongState.Text = m.Warning ?? m.State + " · " + m.Source;
+        SongState.Text = m.Warning ?? "";
+        SongState.Visibility = m.Warning is null ? Visibility.Collapsed : Visibility.Visible;
+        var (now, next) = m.Line;
+        LyricNow.Text = now;
+        LyricNext.Text = next;
+        LyricBox.Visibility = m.HasLyrics ? Visibility.Visible : Visibility.Collapsed;
+        if (IsVisible && m.Playing && m.HasLyrics) _verse.Start(); else _verse.Stop();
         Play.Content = m.Playing ? "\uE769" : "\uE768";
         Play.IsEnabled = m.CanToggle;
         Prev.IsEnabled = m.CanPrevious;

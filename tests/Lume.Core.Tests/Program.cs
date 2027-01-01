@@ -551,6 +551,34 @@ Test("vidro: degradê legível sem compositor e modo sólido opaco", () =>
     }
 });
 
+Test("letras: tempos, verso atual, próximo e trecho sem canto", () =>
+{
+    var lines = Lyrics.Parse("[ar:x]\n[00:12.50]primeiro\n[00:20.00][01:00.00]refrão\n[00:30.00]");
+    Eq(4, lines.Count);
+    Eq(("♪", "primeiro"), Lyrics.At(lines, TimeSpan.FromSeconds(1)));
+    Eq(("primeiro", "refrão"), Lyrics.At(lines, TimeSpan.FromSeconds(12.5)));
+    Eq(("♪", "refrão"), Lyrics.At(lines, TimeSpan.FromSeconds(31)));
+    Eq(("", ""), Lyrics.At([], TimeSpan.Zero));
+});
+
+Test("letras: só a duração próxima serve e vídeo longo não é consultado", () =>
+{
+    var json = """[{"duration":100,"syncedLyrics":"[00:01.00]outra"},{"duration":181,"syncedLyrics":"[00:01.00]certa"},{"duration":180,"syncedLyrics":null}]""";
+    Eq("certa", Lyrics.Pick(json, TimeSpan.FromSeconds(180))[0].Text);
+    Eq(0, Lyrics.Pick(json, TimeSpan.FromSeconds(140)).Count);
+    Eq(false, Lyrics.Worth("Aula", "Canal", TimeSpan.FromMinutes(40)));
+    Eq(true, Lyrics.Worth("Faixa", "Artista", TimeSpan.FromMinutes(3)));
+});
+
+Test("ilha: cor da capa mantém o texto legível", () =>
+{
+    foreach (var (r, g, b) in new (byte, byte, byte)[] { (255, 255, 255), (255, 230, 0), (10, 10, 10), (200, 40, 60) })
+    {
+        Eq(true, Looks.Contrast(CoverTint.From(r, g, b, true), "#FFFFFF") >= 7);
+        Eq(true, Looks.Contrast(CoverTint.From(r, g, b, false), "#2A2627") >= 7);
+    }
+});
+
 Test("ilha: aviso, foco, música e relógio por ordem de prioridade", () =>
 {
     IslandSummary Read(string? notice, bool focus, bool music, bool paused = false, bool finished = false) =>

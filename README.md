@@ -27,6 +27,9 @@ Em **Aparência**, desmarque **Painéis sólidos** para ver a transparência. **
 
 Passe o ponteiro sobre a ilha para abrir música, Hoje, foco, atalhos e avisos. A lupa, o Iniciar, o alto-falante, as janelas e o relógio abrem painéis do Lume. A seta abre a central. [Teste os painéis com dados fictícios](Lume-Paineis-Previa.html). A [prévia local](Lume-Vidro-Previa.html) demonstra a interação com dados fictícios e efeitos do navegador, sem executar o aplicativo.
 
+## Letras
+Na aba Música da ilha, o botão **Letras** liga e desliga os versos sincronizados. Com ele ligado, o Lume envia o nome da faixa e do artista ao [LRCLIB](https://lrclib.net) (em vídeos curtos do navegador, o título e o canal). Nem toda música tem letra lá.
+
 ## Usar
 - **Ícone da bandeja** (perto do relógio do Windows, talvez na setinha `^`): um círculo escuro com uma luz pêssego.
   Clique abre o painel; o botão direito mostra o menu.

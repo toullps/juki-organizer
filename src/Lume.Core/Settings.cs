@@ -58,6 +58,8 @@ public sealed class AppSettings
     public bool HideTaskbar { get; set; }
     public bool ReleaseTaskbarSpace { get; set; }
     public bool ChatAlerts { get; set; }
+    /// <summary>Buscar letras sincronizadas (envia faixa e artista ao LRCLIB).</summary>
+    public bool Lyrics { get; set; } = true;
     public string LastSection { get; set; } = "aparencia";
     public List<string> FileFavorites { get; set; } = [];
     public List<DockEntry> DockItems { get; set; } = [];

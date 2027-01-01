@@ -62,12 +62,24 @@ public partial class TopBar : UserControl
         Pill.MouseLeftButtonUp += (_, _) => Expand();
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { Collapse(); e.Handled = true; } };
         Player.Attach(shell.Media);
+        _verse.Tick += (_, _) => { if (_shell.Media.Line.Now != _line) Update(); };
         shell.Media.Changed += Update;
         shell.Alerts.Changed += ShowAlerts;
         shell.Alerts.Changed += Flash;
         _flashOff.Tick += (_, _) => { _flashOff.Stop(); _flash = null; Update(); };
         ShowAlerts();
         ShowTab(0);
+        Update();
+    }
+
+    private readonly DispatcherTimer _verse = new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private string _line = "";
+
+    private void ToggleLyrics(object sender, RoutedEventArgs e)
+    {
+        _shell.Settings.Lyrics = !_shell.Settings.Lyrics;
+        _shell.Save();
+        _shell.Media.WantLyrics = _shell.Settings.Lyrics;
         Update();
     }
 
@@ -152,8 +164,13 @@ public partial class TopBar : UserControl
         var glyph = m.Playing ? "\uE769" : "\uE768";
 
         var summary = IslandSummary.Select(_flash, f.Active, f.Finished, f.Paused, Time(f.Remaining),
-            m.HasMedia, m.Playing, m.Title, DateTime.Now.ToString(_shell.Settings.Use24Hours ? "HH:mm" : "h:mm", Dates.PtBr));
+            m.HasMedia, m.Playing, m.Line.Now is { Length: > 1 } verse ? verse : m.Title, DateTime.Now.ToString(_shell.Settings.Use24Hours ? "HH:mm" : "h:mm", Dates.PtBr));
         _summaryTab = summary.Tab;
+        _line = m.Line.Now;
+        if (IsVisible && !Expanded && m.Playing && m.HasLyrics) _verse.Start(); else _verse.Stop();
+        LyricsButton.Visibility = _tab == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_shell.Settings.Lyrics) { LyricsButton.SetResourceReference(BackgroundProperty, "AccentBrush"); LyricsButton.SetResourceReference(ForegroundProperty, "OnAccentBrush"); }
+        else { LyricsButton.ClearValue(BackgroundProperty); LyricsButton.ClearValue(ForegroundProperty); }
         PillText.Text = summary.Text;
         PillText.ToolTip = summary.Text;
         PillIcon.Text = summary.Glyph;
@@ -182,13 +199,11 @@ public partial class TopBar : UserControl
         _tab = index;
         var previousHeight = Pages.ActualHeight;
         var tabs = new[] { TabMusic, TabTasks, TabFocus, TabMore, TabAlerts };
-        SectionName.Text = (string)tabs[index].ToolTip;
-        if (index == 4) SectionName.Text = "Avisos";
         for (var i = 0; i < tabs.Length; i++)
         {
-            tabs[i].SetResourceReference(ForegroundProperty, i == index ? "OnAccentBrush" : "Text2Brush");
-            if (i == index) tabs[i].SetResourceReference(BackgroundProperty, "AccentBrush");
-            else tabs[i].ClearValue(BackgroundProperty);
+            tabs[i].SetResourceReference(ForegroundProperty, i == index ? "TextBrush" : "Text2Brush");
+            if (i == index) tabs[i].SetResourceReference(BackgroundProperty, "HoverBrush");
+            else tabs[i].Background = Brushes.Transparent;
         }
         LayoutActions.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
         var pages = new FrameworkElement[] { MusicPage, TasksPage, FocusPage, MorePage, AlertsPage };
@@ -212,14 +227,25 @@ public partial class TopBar : UserControl
         _washEnabled = enabled;
         _cover = cover;
         AlbumWash.Background = null;
-        if (!enabled || cover == null) return;
-        // Réplica de baixa resolução só da capa, para colorir o painel sem desfocar o texto.
-        if (cover is BitmapSource bitmap && bitmap.PixelWidth > 0 && bitmap.PixelHeight > 0)
+        if (!enabled || cover is not BitmapSource bitmap || bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0) return;
+        var dark = _shell.Settings.DarkControls || Looks.IsDark(_shell.Settings.ThemeMode, DateTime.Now) || _shell.Settings.Look == "lago";
+        var tint = (Color)ColorConverter.ConvertFromString(Tint(bitmap, dark));
+        AlbumWash.Background = new LinearGradientBrush(Color.FromArgb(0x30, tint.R, tint.G, tint.B), Color.FromArgb(0xF2, tint.R, tint.G, tint.B), 90);
+    }
+
+    /// <summary>Cor média dos pixels mais vivos da capa.</summary>
+    private static string Tint(BitmapSource cover, bool dark)
+    {
+        var small = new FormatConvertedBitmap(new TransformedBitmap(cover, new ScaleTransform(8d / cover.PixelWidth, 8d / cover.PixelHeight)), PixelFormats.Bgra32, null, 0);
+        var pixels = new byte[small.PixelWidth * small.PixelHeight * 4];
+        small.CopyPixels(pixels, small.PixelWidth * 4, 0);
+        double r = 0, g = 0, b = 0, total = 0;
+        for (var i = 0; i < pixels.Length; i += 4)
         {
-            cover = new TransformedBitmap(bitmap, new ScaleTransform(4d / bitmap.PixelWidth, 3d / bitmap.PixelHeight));
-            RenderOptions.SetBitmapScalingMode(AlbumWash, BitmapScalingMode.HighQuality);
+            var weight = 1 + Math.Max(pixels[i], Math.Max(pixels[i + 1], pixels[i + 2])) - Math.Min(pixels[i], Math.Min(pixels[i + 1], pixels[i + 2]));
+            (b, g, r, total) = (b + pixels[i] * weight, g + pixels[i + 1] * weight, r + pixels[i + 2] * weight, total + weight);
         }
-        AlbumWash.Background = new ImageBrush(cover) { Stretch = Stretch.Fill };
+        return CoverTint.From((byte)(r / total), (byte)(g / total), (byte)(b / total), dark);
     }
 
     private void AnimateBars(bool play)

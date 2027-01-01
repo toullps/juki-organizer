@@ -19,7 +19,7 @@
 - Dock inferior. A Central de Controle permite reativar a barra nativa e abrir a bandeja. A ocultação é global e a dock ocupa um monitor. Após recriação das janelas do Explorer, a visibilidade anterior de identificadores desconhecidos é presumida visível.
 - Tempo real com o Juki: depende de incluir a tabela `records` no `supabase_realtime` (servidor) e de
   publicar a mudança correspondente no site. Sem isso, o Lume confere a cada minuto.
-- Música: sem letras nem volume por app; busca depende do player aceitar.
+- Música: letras só quando o LRCLIB tem versos com tempo para a mesma duração; sem volume por app; busca depende do player aceitar.
 - Avisos de conversas: experimental; pode não funcionar sem pacote instalado.
 - Foco: não continua se o app for fechado.
 
