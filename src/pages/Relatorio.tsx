@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { addDays, longDay, shortDay, weekday, WEEKDAYS } from '../core/dates';
-import { history, reportOf, together, type Count, type Listen, type Report } from '../core/listens';
+import { fuse, history, reportOf, together, type Count, type Listen, type Report } from '../core/listens';
+import { local } from '../core/us';
 import { useNow, useSettings, useStore } from '../app/store';
-import { useUs } from '../app/us';
+import { playsOf, useUs } from '../app/us';
 import { Button, Pick } from '../ui/kit';
 import { Capa } from './Capa';
 import { Face, useWhen } from './Us';
@@ -12,15 +13,27 @@ const KINDS: [Kind, string, string][] = [['songs', 'Músicas', 'Mais tocada'], [
 const PARTS = ['de madrugada', 'de manhã', 'à tarde', 'à noite'];
 const times = (n: number) => `${n} ${n === 1 ? 'vez' : 'vezes'}`, plays = (n: number) => `${n} ${n === 1 ? 'música' : 'músicas'}`;
 
-function useHistory(user: string | undefined, days: number): Listen[] | 'error' | undefined {
+/** O histórico de um lado: o do ListenBrainz, se houver, mais o que o servidor anotou pelo Last.fm. */
+function useHistory(own: boolean, user: string | undefined, lastfm: string | undefined, days: number): Listen[] | 'error' | undefined {
   const [got, set] = useState<Listen[] | 'error'>();
-  useEffect(() => { let on = true; if (user) history(user, days).then((l) => on && set(l), () => on && set((old) => old ?? 'error')); return () => { on = false; }; }, [user, days]);
+  useEffect(() => {
+    if (!user && !lastfm) return;
+    let on = true;
+    const load = async () => {
+      const [late, plays] = await Promise.all([user ? history(user, days).catch(() => undefined) : [], lastfm ? playsOf(days).then((l) => l.filter((p) => p.mine === own)) : []]);
+      if (on) set((old) => (late ? fuse(late, plays) : Array.isArray(old) ? old : plays.length ? fuse([], plays) : 'error'));
+    };
+    void load();
+    const t = window.setInterval(() => { if (!document.hidden) void load(); }, 120_000);
+    return () => { on = false; window.clearInterval(t); };
+  }, [own, user, lastfm, days]);
   return got;
 }
 const Pic = ({ c, kind }: { c: Count; kind: Kind }) => <Capa cover={c.cover} want={kind === 'artists' ? { kind: 'artist', title: '', artist: c.name } : { kind: kind === 'albums' ? 'album' : 'song', title: c.name, artist: c.artist }} />;
 
 /** O relatório das músicas: de hoje para trás, com os números de cada um. */
-export function Relatorio({ mine, theirs }: { mine?: string; theirs?: string }) {
+export function Relatorio({ mine: lbMine, theirs: lbTheirs, fmMine, fmTheirs }: { mine?: string; theirs?: string; fmMine?: string; fmTheirs?: string }) {
+  const mine = lbMine ?? fmMine, theirs = lbTheirs ?? fmTheirs;
   const { us, name } = useUs();
   const store = useStore();
   const s = useSettings();
@@ -28,11 +41,13 @@ export function Relatorio({ mine, theirs }: { mine?: string; theirs?: string }) 
   const { today } = useNow();
   const [days, setDays] = useState<7 | 30>(7);
   const [kind, setKind] = useState<Kind>('songs');
-  const span = days === 7 ? 35 : 60, a = useHistory(mine, span), b = useHistory(theirs, span);
+  const span = days === 7 ? 35 : 60, a = useHistory(true, lbMine, fmMine, span), b = useHistory(false, lbTheirs, fmTheirs, span);
   const me = useMemo(() => (mine && Array.isArray(a) ? reportOf(a, mine, today, days) : undefined), [a, mine, today, days]);
   const other = useMemo(() => (theirs && Array.isArray(b) ? reportOf(b, theirs, today, days) : undefined), [b, theirs, today, days]);
   const from = addDays(today, 1 - days), list = [me && { r: me, who: 'Você', mine: true }, other && { r: other, who: name, mine: false }].filter((x): x is { r: Report; who: string; mine: boolean } => !!x);
   const both = me && other ? together(me, other) : undefined, most = Math.max(1, ...list.map((x) => x.r.total)), peak = Math.max(1, ...list.flatMap((x) => x.r.days));
+  // Sem ListenBrainz, a conta começa no dia em que o app passou a anotar.
+  const young = (l: Listen[] | 'error' | undefined, lb?: string) => { if (lb || !Array.isArray(l) || !l.length) return undefined; const d = local(new Date(Math.min(...l.map((x) => x.listened_at ?? Infinity)) * 1000).toISOString()).day; return d > from ? d : undefined; };
   const period = days === 7 ? 'nos últimos 7 dias' : 'nos últimos 30 dias', any = list.some((x) => x.r.total);
   const send = () => {
     const line = (r: Report, who: string) => r.total ? `${who}: ${plays(r.total)}. Mais tocada: ${r.songs[0].name}, de ${r.songs[0].artist}. Artista: ${r.artists[0].name}.` : '';
@@ -41,7 +56,7 @@ export function Relatorio({ mine, theirs }: { mine?: string; theirs?: string }) 
   };
   return <section className="us-report" aria-label="Relatório">
     <header><h2>Relatório</h2><Pick label="Período" value={days} options={[[7, '7 dias'], [30, '30 dias']]} onPick={(d) => setDays((d ?? 7) as 7 | 30)} />{any && <Button onClick={send}>Mandar no feed</Button>}</header>
-    <p className="fine">De {shortDay(from)} até hoje, {shortDay(today)}.{(!mine || !theirs) && ` ${mine ? `${name} ainda não ligou as músicas` : 'Você ainda não ligou as suas músicas'}, então só dá para contar um lado.`}{(a === 'error' || b === 'error') && ' O ListenBrainz não respondeu agora.'}{((mine && !a) || (theirs && !b)) && ' Contando…'}</p>
+    <p className="fine">De {shortDay(from)} até hoje, {shortDay(today)}.{(!mine || !theirs) && ` ${mine ? `${name} ainda não ligou as músicas` : 'Você ainda não ligou as suas músicas'}, então só dá para contar um lado.`}{(a === 'error' || b === 'error') && ' O serviço de música não respondeu agora.'}{((mine && !a) || (theirs && !b)) && ' Contando…'}{young(a, lbMine) && ` As suas contam desde ${shortDay(young(a, lbMine)!)}.`}{young(b, lbTheirs) && ` As de ${name} contam desde ${shortDay(young(b, lbTheirs)!)}.`}</p>
     {list.length > 0 && <div className="us-both">
       <div className="card"><h3>{!both ? 'Quanto ouviu' : me!.total === other!.total ? 'Empate' : `${me!.total > other!.total ? 'Você' : name} ouviu mais`}</h3><ul className="us-more">{list.map((x) => <li key={x.who}><Face mine={x.mine} /><div><p><span>{x.who}</span><b>{x.r.total}</b></p><i className={`us-meter ${x.mine ? '' : 'b'}`} style={{ width: `${(x.r.total / most) * 100}%` }} /></div></li>)}</ul>
         {list.map((x) => x.r.before !== undefined && x.r.total !== x.r.before && <p key={x.who} className="fine">{x.who}: {Math.abs(x.r.total - x.r.before)} {x.r.total > x.r.before ? 'a mais' : 'a menos'} que nos {days} dias antes.</p>)}

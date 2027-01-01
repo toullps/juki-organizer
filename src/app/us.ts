@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { makeCtx, saveSettings } from '../core/actions';
 import { settingsOf } from '../core/model';
 import { artistsOf, ownList } from '../core/kpop';
+import type { Play } from '../core/listens';
 import { brl } from '../core/money';
 import { photoOk } from '../core/photo';
 import { EMPTY, merge, planEvents, upkeep, type Data, type Person, type UsKind, type UsRow, type UsSnap } from '../core/us';
@@ -12,6 +13,15 @@ interface Pic { id: string; data: string }
 export interface UsView extends UsSnap { offline: boolean }
 type Extra = Partial<Pick<UsRow, 'openAt' | 'parent' | 'ep'>>;
 const rpc = async (name: string, args?: object) => { const { data, error } = await cloud!.rpc(name, args); if (error) throw error; return data as unknown; };
+const noted = new Map<number, { at: number; got: Promise<Play[]> }>();
+/** As músicas que o servidor anotou nos últimos dias. Uma pergunta serve para os dois lados; sem resposta, fica sem elas. */
+export function playsOf(days: number): Promise<Play[]> {
+  const old = noted.get(days);
+  if (old && Date.now() - old.at < 30_000) return old.got;
+  const got = cloud ? rpc('us_plays_since', { since: new Date(Date.now() - days * 86_400_000).toISOString() }).then((x) => x as Play[], () => []) : Promise.resolve([]);
+  noted.set(days, { at: Date.now(), got });
+  return got;
+}
 /** Recusa do banco, e não falta de internet. */
 const refused = (e: unknown) => /^(22|23|P0|54)/.test((e as { code?: string }).code ?? '');
 
