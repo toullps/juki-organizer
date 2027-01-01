@@ -84,7 +84,7 @@ function Line({ item, tone, today, star }: { item: TaskItem; tone: number; today
   const wait = item.done ? undefined : blockers(db, t)[0];
   const first = star && !!get(db, 'day', A.dayId(today))?.priorities?.includes(item.key);
   // O que passou do dia aparece só com a data, sem cobrança.
-  const when = item.done ? '' : [item.day ? relativeDay(item.day, today) : t.deadline ? '' : 'sem data', t.time && item.day && niceTime(t.time)].filter((x, n) => x && !(star && n === 0)).join(' ');
+  const when = item.done ? '' : [item.day ? relativeDay(item.day, today) : t.deadline ? '' : 'sem data', item.time && item.day && niceTime(item.time)].filter((x, n) => x && !(star && n === 0)).join(' ');
   const more = item.done ? '' : [t.status === 'doing' && 'em andamento', t.deadline && `prazo ${relativeDay(t.deadline, today)}`, wait && `depois de "${wait.title}"`].filter(Boolean).join(' · ');
   return (
     <li className={item.done ? 'done' : ''}>

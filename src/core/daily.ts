@@ -12,7 +12,7 @@ export const CLOSE_AT = '20:00';
 export function leftovers(db: Db, today: Day, time: string): TaskItem[] {
   const day = get(db, 'day', `day:${today}`);
   if (time < CLOSE_AT || day?.closed) return [];
-  return notDone(itemsOn(db, today)).filter((i) => !(i.task.time && i.task.time > time) && lastDay(i.task)! <= today);
+  return notDone(itemsOn(db, today)).filter((i) => !(i.time && i.time > time) && lastDay(i.task)! <= today);
 }
 /** Leva para amanhã. O que já se repete amanhã só pula hoje, para não aparecer em dobro. */
 export const carry = (db: Db, c: Ctx, items: TaskItem[]): Change => items.flatMap((i) => {

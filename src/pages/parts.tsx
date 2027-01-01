@@ -16,7 +16,8 @@ export function useTaskActions() {
     toggle: (i: TaskItem) => i.done
       ? store.run((db, c) => A.reopenTask(db, c, i), 'Tarefa reaberta')
       : store.run((db, c) => withTimer(db, c, i.task.id, A.completeTask(db, c, i)), game ? `Feito! ${i.task.title}` : 'Feito!'),
-    move: (i: TaskItem, to: Day | undefined, today: Day) => store.run((db, c) => A.moveItem(db, c, i, to), to ? `Foi para ${relativeDay(to, today)}` : i.occ ? 'Pulada desta vez' : 'Ficou sem data'),
+    move: (i: TaskItem, to: Day | undefined, today: Day) => store.run((db, c) => A.moveItem(db, c, i, to), to ? `Foi para ${relativeDay(to, today)}` : i.occ ? 'Pulada só desta vez' : 'Ficou sem data'),
+    retime: (i: TaskItem, time: string | undefined) => store.run((db, c) => A.retimeItem(db, c, i, time), time && time !== i.task.time ? `Só desta vez às ${niceTime(time)}` : 'Horário de sempre'),
   };
 }
 /** Aparece nas primeiras vezes, até o app saber quanto aquilo costuma levar. */
@@ -42,7 +43,7 @@ export function TaskRow({ item, showDay, star, tag, last, timed }: { item: TaskI
   const facts = [
     t.status === 'doing' && !item.done && 'em andamento',
     showDay && item.day && relativeDay(item.day, today),
-    t.time && niceTime(t.time),
+    item.time && niceTime(item.time),
     t.deadline && !item.done && `prazo ${relativeDay(t.deadline, today)}`,
     t.minutes && `${t.times?.length ? 'costuma levar ' : ''}${t.minutes} min`,
     wait && `depois de "${wait.title}"`,

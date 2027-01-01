@@ -25,7 +25,7 @@ export function suggest(db: Db, m: Moment): Suggestion[] {
     if (m.minutes && t.minutes && t.minutes > m.minutes) return;
     // Cansaço corta o que foi marcado como pesado. Sem marcação, a tarefa continua valendo.
     if (t.energy && t.energy > energy) return;
-    if (t.time && item.day === m.today && minutesOf(t.time) > now + 30) return;
+    if (item.time && item.day === m.today && minutesOf(item.time) > now + 30) return;
     let score = 0;
     if (t.status === 'doing') score += 6;
     if (item.day === m.today) score += 5;

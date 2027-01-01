@@ -59,6 +59,8 @@ export interface Occurrence extends Base {
   taskId: string;
   date: Day;
   movedTo?: Day;
+  /** Horário só desta vez. Sem valor, vale o da tarefa. */
+  time?: string;
   status: 'open' | 'done' | 'skipped';
   doneOn?: Day;
 }

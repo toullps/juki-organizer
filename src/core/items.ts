@@ -1,5 +1,5 @@
 import { addDays, type Day } from './dates';
-import { all, get, isApart, settingsOf, type CalEvent, type Db, type Habit, type HabitLog, type Occurrence, type Task } from './model';
+import { all, get, isApart, settingsOf, type CalEvent, type Db, type Habit, type HabitLog, type Occurrence, type Rule, type Task } from './model';
 import { nextOccurrence, occursOn } from './recurrence';
 import { isWaterHabit, WATER, waterFirst } from './water';
 
@@ -10,17 +10,19 @@ export interface TaskItem {
   /** Dia original da ocorrência, quando a tarefa se repete. */
   occ?: Day;
   day?: Day;
+  /** Horário desta vez: o da tarefa, ou o que foi mudado só neste dia. */
+  time?: string;
   done: boolean;
 }
 export const occId = (taskId: string, date: Day) => `occ:${taskId}:${date}`;
 export const occurrenceOf = (db: Db, taskId: string, date: Day): Occurrence | undefined => get(db, 'occurrence', occId(taskId, date));
 export const isLive = (t: Task) => t.status === 'open' || t.status === 'doing';
 
-const occItem = (task: Task, occ: Day, o?: Occurrence): TaskItem => ({ key: `${task.id}@${occ}`, task, occ, day: o?.movedTo ?? occ, done: o?.status === 'done' });
+const occItem = (task: Task, occ: Day, o?: Occurrence): TaskItem => ({ key: `${task.id}@${occ}`, task, occ, day: o?.movedTo ?? occ, time: o?.time ?? task.time, done: o?.status === 'done' });
 /** Tarefa ou compromisso de vários dias seguidos. */
 export const lastDay = (r: { date?: Day; endDate?: Day; rule?: unknown }): Day | undefined => (!r.rule && r.date && r.endDate && r.endDate > r.date ? r.endDate : r.date);
 export const covers = (r: { date?: Day; endDate?: Day; rule?: unknown }, day: Day): boolean => !!r.date && r.date <= day && day <= lastDay(r)!;
-const plainItem = (task: Task): TaskItem => ({ key: task.id, task, day: task.date, done: task.status === 'done' });
+const plainItem = (task: Task): TaskItem => ({ key: task.id, task, day: task.date, time: task.time, done: task.status === 'done' });
 
 /** A viagem em que o dia cai, se houver. */
 export const tripOn = (db: Db, day: Day) => settingsOf(db).trips?.find((t) => day >= t.from && day <= t.to);
@@ -45,11 +47,24 @@ export function itemsOn(db: Db, day: Day): TaskItem[] {
   }
   return out.sort(byDay);
 }
+/** Acontece quase todo dia (quatro vezes por semana ou mais). No mês vira uma linha só, em vez de encher os quadradinhos. */
+export const frequent = (r: { rule?: Rule }): boolean => !!r.rule && r.rule.every === 1 && (r.rule.freq === 'day' || (r.rule.freq === 'week' && (r.rule.weekdays?.length ?? 0) >= 4));
+/** Esta vez está igual às outras: no dia e no horário de sempre. */
+export const usual = (i: TaskItem): boolean => i.day === i.occ && i.time === i.task.time;
+/** Vezes que saíram do padrão e ainda estão por vir: puladas, em outro dia ou em outro horário. */
+export const changedTimes = (db: Db, t: Task, from: Day): Occurrence[] =>
+  all(db, 'occurrence').filter((o) => o.taskId === t.id && o.status !== 'done' && (o.movedTo && o.movedTo > o.date ? o.movedTo : o.date) >= from && (o.status === 'skipped' || (!!o.movedTo && o.movedTo !== o.date) || (!!o.time && o.time !== t.time))).sort((a, b) => a.date.localeCompare(b.date));
+/** Dias em que uma tarefa frequente não vai acontecer, por ter sido pulada ou levada para outro dia. */
+export const missedOn = (db: Db, day: Day): { task: Task; occ: Occurrence }[] => all(db, 'occurrence').flatMap((occ) => {
+  if (occ.date !== day || (occ.status !== 'skipped' && (!occ.movedTo || occ.movedTo === day))) return [];
+  const task = get(db, 'task', occ.taskId);
+  return task?.date && isLive(task) && frequent(task) && occursOn(task.rule!, task.date, day) ? [{ task, occ }] : [];
+});
 /** Ordem dentro de um dia: em andamento, com horário, prioridade, mais antiga. */
 export function byDay(a: TaskItem, b: TaskItem): number {
   return Number(a.done) - Number(b.done)
     || Number(b.task.status === 'doing') - Number(a.task.status === 'doing')
-    || (a.task.time ?? '99').localeCompare(b.task.time ?? '99')
+    || (a.time ?? '99').localeCompare(b.time ?? '99')
     || (a.task.priority ?? 4) - (b.task.priority ?? 4)
     || a.task.createdAt.localeCompare(b.task.createdAt);
 }
