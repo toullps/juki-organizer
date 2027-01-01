@@ -1,0 +1,61 @@
+-- Prova dos acertos nos avisos. Roda depois de base.sql e das migrações, em um banco vazio de teste.
+\set ON_ERROR_STOP on
+\set a '''00000000-0000-4000-8000-00000000000a'''
+\set b '''00000000-0000-4000-8000-00000000000b'''
+insert into auth.users values (:a), (:b);
+insert into public.us_pairs (a, b) values (:a, :b);
+create function pg_temp.ok(t text, v boolean) returns void language plpgsql as $$ begin if v is not true then raise exception 'FALHOU: %', t; end if; raise notice 'ok: %', t; end $$;
+create function pg_temp.rec(i text, k text, x jsonb default '{}') returns jsonb language sql as $$ select jsonb_build_array(jsonb_build_object('id', i, 'kind', k, 'updatedAt', clock_timestamp(), 'createdAt', clock_timestamp()) || x) $$;
+create function pg_temp.push(i jsonb) returns void language sql as $$ select public.push_records(jsonb_build_array(jsonb_build_object('id', i -> 0 ->> 'id', 'kind', i -> 0 ->> 'kind', 'updated_at', i -> 0 ->> 'updatedAt', 'data', i -> 0))) $$;
+create function pg_temp.put(i text, k text, d jsonb default '{}', x jsonb default '{}') returns void language sql as $$ select public.us_push(jsonb_build_array(jsonb_build_object('id', i, 'kind', k, 'data', d, 'updatedAt', clock_timestamp()) || x)) $$;
+create function pg_temp.q() returns text language sql as $$ select string_agg(id, ' ' order by id) from public.push_queue where id not like 'us:%' $$;
+create function pg_temp.told(who uuid) returns text language sql as $$ select string_agg((message ->> 'title') || ' | ' || (message ->> 'body') || ' | ' || (message ->> 'url'), ' ; ' order by id) from public.push_queue where user_id = who and id like 'us:%' $$;
+create temp table k (v text);
+set request.uid = :a; select public.us_me('{"name":"A","tz":"America/Sao_Paulo","hush":false}'), public.us_link('invite');
+set request.uid = :b; select public.us_me('{"name":"B","tz":"America/Sao_Paulo","hush":false}'), public.us_link('accept');
+set request.uid = :a; delete from public.push_queue;
+insert into k values (public.key_new('widgets', 'use', 'America/Sao_Paulo'));
+select pg_temp.push(pg_temp.rec('t1', 'task', '{"status":"open"}')), pg_temp.push(pg_temp.rec('t10', 'task', '{"status":"open"}')), pg_temp.push(pg_temp.rec('r1', 'task', '{"status":"open"}')), pg_temp.push(pg_temp.rec('h1', 'habit')), pg_temp.push(pg_temp.rec('agua', 'habit', '{"target":1000}'));
+insert into public.push_queue select u, i, now() + interval '1 hour', '{}' from unnest(array[:a::uuid, :b::uuid]) u, unnest(array['task|t1|2027-01-02|09:00#0', 'task|t1|2027-01-02|09:00#1', 'task|t10|2027-01-02|09:00#0', 'task|r1@2027-01-02|2027-01-02|09:00#0', 'task|r1@2027-01-03|2027-01-03|09:00#0', 'habit|h1|2027-01-02|08:00#1', 'habit|h1|2027-01-03|08:00#0', 'water|agua|2027-01-02|12:00#0', 'water|agua|2027-01-03|12:00#0']) i;
+select pg_temp.push(pg_temp.rec('t10', 'task', '{"status":"done"}'));
+select pg_temp.ok('marcar no app não mexe na fila', (select count(*) = 18 from public.push_queue));
+set request.uid = '';
+select public.key_mark((select v from k), pg_temp.rec('t1', 'task', '{"status":"done"}'));
+select public.key_mark((select v from k), pg_temp.rec('occ:r1:2027-01-02', 'occurrence', '{"taskId":"r1","date":"2027-01-02","status":"done"}'));
+select public.key_mark((select v from k), pg_temp.rec('log:h1:2027-01-02', 'habitLog', '{"habitId":"h1","date":"2027-01-02","level":"full"}'));
+select public.key_mark((select v from k), pg_temp.rec('log:agua:2027-01-02', 'habitLog', '{"habitId":"agua","date":"2027-01-02","level":"none","amount":500}'));
+select pg_temp.ok('água abaixo da meta continua lembrando', exists (select 1 from public.push_queue where user_id = :a and id like 'water|agua|2027-01-02|%'));
+select public.key_mark((select v from k), pg_temp.rec('log:agua:2027-01-02', 'habitLog', '{"habitId":"agua","date":"2027-01-02","level":"none","amount":1000}'));
+select pg_temp.ok('feito no widget tira só os avisos daquilo', (select array_agg(id order by id collate "C") = array['habit|h1|2027-01-03|08:00#0', 'task|r1@2027-01-03|2027-01-03|09:00#0', 'task|t10|2027-01-02|09:00#0', 'water|agua|2027-01-03|12:00#0'] from public.push_queue where user_id = :a));
+select pg_temp.ok('a fila da outra conta não muda', (select count(*) = 9 from public.push_queue where user_id = :b));
+delete from public.push_queue;
+
+set request.uid = :a;
+select pg_temp.put('l1', 'item', '{"list":"Filmes","title":"Filme um"}'), pg_temp.put('l2', 'item', '{"list":"Filmes","title":"Filme dois"}'), pg_temp.put('l3', 'item', '{"list":"Filmes","title":"Filme três"}');
+select pg_temp.ok('lista junta em um aviso', pg_temp.told(:b) = 'A pôs algo na lista Filmes e séries | Filme um e mais 2 | /us/listas' and pg_temp.told(:a) is null);
+select pg_temp.ok('espera 3 minutos', (select bool_and(at > now() + interval '2 minutes') from public.push_queue where user_id = :b));
+delete from public.push_queue;
+select pg_temp.put('w', 'item', '{"list":"walk","steps":1}'), pg_temp.put('f', 'item', '{"list":"face","text":"oi"}'), pg_temp.put('post', 'post', '{"text":"oi"}');
+select pg_temp.ok('passos, perfil e post comum não avisam', pg_temp.told(:b) is null);
+select pg_temp.put('pj', 'item', '{"list":"proj","title":"Viagem"}');
+select pg_temp.ok('projeto novo', pg_temp.told(:b) = 'A criou um projeto para vocês | Viagem | /us/projetos/pj');
+delete from public.push_queue; set request.uid = :b;
+select pg_temp.put('pj1', 'item', '{"list":"proj","title":"Passagem","entry":{"block":"x"}}', '{"parent":"pj"}');
+select pg_temp.ok('tarefa no projeto', pg_temp.told(:a) = 'B pôs algo em Viagem | Passagem | /us/projetos/pj');
+delete from public.push_queue; set request.uid = :a;
+select pg_temp.put('pj1', 'item', '{"list":"proj","title":"Passagem ida","entry":{"block":"x"}}', '{"parent":"pj"}');
+select pg_temp.ok('só mudar o texto não avisa', pg_temp.told(:b) is null);
+select pg_temp.put('pj1', 'item', '{"list":"proj","title":"Passagem ida","entry":{"block":"x","done":true}}', '{"parent":"pj"}');
+select pg_temp.ok('concluir avisa', pg_temp.told(:b) = 'A concluiu algo em Viagem | Passagem ida | /us/projetos/pj');
+delete from public.push_queue; set request.uid = :b;
+select pg_temp.put('re', 'reply', '{"text":"que lindo"}', '{"parent":"post"}');
+select pg_temp.ok('resposta ao meu post', pg_temp.told(:a) = 'B respondeu você | que lindo | /us');
+delete from public.push_queue; set request.uid = :a;
+select pg_temp.put('re2', 'reply', '{"text":"eu"}', '{"parent":"post"}'), pg_temp.put('cap', 'item', '{"list":"dr","title":"segredo"}', '{"openAt":"2090-01-01T00:00:00Z"}');
+select pg_temp.ok('resposta ao próprio post e coisa fechada não avisam', pg_temp.told(:b) is null);
+update public.us_people set quiet = true where user_id = :b;
+select pg_temp.put('d', 'item', '{"list":"dr","title":"Uma dr"}');
+select pg_temp.ok('quem pausou o us não recebe', pg_temp.told(:b) is null);
+update public.us_people set quiet = false, hush = true, hush_from = (now() at time zone 'America/Sao_Paulo' - interval '1 hour')::time, hush_to = (now() at time zone 'America/Sao_Paulo' + interval '2 hours')::time where user_id = :b;
+select pg_temp.put('d2', 'item', '{"list":"dr","title":"Outra dr"}');
+select pg_temp.ok('no silêncio espera', (select at > now() + interval '90 minutes' from public.push_queue where user_id = :b and id = 'us:dr:d2'));
