@@ -1,4 +1,5 @@
 import type { Rec } from '../core/model';
+import { mergeHomes } from '../core/widgets';
 import type { Local } from './local';
 
 export interface Remote {
@@ -20,9 +21,18 @@ export async function sync(local: Local, remote: Remote, current: (id: string) =
   let rev = (await local.meta<number>('rev')) ?? 0;
   for (let more = true; more;) {
     const page = await remote.pull(rev);
-    const news = page.recs.filter((r) => { const mine = current(r.id); return !mine || r.updatedAt > mine.updatedAt; });
+    const news: Rec[] = [], joined: Rec[] = [];
+    for (const r of page.recs) {
+      const mine = current(r.id);
+      if (mine && r.updatedAt <= mine.updatedAt) continue;
+      // A tela Hoje do celular e a do computador moram nas configurações, mas cada uma segue a sua própria arrumação.
+      const both = mine?.kind === 'settings' && r.kind === 'settings' ? mergeHomes(mine, r) : r;
+      if (both === r) news.push(r); else joined.push({ ...both, updatedAt: new Date(Date.parse(r.updatedAt) + 1).toISOString() });
+    }
     if (news.length) await local.save(news, true);
-    fresh.push(...news);
+    // O que foi juntado aqui ainda precisa subir, para o outro aparelho receber.
+    if (joined.length) await local.save(joined);
+    fresh.push(...news, ...joined);
     if (page.rev > rev) await local.setMeta('rev', page.rev);
     more = page.more && page.rev > rev;
     rev = page.rev;
