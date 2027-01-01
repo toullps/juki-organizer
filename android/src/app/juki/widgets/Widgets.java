@@ -98,19 +98,19 @@ public abstract class Widgets extends AppWidgetProvider {
             title(u.optString("name"), post == null ? "" : post.optString("when"));
             if (post == null) { big("Nada novo", ""); }
             else {
-                RemoteViews r = part(R.layout.post); File f = Sync.photoFile(c, post.optString("photo", "")); boolean pic = post.has("photo") && f.exists(); String text = post.optString("text");
+                RemoteViews r = part(R.layout.post); File f = Sync.photoFile(c, post.optString("photo", "")); boolean pic = width >= 200 && post.has("photo") && f.exists(); String text = post.optString("text");
                 r.setTextViewText(R.id.text, text.isEmpty() ? "Mandou uma foto" : text);
                 if (pic) { r.setImageViewBitmap(R.id.photo, BitmapFactory.decodeFile(f.getPath())); r.setViewVisibility(R.id.photo, View.VISIBLE); }
                 add(r);
             }
             if (room < 76) return;
-            RemoteViews p = part(R.layout.pair); String[] faces = { "🖤", "🦇", "😂", "👀" };
+            RemoteViews p = part(R.layout.pair); String[] faces = { "❤️", "🦇", "😂", "👀" };
             for (int i = 0; i < (width >= 200 ? 4 : 3); i++) { String id = post == null ? "" : post.optString("id"), o = post == null ? "us" : "reagir"; if (post == null && i > 0) break; button(p, post == null ? "Pensei em você 🖤" : faces[i], tap(o, id, post == null ? "Pensei em você 🖤" : faces[i]), false); }
             add(p);
         }
         void plan(JSONObject b) {
-            JSONObject u = b.optJSONObject("us"), p = u == null ? null : u.optJSONObject("plan"); title("Próximo plano", ""); open("/us/planos");
-            big(p == null ? "Nenhum marcado" : p.optString("title"), p == null ? "" : p.optString("when"));
+            JSONObject u = b.optJSONObject("us"), p = u == null ? null : u.optJSONObject("plan"); boolean low = room < 46; title(low ? "Plano" : "Próximo plano", low && p != null ? p.optString("when") : ""); open("/us/planos");
+            big(p == null ? "Nenhum marcado" : p.optString("title"), p == null || low ? "" : p.optString("when"));
         }
         void kpop(JSONObject b) {
             JSONArray k = b.optJSONArray("kpop"); int n = k == null ? 0 : k.length(); title("Vem aí no K-pop", ""); open("/kpop");
