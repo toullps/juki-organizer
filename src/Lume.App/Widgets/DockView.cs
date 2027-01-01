@@ -79,10 +79,10 @@ public sealed class DockView : Grid
         _clockBox = new Border { Child = _clock, Padding = new Thickness(10, 0, 0, 0) };
 
         var own = new ContextMenu();
-        var bar = new MenuItem();
-        bar.Click += (_, _) => { _shell.Settings.HideTaskbar = !_shell.Settings.HideTaskbar; _shell.Apply(); };
-        own.Items.Add(bar);
-        own.Opened += (_, _) => bar.Header = _shell.Settings.HideTaskbar ? "Mostrar a barra do Windows" : "Esconder a barra do Windows";
+        var toggle = new MenuItem();
+        toggle.Click += (_, _) => { _shell.Settings.HideTaskbar = !_shell.Settings.HideTaskbar; _shell.Apply(); };
+        own.Items.Add(toggle);
+        own.Opened += (_, _) => toggle.Header = _shell.Settings.HideTaskbar ? "Mostrar a barra do Windows" : "Esconder a barra do Windows";
         _card.ContextMenu = own;
 
         AllowDrop = true;
