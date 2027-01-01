@@ -55,7 +55,7 @@ function Details({ item, onClose }: { item: K.Item; onClose: () => void }) {
     </Sheet>
   );
 }
-function Poster({ item: i, more = 0, open }: { item: K.Item; more?: number; open: () => void }) {
+function Poster({ item: i, open }: { item: K.Item; open: () => void }) {
   const { today } = useNow();
   const photo = usePhoto(`k-${i.who[0] ?? ''}`);
   const store = useStore();
@@ -64,24 +64,24 @@ function Poster({ item: i, more = 0, open }: { item: K.Item; more?: number; open
       <button type="button" className="poster-main" onClick={open} aria-label={`${typeName(i.type)}: ${i.title}, ${whenOf(i, today)}`} title={i.title}>
         <span className={`poster-top ${toneOf(i)}`} {...photo}><Pixel name={i.type} /><b className={/\S{11}/.test(headOf(i)) ? 'long' : undefined}>{headOf(i)}</b></span>
         <span className="poster-text"><strong>{i.month ? 'Este mês' : i.end ? `${Number(i.day.slice(8))} a ${Number(i.end.slice(8))}` : Number(i.day.slice(8))}{!i.month && <small> {MONTHS[Number((i.end ?? i.day).slice(5, 7)) - 1].slice(0, 3)}</small>}</strong>
-          <span>{K.eventOf(i)}</span>{K.sideOf(i) && <small>{K.sideOf(i)}</small>}<small>{[i.city, !i.end && i.time && niceTime(i.time)].filter(Boolean).join(' · ')}</small>{more > 0 && <small>+ {more} {more === 1 ? 'data' : 'datas'}</small>}</span>
+          <span>{K.eventOf(i)}</span><small>{[i.city, !i.end && i.time && niceTime(i.time)].filter(Boolean).join(' · ')}</small></span>
       </button>
       {!i.own && !i.month && <button type="button" className="poster-pin" aria-pressed={!!i.event} aria-label={`Me lembrar: ${i.title}, ${shortDay(i.day)}`} title="Me lembrar" onClick={() => store.run((d, c) => K.toggleFollow(d, c, i), i.event ? 'Lembrete tirado' : 'Vou lembrar você')}><i aria-hidden="true">{i.event ? '✓' : '+'}</i></button>}
     </li>
   );
 }
+/** Só nas páginas de outros interesses. */
 function Mural({ list, open }: { list: K.Item[]; open: (i: K.Item) => void }) {
   const { today } = useNow();
   const [many, setMany] = useState(14);
   const next = K.upcoming(list, today), week = addDays(today, 6);
-  const all = K.tours(next), soon = all.filter((t) => t.item.day <= week), rest = all.filter((t) => t.item.day > week), month = K.tours(K.thisMonth(list, today)), past = K.justPassed(list, today);
-  const wall = (title: string, items: K.Tour[]) => items.length > 0 && <section><h2>{title}</h2><ul className="posters">{items.map(({ item: i, stops }) => <Poster key={i.id} item={i} more={stops.length - 1} open={() => open(i)} />)}</ul></section>;
+  const soon = next.filter((i) => i.day <= week), rest = next.filter((i) => i.day > week), past = K.justPassed(list, today);
+  const wall = (title: string, items: K.Item[]) => items.length > 0 && <section><h2>{title}</h2><ul className="posters">{items.map((i) => <Poster key={i.id} item={i} open={() => open(i)} />)}</ul></section>;
   return <>
     {wall('Próximos dias', soon)}
-    {wall('Nas bancas', month)}
     {wall('Mais para a frente', rest.slice(0, many))}
     {rest.length > many && <Button kind="text" className="start" onClick={() => setMany(many + 14)}>ver mais</Button>}
-    {!next.length && !month.length && <Empty icon="musica">Nenhuma data por aqui. Se vir um aviso, é só colar.</Empty>}
+    {!next.length && <Empty icon="musica">Nenhuma data por aqui. Se vir um aviso, é só colar.</Empty>}
     {past.length > 0 && <details><summary>Passou há pouco</summary><ul className="rows">{past.map((i) => <KpopRow key={i.id} item={i} />)}</ul></details>}
   </>;
 }
@@ -177,13 +177,13 @@ export function Kpop({ topic }: { topic?: string }) {
   const [params, setParams] = useSearchParams();
   const { kpop } = s;
   const { today } = useNow();
-  const [view, setView] = useState<View>(() => (params.has('peca') ? 'mine' : params.has('ver') ? 'mural' : lastView()));
+  const [view, setView] = useState<View>(() => (params.has('peca') ? 'mine' : params.has('ver') ? 'home' : lastView()));
   const [type, setType] = useState<K.KpopType>();
   const [side, setSide] = useState<'utts' | 'groups'>();
   const [paste, setPaste] = useState(false);
   const [first, setFirst] = useState(monthStart(today < '2027-01-01' ? '2027-01-01' : today));
   const [seen, setSeen] = useState<string | undefined>(params.get('ver') ?? undefined);
-  const off = kpop?.off ?? [], linked = useUs(), pair = !topic && linked.state === 'on', shownView: View = (topic && (view === 'home' || view === 'mine')) || (view === 'both' && !pair) ? 'mural' : view;
+  const off = kpop?.off ?? [], linked = useUs(), pair = !topic && linked.state === 'on', shownView: View = topic && view !== 'month' ? 'mural' : !topic && (view === 'mural' || (view === 'both' && !pair)) ? 'home' : view;
   const { groups, utts } = K.following(s), asked = params.get('quem'), name = !topic && asked && [...groups, ...utts].includes(asked) ? asked : undefined;
   const pick = (v: View) => { setView(v); try { localStorage.setItem(KEY, v); } catch { /* sem armazenamento */ } };
   const go = (a?: string) => { pick('home'); setParams(a ? { quem: a } : {}); };
@@ -194,7 +194,7 @@ export function Kpop({ topic }: { topic?: string }) {
   return (
     <>
       <header className="kp-headline"><h1>{topic ?? 'K-pop'}</h1>
-        <div className="kp-tabs" role="group" aria-label="Ver como">{VIEWS.filter(([v]) => (v === 'both' ? pair : !topic || (v !== 'home' && v !== 'mine'))).map(([v, n]) => <button type="button" key={v} aria-pressed={name ? v === 'home' : v === shownView} onClick={() => { pick(v); setParams({}); }}>{n}</button>)}</div>
+        <div className="kp-tabs" role="group" aria-label="Ver como">{VIEWS.filter(([v]) => (v === 'both' ? pair : v === 'mural' ? !!topic : !topic || v === 'month')).map(([v, n]) => <button type="button" key={v} aria-pressed={name ? v === 'home' : v === shownView} onClick={() => { pick(v); setParams({}); }}>{n}</button>)}</div>
         <Button kind="text" aria-expanded={paste} onClick={() => setPaste(!paste)}>+ Colar um aviso</Button></header>
       {paste && <Paste topic={topic} done={() => setPaste(false)} />}
       {!topic && !name && shownView !== 'mine' && shownView !== 'home' && <div className="kp-filters">{shownView !== 'both' && groups.length > 0 && utts.length > 0 && <Pick label="De quem" value={side ?? 'all'} options={[['all', 'Tudo'], ['utts', 'Utts'], ['groups', 'Grupos']]} onPick={(v) => setSide(v === 'utts' || v === 'groups' ? v : undefined)} />}<div className="pick kp-types" role="group" aria-label="Tipo">{K.KPOP_TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={type === t} onClick={() => setType(type === t ? undefined : t)}><Pixel name={t} />{n}</button>)}</div></div>}
