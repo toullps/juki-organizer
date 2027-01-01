@@ -2,7 +2,7 @@ import type { Change, Ctx } from './actions';
 import { remove } from './actions';
 import { addDays, clock, daysBetween, toDate, toDay, weekday, type Day } from './dates';
 import { worksOn } from './folgas';
-import { eventsOn } from './items';
+import { eventsOn, itemsOn } from './items';
 import { newMedia } from './library';
 import { goalWalk } from './walk';
 import type { DrBit, DrHead } from './drs';
@@ -90,20 +90,47 @@ export function workSpan(db: Db, day: Day): [string, string] | undefined {
   const w = settingsOf(db).work;
   return w && w.start !== w.end && worksOn(settingsOf(db), day) ? [instant(day, w.start), instant(w.end > w.start ? day : addDays(day, 1), w.end)] : undefined;
 }
-/** Períodos ocupados, com o trabalho, sem nenhum motivo: só início e fim, já juntos quando encostam. */
-export function busySpans(db: Db, from: Day, days: number): [string, string][] {
-  const raw: [string, string][] = [], night = workSpan(db, addDays(from, -1)), first = instant(from, '00:00');
-  if (night && night[1] > first) raw.push([first, night[1]]);
-  for (let i = 0; i < days; i++) {
-    const day = addDays(from, i), work = workSpan(db, day);
-    if (work) raw.push(work);
-    for (const e of eventsOn(db, day, true)) {
-      if (!e.time) { if (e.block) raw.push([instant(day, '00:00'), instant(addDays(day, 1), '00:00')]); continue; }
-      const start = instant(day, e.time), end = e.endTime && e.endTime > e.time ? instant(day, e.endTime) : new Date(Date.parse(start) + 3_600_000).toISOString();
-      raw.push([start, end]);
-    }
+/** Um pedaço do dia desta conta, com nome e tudo. Nunca sai daqui: para o outro lado vai só o que `busySpans` devolve. */
+export interface Block { key: string; id: string; type: 'work' | 'event' | 'task'; title: string; start: string; end: string; done?: boolean }
+const HOUR = 60;
+/** O que começa neste dia e ocupa lugar: trabalho fixo, compromissos e tarefas com hora. Sem duração marcada, vale uma hora. */
+export function blocksOn(db: Db, day: Day): Block[] {
+  const out: Block[] = [], work = workSpan(db, day), after = (a: string, m: number) => new Date(Date.parse(a) + m * 60_000).toISOString();
+  if (work) out.push({ key: `work:${day}`, id: 'work', type: 'work', title: 'Trabalho', start: work[0], end: work[1] });
+  for (const e of eventsOn(db, day, true)) {
+    if (!e.time && !e.block) continue;
+    const start = instant(day, e.time ?? '00:00');
+    out.push({ key: `${e.id}:${day}`, id: e.id, type: 'event', title: e.title, start, end: !e.time ? instant(addDays(day, 1), '00:00') : e.endTime && e.endTime > e.time ? instant(day, e.endTime) : after(start, HOUR) });
   }
+  for (const i of itemsOn(db, day)) if (i.time) { const start = instant(day, i.time); out.push({ key: `${i.key}:${day}`, id: i.key, type: 'task', title: i.task.title, start, end: after(start, i.task.minutes || HOUR), done: i.done }); }
+  return out;
+}
+/** Períodos ocupados, sem nenhum motivo: só início e fim, já juntos quando encostam. Tarefa feita libera o horário. `but` deixa um compromisso de fora. */
+export function busySpans(db: Db, from: Day, days: number, but?: string): [string, string][] {
+  const raw: [string, string][] = [], first = instant(from, '00:00');
+  // Começa um dia antes: o que passa da meia-noite também ocupa o dia seguinte.
+  for (let i = -1; i < days; i++) for (const b of blocksOn(db, addDays(from, i))) if (!b.done && b.id !== but && b.end > first) raw.push([b.start < first ? first : b.start, b.end]);
   return join(raw);
+}
+/** O que cai na mesma hora fica lado a lado: em que coluna, e de quantas. O que é curto conta como meia hora, para caber o nome. */
+export function lanes(blocks: Block[]): (Block & { lane: number; of: number })[] {
+  const out: (Block & { lane: number; of: number })[] = [], ends: number[] = [];
+  let group: typeof out = [];
+  const close = () => { for (const g of group) g.of = ends.length; group = []; ends.length = 0; };
+  for (const b of [...blocks].sort((x, y) => x.start.localeCompare(y.start) || y.end.localeCompare(x.end))) {
+    const a = Date.parse(b.start), z = Math.max(Date.parse(b.end), a + 1_800_000);
+    if (ends.every((e) => e <= a)) close();
+    const free = ends.findIndex((e) => e <= a), lane = free < 0 ? ends.length : free, placed = { ...b, lane, of: 1 };
+    ends[lane] = z; group.push(placed); out.push(placed);
+  }
+  close();
+  return out;
+}
+/** Os próximos espaços bons para os dois, o maior de cada dia. */
+export function bestSpans(busy: [string, string][], from: Day, until: Day, hours: [number, number], now: string, max = 4, minutes = 120): [string, string][] {
+  const out: [string, string][] = [], size = ([a, b]: [string, string]) => Date.parse(b) - Date.parse(a);
+  for (let d = from; d < until && out.length < max; d = addDays(d, 1)) { const big = freeSpans(busy, d, hours, minutes, now).sort((a, b) => size(b) - size(a))[0]; if (big) out.push(big); }
+  return out;
 }
 export function join(raw: [string, string][]): [string, string][] {
   const out: [string, string][] = [];
