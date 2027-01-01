@@ -23,7 +23,7 @@ export const newEvent = (c: Ctx, title: string, date: Day, extra: Partial<CalEve
 export const newProject = (c: Ctx, name: string): Project => ({ ...c.base(), kind: 'project', name: name.trim(), status: 'open', stages: [] });
 export const newNote = (c: Ctx, text: string): Note => ({ ...c.base(), kind: 'note', text });
 export const newHabit = (db: Db, c: Ctx, name: string, extra: Partial<Habit> = {}): Habit => ({
-  ...c.base(), kind: 'habit', rule: { freq: 'day', every: 1 }, start: c.today, order: Math.max(-1, ...all(db, 'habit').map((h) => h.order)) + 1, ...extra, name: name.trim(),
+  ...c.base(), kind: 'habit', rule: { freq: 'day', every: 1 }, start: c.today, order: Math.max(-1, ...all(db, 'habit').filter((h) => h.id !== 'agua').map((h) => h.order)) + 1, ...extra, name: name.trim(),
 });
 export const step = (c: Ctx, title: string): Step => ({ id: c.id(), title: title.trim(), done: false });
 

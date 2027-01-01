@@ -26,6 +26,7 @@ import { UsDot, UsPage } from '../pages/Us';
 import { Pixel } from '../ui/pixel';
 import { isDark } from '../core/themes';
 import { ownList } from '../core/kpop';
+import { Alimentacao } from '../pages/Agua';
 import { LineBow, Button, Card, Icon } from '../ui/kit';
 import { remember } from '../ui/look';
 import { usePhoto } from '../ui/photos';
@@ -127,6 +128,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/tarefas" element={<Tarefas />} />
             <Route path="/casa" element={<Casa />} />
             <Route path="/habitos" element={<Habitos />} />
+            <Route path="/alimentacao" element={<Alimentacao />} />
             <Route path="/projetos" element={<Projetos />} />
             <Route path="/projetos/:id" element={<Projeto />} />
             <Route path="/notas" element={<Notas />} />

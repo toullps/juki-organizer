@@ -414,8 +414,10 @@ export interface Settings extends Base {
   home?: Widget[];
   /** Os cartões do celular, com ordem e tamanho próprios (1 ou 2 colunas). */
   phoneHome?: Widget[];
+  /** A pessoa tirou o cartão de água da tela Hoje. */
+  noWater?: boolean;
 }
-export type WidgetType = 'start' | 'today' | 'care' | 'calendar' | 'next' | 'projects' | 'memo' | 'timer' | 'photo' | 'quote' | 'clock' | 'count' | 'sticker' | 'media' | 'goals' | 'wish' | 'money' | 'links' | 'kpop';
+export type WidgetType = 'start' | 'today' | 'care' | 'calendar' | 'next' | 'projects' | 'memo' | 'timer' | 'photo' | 'quote' | 'clock' | 'count' | 'sticker' | 'media' | 'goals' | 'wish' | 'money' | 'links' | 'kpop' | 'water';
 export interface Widget {
   id: string; type: WidgetType;
   /** Tamanho em colunas (1 a 4) e linhas (1 a 4). */

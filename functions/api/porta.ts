@@ -46,7 +46,7 @@ async function askOf(request: Request): Promise<Ask> {
   return out;
 }
 /** O que muda algo só vale por POST: um link aberto sem querer não anota nada. */
-const CHANGES = new Set(['aviso', 'nota', 'gasto', 'link', 'foto', 'ver', 'cuidado', 'feito', 'ok', 'foco', 'us', 'reagir']);
+const CHANGES = new Set(['aviso', 'nota', 'gasto', 'link', 'foto', 'ver', 'cuidado', 'agua', 'feito', 'ok', 'foco', 'us', 'reagir']);
 
 async function answer(request: Request): Promise<Response> {
   const secret = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
@@ -97,6 +97,7 @@ async function answer(request: Request): Promise<Response> {
     case 'dinheiro': return plain(P.sayMoney(got.db, mine));
     case 'kpop': return plain(P.sayKpop(got.db, mine, got.tz));
     case 'cuidado': return done(await save(P.markCare(got.db, mine, ask.id ?? text, !!ask.virar)));
+    case 'agua': return done(await save(P.drink(got.db, mine, Number(ask.ml ?? text) || 250)));
     case 'feito': return done(await save(P.markDone(got.db, mine, ask.id ?? '')));
     case 'ok': {
       const r = P.confirm(got.db, mine, ask.id);

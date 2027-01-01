@@ -36,7 +36,7 @@ describe('acrescentar', () => {
   });
 });
 describe('perguntas e botões', () => {
-  const water = newHabit(new Map(), c, 'Beber água', { id: 'h1', target: 3, unit: 'copos' }), teeth = newHabit(new Map(), c, 'Dentes', { id: 'h2' });
+  const water = newHabit(new Map(), c, 'Beber água morna', { id: 'h1', target: 3, unit: 'copos' }), teeth = newHabit(new Map(), c, 'Dentes', { id: 'h2' });
   const task = newTask(c, 'Mandar carta', { id: 't1', date: '2027-01-02', firstStep: 'achar o envelope' });
   const base = db(water, teeth, task);
   it('cuidado pelo nome, sem acento, somando um por toque', () => {
@@ -56,13 +56,13 @@ describe('perguntas e botões', () => {
     expect(P.sayMoney(new Map(), c)).toContain('Ainda não sei o seu saldo');
     expect(P.sayMoney(db(...setAccount(new Map(), c, 10000)), c)).toContain('Devem sobrar R$ 100,00');
     expect(P.sayDay(new Map(), c, '2027-01-03')).toBe('Nada marcado para amanhã.');
-    expect(P.sayNight(base, c)).toContain('Antes de dormir: Beber água.');
+    expect(P.sayNight(base, c)).toContain('Antes de dormir: Beber água morna.');
   });
   it('os cartões não mostram atrasadas', () => {
     const late = newTask(c, 'Antiga', { id: 'old', date: '2026-12-20' });
     const b = P.board(db(water, late, { ...DEFAULT_SETTINGS, name: 'X' }), c, SP, false, null);
     expect(b.tasks).toEqual([]);
-    expect(b.care[0]).toMatchObject({ name: 'Beber água', amount: 0, target: 3 });
+    expect(b.care[0]).toMatchObject({ name: 'Beber água morna', amount: 0, target: 3 });
     expect(b.week).toHaveLength(7);
     expect(b.kpop.length).toBeGreaterThan(0);
     const day = P.board(db(newTask(c, 'Lavar a louça', { id: 'n', date: c.today, time: '18:00', area: 'Casa' })), c, SP, false, null);

@@ -111,7 +111,7 @@ describe('repetições', () => {
 });
 
 describe('hábitos', () => {
-  const h = A.newHabit(empty, c, 'Beber água', { target: 6, unit: 'copos', start: '2027-01-01' });
+  const h = A.newHabit(empty, c, 'Beber água morna', { target: 6, unit: 'copos', start: '2027-01-01' });
   const db = put(empty, [h]);
   it('versão mínima e completa valem igual', () => {
     const min = put(db, A.setHabit(db, c, h, '2027-01-04', 'minimum'));

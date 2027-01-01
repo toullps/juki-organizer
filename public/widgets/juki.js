@@ -9,8 +9,8 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
   const load = (n, or) => { try { return fm.fileExists(file(n)) ? JSON.parse(fm.readString(file(n))) : or; } catch (e) { return or; } };
   const keep = (n, v) => { try { fm.writeString(file(n), JSON.stringify(v)); } catch (e) { /* sem espaço: segue sem guardar */ } };
   const state = load('estado', {});
-  const NAMES = { agora: 'Uma coisa agora', cuidados: 'Cuidados', hoje: 'Hoje', semana: 'Semana', kpop: 'K-pop', dinheiro: 'Dinheiro', conferir: 'Para conferir', desejo: 'Um desejo', continuar: 'Continuar', recado: 'Recado', frase: 'Frase', foto: 'Foto', us: 'us', plano: 'Próximo plano' };
-  const PAGE = { cuidados: '/habitos', hoje: '/', agora: '/', semana: '/agenda', kpop: '/kpop', dinheiro: '/dinheiro', conferir: '/dinheiro', desejo: '/wishlist', continuar: '/biblioteca', us: '/us', plano: '/us/planos' };
+  const NAMES = { agora: 'Uma coisa agora', cuidados: 'Cuidados', agua: 'Água', hoje: 'Hoje', semana: 'Semana', kpop: 'K-pop', dinheiro: 'Dinheiro', conferir: 'Para conferir', desejo: 'Um desejo', continuar: 'Continuar', recado: 'Recado', frase: 'Frase', foto: 'Foto', us: 'us', plano: 'Próximo plano' };
+  const PAGE = { cuidados: '/habitos', agua: '/alimentacao', hoje: '/', agora: '/', semana: '/agenda', kpop: '/kpop', dinheiro: '/dinheiro', conferir: '/dinheiro', desejo: '/wishlist', continuar: '/biblioteca', us: '/us', plano: '/us/planos' };
 
   /* ---------- conversa com o pearl ---------- */
   const ask = async (body, image) => {
@@ -46,6 +46,7 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
     ...(goth(b)
       ? { bg: new Color('#121010'), blush: new Color('#1d1315'), ink: new Color('#ece5e3'), soft: new Color('#a39896'), line: new Color('#2a2323'), edge: new Color('#544647'), pill: new Color('#211a1b'), mark: new Color('#8f1d2b'), onMark: new Color('#ffffff'), rose: new Color('#d4596a') }
       : { bg: two(b, '#ffffff', '#1c1b1b'), blush: two(b, '#fcf0f3', '#2c2326'), ink: two(b, '#322f2f', '#ece7e5'), soft: two(b, '#6b6667', '#b8aeac'), line: two(b, '#efecec', '#332e2f'), edge: two(b, '#cdc6c8', '#655b5a'), pill: two(b, '#f7f5f5', '#282626'), mark: two(b, '#f5dde3', '#d3aab4'), onMark: two(b, '#46303a', '#2c171e'), rose: two(b, '#8d5f69', '#d6b3bb') }),
+    water: two(b, '#8fa8c0', '#7f9ab3'),
     tone: (n) => { const t = TONES[n === undefined ? 5 : n] || TONES[5]; return { bg: two(b, t[0], t[2]), ink: two(b, t[1], t[3]) }; },
   });
   /** Largura do cartão médio neste iPhone. As faixas da semana precisam de medida exata. */
@@ -159,6 +160,21 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
       const size = f === 'large' ? (per === 2 ? 92 : 62) : lines > 1 ? (slim ? 26 : 32) : small ? 40 : 52;
       w.addSpacer();
       for (let i = 0; i < list.length; i += per) { if (i) w.addSpacer(f === 'large' ? 18 : 6); rounds(w, list.slice(i, i + per), k, { width, per, size, small, full: f === 'large' || (!small && lines === 1) }); }
+      w.addSpacer();
+      return undefined;
+    },
+    agua(w, b, k, f) {
+      const a = b.water, c = k.tone(1), small = f === 'small', width = small ? half : 118;
+      head(w, { ...k, rose: c.ink }, 'agua', 'água');
+      if (!a) return nothing(w, k, 'Ligue a página Alimentação no pearl.');
+      if (!a.ready) return nothing(w, k, 'Toque e anote o primeiro copo no pearl. Depois dá para somar por aqui.');
+      if (!small) w.addSpacer();
+      const s = small ? w : row(w, { gap: 18 }), l = small ? w : row(s, { down: true, gap: 0 });
+      if (small) w.addSpacer();
+      text(l, a.now, 26, k.ink, { bold: true, fit: true }); text(l, a.ml >= a.goal ? 'meta completa' : `de ${a.of}`, 12, k.soft); l.addSpacer(9);
+      const bar = box(l, width, 10, 5, c.bg), done = Math.min(width, Math.round((a.ml / a.goal) * width)); if (done > 0) box(bar, Math.max(10, done), 10, 5, k.water); bar.addSpacer();
+      if (small) { w.addSpacer(); w.url = runUrl({ o: 'menu', de: 'agua' }); return undefined; }
+      for (const n of [250, 500, 750]) { const p = s.addStack(); p.layoutVertically(); p.size = new Size(46, 76); const r = box(p, 46, 46, 23, c.bg); r.addSpacer(); icon(r, 'agua', n === 250 ? 16 : n === 500 ? 21 : 26, c.ink); r.addSpacer(); p.addSpacer(5); mid(p, 46, (x) => text(x, `+${n}`, 11, k.ink)); tap(p, `Mais ${n} mL`, { o: 'agua', ml: String(n) }); }
       w.addSpacer();
       return undefined;
     },
@@ -323,7 +339,7 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
       const b = await board();
       if (!b) return await tell(trouble);
       const x = fresh(b)[0], g = b.bank.first;
-      what = q.de === 'cuidados' ? await pick('Cuidados', '', b.care.map((h) => [`${h.done ? '✓ ' : ''}${h.name}`, { o: 'cuidado', id: h.id, virar: '1' }]))
+      what = q.de === 'agua' ? await pick('Água', b.water ? `${b.water.now} de ${b.water.of}` : '', [250, 500, 750].map((n) => [`Mais ${n} mL`, { o: 'agua', ml: String(n) }])) : q.de === 'cuidados' ? await pick('Cuidados', '', b.care.map((h) => [`${h.done ? '✓ ' : ''}${h.name}`, { o: 'cuidado', id: h.id, virar: '1' }]))
         : q.de === 'conferir' ? g && (await pick(g.title, g.value, [['Está certo', { o: 'ok', id: g.id }]]))
           : x && (await pick(x.title, x.step || '', [['Feito', { o: 'feito', id: x.key }], ['Outra', { o: 'outra', id: x.key }]]));
       if (!what) return Script.complete();
@@ -338,7 +354,7 @@ module.exports = async ({ CHAVE, SITE, ATALHO = 'Anotar no Juki' }) => {
     }
     const kind = await pick('pearl', 'Escolha um cartão para ver como fica. Na tela de início, escreva o nome dele em Parameter.', [...Object.entries(NAMES).map(([id, n]) => [n, id]), ['Conferir a ligação', 'ligacao']]);
     if (kind === 'ligacao') { const b = await board(); await tell(b && !trouble ? `Tudo certo. Hoje é ${b.today}.` : trouble); } else if (kind) {
-      const sizes = ['hoje', 'cuidados', 'semana', 'kpop'].includes(kind) ? [['Pequeno', 'small'], ['Médio', 'medium'], ['Grande', 'large']] : kind === 'us' || kind === 'agora' ? [['Pequeno', 'small'], ['Médio', 'medium']] : undefined, f = sizes ? await pick(NAMES[kind], 'Qual tamanho?', sizes) : 'small'; if (!f) return Script.complete(); const w = await draw(kind, f, await board());
+      const sizes = ['hoje', 'cuidados', 'semana', 'kpop'].includes(kind) ? [['Pequeno', 'small'], ['Médio', 'medium'], ['Grande', 'large']] : ['us', 'agora', 'agua'].includes(kind) ? [['Pequeno', 'small'], ['Médio', 'medium']] : undefined, f = sizes ? await pick(NAMES[kind], 'Qual tamanho?', sizes) : 'small'; if (!f) return Script.complete(); const w = await draw(kind, f, await board());
       await (f === 'large' ? w.presentLarge() : f === 'medium' ? w.presentMedium() : w.presentSmall());
     }
   } catch (e) { await tell(String(e.message || e)); }
