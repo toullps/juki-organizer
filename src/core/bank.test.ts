@@ -15,6 +15,7 @@ describe('ler o aviso', () => {
   it.each([
     ['Compra no débito aprovada', 'Compra de R$ 17,00 em LOJA EXEMPLO', { title: 'Loja Exemplo', cents: 1700, flow: 'out', how: 'debit' }],
     ['Compra no crédito aprovada', 'Compra de R$ 1.234,56 APROVADA em UBER *TRIP para o cartão com final 1234.', { title: 'Uber', cents: 123456, how: 'credit' }],
+    ['Compra aprovada', 'Compra de R$ 12,34 APROVADA em LOJA EXEMPLO para o cartão final 0000', { title: 'Loja Exemplo', cents: 1234 }],
     ['Compra aprovada', 'Sua compra de R$ 90,00 em 3x em LIVRARIA DO CENTRO foi aprovada.', { title: 'Livraria do Centro', cents: 9000, times: 3 }],
     ['Compra aprovada', 'Compra aprovada no cartão final 1234 de R$ 50,00 em MERCADO SOL às 10:22', { title: 'Mercado Sol', cents: 5000 }],
     ['Transferência recebida', 'Você recebeu uma transferência de R$ 25,50 de Ana Exemplo.', { title: 'Ana Exemplo', cents: 2550, flow: 'in' }],

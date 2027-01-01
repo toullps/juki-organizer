@@ -11,7 +11,7 @@ const NOT_DONE = /\b(?:recusad|negad|n[ãa]o (?:foi )?(?:aprovad|autorizad|reali
 const JUST_TALK = /\bfatura\b|\blimite\b|empr[ée]stimo|\bofertas?\b|\bdescontos?\b|cupom|\bpromo|cashback|parcele|invista|investimento|rend(?:eu|imento)|\bmetas?\b|aumente|aproveite|\bganhe\b|contrat[ea]|\bseguros?\b|c[óo]digo|senha|boleto (?:dispon[ií]vel|vence)|vence (?:hoje|amanh)|\bat[ée] R\$/i;
 const CAME = /\breceb(?:eu|emos|ida|ido)\b|\bcaiu\b|\bentrou\b|estorn|reembols|devolu[çc][ãa]o|devolvid/i;
 const LEFT = /\bcompras?\b|\bpag(?:ou|amento|o)\b|\bpix\b|transfer[êe]ncia|transferiu|d[ée]bito|cr[ée]dito|\bsaque\b|\benvi(?:ou|ado|ada)\b|\bgastou\b/i;
-const END = /(?:\s+(?:foi\s+)?(?:aprovad[ao]|autorizad[ao]|realizad[ao]|conclu[ií]d[ao])\b|\s+(?:no|com o|pelo|via)\s+(?:seu\s+)?(?:cart[ãa]o|d[ée]bito|cr[ée]dito|pix)\b|\s+(?:com )?final\s+\d{4}|,?\s+(?:no dia|em|dia)\s+\d{1,2}\/\d{1,2}|,?\s+[àa]s\s+\d{1,2}[h:]|\s+em\s+\d{1,2}\s?x\b|\.\s|\.$|\n|!|\s+-\s+).*$/is;
+const END = /(?:\s+(?:foi\s+)?(?:aprovad[ao]|autorizad[ao]|realizad[ao]|conclu[ií]d[ao])\b|\s+(?:no|com o|pelo|via|para o)\s+(?:seu\s+)?(?:cart[ãa]o|d[ée]bito|cr[ée]dito|pix)\b|\s+(?:com )?final\s+\d{4}|,?\s+(?:no dia|em|dia)\s+\d{1,2}\/\d{1,2}|,?\s+[àa]s\s+\d{1,2}[h:]|\s+em\s+\d{1,2}\s?x\b|\.\s|\.$|\n|!|\s+-\s+).*$/is;
 
 export interface Read { title: string; cents: number; flow: 'in' | 'out'; how?: Bank['how']; times?: number }
 /** Devolve o que entendeu, 'talk' quando não é compra nem pagamento, ou 'unknown' quando há valor e o resto não ficou claro. */
