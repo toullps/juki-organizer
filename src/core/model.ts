@@ -280,6 +280,8 @@ export interface Media extends Base {
   title: string;
   status: MediaStatus;
   image?: string;
+  /** Quantas vezes pediu outra lombada. */
+  spine?: number;
   favorite?: boolean;
   owned?: boolean;
   creator?: string;

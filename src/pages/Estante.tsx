@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { pickCover } from '../core/capas';
-import { coverTone, mixed, SEARCH, sure, type Hit } from '../core/covers';
+import { coverTone, SEARCH, sure, type Hit } from '../core/covers';
 import { addMonths, lastDayOfMonth, monthStart, weekday, type Day } from '../core/dates';
 import { coverYears, yearCovers } from '../core/extras';
 import { goalProgress, newGoal } from '../core/goals';
@@ -10,9 +10,10 @@ import { all, type Goal, type Media, type MediaStatus } from '../core/model';
 import { photoOk } from '../core/photo';
 import { useDb, useNow, useSettings, useStore, type Store } from '../app/store';
 import { useUi } from '../app/ui';
-import { Button, Card, Field, Icon, Pick, Ring, Sheet } from '../ui/kit';
+import { Button, Card, Field, Icon, Pick, Ring, Sheet, useNarrow } from '../ui/kit';
 import { MyDoll } from '../ui/doll';
 import { iconOf, shelfList } from './Biblioteca';
+import { Lombada, spineSize } from './Lombada';
 import { fetchCover, findSongs } from './Mandar';
 
 /* ---------- capas ---------- */
@@ -20,7 +21,7 @@ const square = (m: Media) => SEARCH[m.shelf] === 'music';
 /** A capa de verdade ou uma desenhada com o nome, na cor de cada coisa. */
 export const Jacket = ({ m }: { m: Media }) => photoOk(m.image)
   ? <img className={`jacket ${square(m) ? 'square' : ''}`} src={m.image} alt="" decoding="async" />
-  : <span className={`jacket drawn ${square(m) ? 'square' : ''} m${coverTone(m.title)}`} aria-hidden="true"><Icon name={iconOf(m.shelf)} scale={1.8} /><b>{m.title}</b>{(m.creator || m.fandom) && <small>{m.creator || m.fandom}</small>}</span>;
+  : <span className={`jacket drawn ${square(m) ? 'square' : ''} m${coverTone(m.title, m.spine)}`} aria-hidden="true"><Icon name={iconOf(m.shelf)} scale={1.8} /><b>{m.title}</b>{(m.creator || m.fandom) && <small>{m.creator || m.fandom}</small>}</span>;
 export const Stars = ({ n }: { n: number }) => <span className="stars"><span className="sr">nota {n} de 5</span><span aria-hidden="true">{'★'.repeat(n)}<i>{'★'.repeat(5 - n)}</i></span></span>;
 
 /* ---------- procurar capas ---------- */
@@ -129,13 +130,14 @@ export function AddMedia({ start, onClose, onDone }: { start: string; onClose: (
 const facing = (m: Media, i: number) => L.active(m) || !!m.favorite || i % 3 === 0;
 export function Shelves({ list, extra }: { list: Media[]; extra: string[] }) {
   const ui = useUi();
+  const book = useNarrow() ? 9.6 : 11.5;
   const known = shelfList(extra), ids = [...known.map(([id]) => id), ...new Set(list.map((m) => m.shelf).filter((s) => !known.some(([id]) => id === s)))];
   const order = (a: Media, b: Media) => Number(L.active(b)) - Number(L.active(a)) || Number(!!b.favorite) - Number(!!a.favorite) || a.createdAt.localeCompare(b.createdAt);
   const groups = ids.map((id) => ({ id, name: L.shelfOf(id).name, items: list.filter((m) => m.shelf === id).sort(order) })).filter((g) => g.items.length);
-  return <div className="lib-case">{groups.map((g, n) => <section key={g.id} style={{ '--need': `${4 + g.items.reduce((w, m, i) => w + (facing(m, i) ? 8 : 2.6), 0) + (n ? 0 : 6)}rem` } as CSSProperties}><h2><span>{g.name}</span> <small>{g.items.length}</small></h2>
+  return <div className="lib-case">{groups.map((g, n) => <section key={g.id} style={{ '--need': `${4 + g.items.reduce((w, m, i) => w + (facing(m, i) ? 8 : spineSize(m, book).wide + 0.3), 0) + (n ? 0 : 6)}rem` } as CSSProperties}><h2><span>{g.name}</span> <small>{g.items.length}</small></h2>
     <ul className="plank">{g.items.map((m, i) => <li key={m.id}>{facing(m, i)
       ? <button type="button" aria-label={m.title} title={m.title} onClick={() => ui.media(m.id)}><Jacket m={m} /></button>
-      : <button type="button" className={`spine m${coverTone(m.title)}`} style={{ '--tall': `${(88 + (mixed(`${m.title}.`) % 5) * 3) * (square(m) ? 0.7 : 1)}%` } as CSSProperties} title={m.title} onClick={() => ui.media(m.id)}><span>{m.title}</span></button>}</li>)}
+      : <button type="button" aria-label={m.title} title={m.title} onClick={() => ui.media(m.id)}><Lombada m={m} book={book} /></button>}</li>)}
       {n === 0 && <li className="lib-doll"><MyDoll /></li>}</ul></section>)}</div>;
 }
 

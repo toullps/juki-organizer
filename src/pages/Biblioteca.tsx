@@ -14,6 +14,7 @@ import { mediaCard, quoteCard } from '../core/us';
 import { plain } from '../core/search';
 import { cloud } from '../data/cloud';
 import { AddMedia, CoverPicker, FindCovers, Jacket, Numbers, Shelves, Stars } from './Estante';
+import { Lombada } from './Lombada';
 import { keepCard, Mandar, MusicPicker, songCard } from './Mandar';
 import { MediaTogether, WithThem } from './Listas';
 import { Bar } from './moneyparts';
@@ -182,8 +183,8 @@ export function MediaSheet({ id, onClose }: { id: string; onClose: () => void })
   return (
     <Sheet title={shelf.one} onClose={onClose}>
       <div className="stack">
-        <div className="lib-top"><Jacket m={m} /><div className="stack tight"><AutoText className="big" aria-label="Nome" required value={m.title} onSave={(title) => save({ title })} />{(m.creator || m.fandom) && <small>{m.creator || m.fandom}</small>}
-          <div className="actions quiet">{SEARCH[m.shelf] && store.online && <Button className="mini" onClick={() => setCovers(true)}>{m.image ? 'trocar capa' : 'procurar capa'}</Button>}<Button kind="text" className="mini" onClick={() => file.current?.click()}>usar foto minha</Button>{m.image && <Button kind="text" className="mini" onClick={() => save({ image: undefined }, 'Capa retirada')}>tirar</Button>}</div></div>
+        <div className="lib-top"><Jacket m={m} /><Lombada m={m} book={11.5} /><div className="stack tight"><AutoText className="big" aria-label="Nome" required value={m.title} onSave={(title) => save({ title })} />{(m.creator || m.fandom) && <small>{m.creator || m.fandom}</small>}
+          <div className="actions quiet">{SEARCH[m.shelf] && store.online && <Button className="mini" onClick={() => setCovers(true)}>{m.image ? 'trocar capa' : 'procurar capa'}</Button>}<Button kind="text" className="mini" onClick={() => file.current?.click()}>usar foto minha</Button>{m.image && <Button kind="text" className="mini" onClick={() => save({ image: undefined }, 'Capa retirada')}>tirar</Button>}<Button kind="text" className="mini" onClick={() => save({ spine: (m.spine ?? 0) + 1 })}>outra lombada</Button></div></div>
           <input ref={file} type="file" accept="image/*" hidden data-slot="media" onChange={(e) => { void image(e.target.files?.[0]); e.target.value = ''; }} /></div>
         {covers && <CoverPicker m={m} onClose={() => setCovers(false)} />}
         <Pick label="Situação" value={m.status} options={(simple.includes(m.status) ? [...simple, ...(m.status === 'done' ? ['again' as const] : [])] : [...simple, m.status]).map((k) => [k, shelf.status[k]] as const)} onPick={(v) => v && status(v)} />

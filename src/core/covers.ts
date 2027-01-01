@@ -46,4 +46,4 @@ export function sure(m: Pick<Media, 'title' | 'creator'>, list: Hit[]): Hit | un
 export const mixed = (t: string) => { let n = 2166136261; for (const c of t) n = Math.imul(n ^ c.codePointAt(0)!, 16777619); n ^= n >>> 15; n = Math.imul(n, 2246822507); return (n ^ (n >>> 13)) >>> 0; };
 const TONES = [0, 1, 2, 3, 4, 6, 7, 8, 9];
 /** Cor da capa desenhada e da lombada: sempre a mesma para o mesmo nome. */
-export const coverTone = (title: string) => TONES[mixed(title) % TONES.length];
+export const coverTone = (title: string, turn = 0) => TONES[(mixed(title) + turn) % TONES.length];
