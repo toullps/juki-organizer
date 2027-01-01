@@ -53,6 +53,33 @@ public partial class PanelWindow : Window, IDisposable
         Load();
     }
 
+    private void LoadLooks()
+    {
+        LookList.Children.Clear();
+        foreach (var look in Lume.Core.Looks.All)
+        {
+            var id = look.Id;
+            var swatch = new System.Windows.Shapes.Ellipse
+            {
+                Width = 14, Height = 14, Margin = new Thickness(0, 0, 6, 0),
+                Fill = new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(look.Light.Accent)),
+            };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(swatch);
+            row.Children.Add(new TextBlock { Text = look.Name });
+            var choice = new RadioButton { Content = row, GroupName = "look", IsChecked = Lume.Core.Looks.Find(_shell.Settings.Look).Id == id, Margin = new Thickness(0, 0, 12, 6) };
+            System.Windows.Automation.AutomationProperties.SetName(choice, look.Name);
+            choice.Click += (_, _) => { _shell.Settings.Look = id; _shell.Apply(); };
+            LookList.Children.Add(choice);
+        }
+    }
+
+    private void ModeClick(object sender, RoutedEventArgs e)
+    {
+        _shell.Settings.ThemeMode = (string)((RadioButton)sender).Tag;
+        _shell.Apply();
+    }
+
     public void Go(string section)
     {
         if (Sections.All(s => s.Id != section)) section = "aparencia";
@@ -72,6 +99,10 @@ public partial class PanelWindow : Window, IDisposable
     {
         var s = _shell.Settings;
         (s.RightSide ? Right1 : Left1).IsChecked = true;
+        LoadLooks();
+        (s.ThemeMode switch { "escuro" => TEscuro, "auto" => TAuto, _ => TClaro }).IsChecked = true;
+        LiquidBox.IsChecked = s.LiquidMotion;
+        TaskbarBox.IsChecked = s.HideTaskbar;
         (s.TextScale switch { < 0.95 => S09, < 1.07 => S10, < 1.2 => S115, _ => S13 }).IsChecked = true;
         SolidBox.IsChecked = s.Solid;
         Hours24.IsChecked = s.Use24Hours;
@@ -198,6 +229,7 @@ public partial class PanelWindow : Window, IDisposable
         s.DockSize = D0.IsChecked == true ? 0 : D2.IsChecked == true ? 2 : 1;
         s.DockMode = M1.IsChecked == true ? "visivel" : M2.IsChecked == true ? "recolher" : "atras";
         s.DockRunning = RunningBox.IsChecked == true;
+        s.HideTaskbar = TaskbarBox.IsChecked == true;
         _shell.Apply();
     }
 
@@ -239,6 +271,7 @@ public partial class PanelWindow : Window, IDisposable
         s.ShowSeconds = Seconds.IsChecked == true;
         s.DockMagnify = Magnify.IsChecked == true;
         s.ReduceMotion = ReduceBox.IsChecked == true;
+        s.LiquidMotion = LiquidBox.IsChecked == true;
         _shell.Apply();
     }
 

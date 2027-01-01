@@ -57,14 +57,21 @@ public partial class TopBar : UserControl
         Update();
     }
 
+    private Size _pill = new(160, 36);
+
     public void Expand()
     {
         var opening = !Expanded;
         Expanded = true;
+        if (opening && Pill.Visibility == Visibility.Visible && Pill.ActualWidth > 0) _pill = new Size(Pill.ActualWidth, Pill.ActualHeight);
         Panel.Visibility = Visibility.Visible;
         Pill.Visibility = Visibility.Collapsed;
-        if (opening) Motion.Appear(Panel, -14);
         Update();
+        if (opening)
+        {
+            Panel.UpdateLayout();
+            Motion.Morph(Panel, _pill, true, () => { });
+        }
         _shell.Reschedule();
     }
 
@@ -72,13 +79,12 @@ public partial class TopBar : UserControl
     {
         if (!Expanded) return;
         Expanded = false;
-        Motion.Vanish(Panel, () =>
+        Motion.Morph(Panel, _pill, false, () =>
         {
             if (Expanded) return;
             Panel.Visibility = Visibility.Collapsed;
             Pill.Visibility = Visibility.Visible;
-            Motion.Appear(Pill, -6);
-        }, -10);
+        });
         Update();
     }
 

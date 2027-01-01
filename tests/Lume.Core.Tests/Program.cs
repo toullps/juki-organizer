@@ -239,6 +239,40 @@ Test("Juki: servidor sem a tabela mostra erro e não perde a fila", () =>
     Eq(1, store.Pending().Count);
 });
 
+Test("temas: texto legível em todos os looks, claro e escuro", () =>
+{
+    Eq("rosa,perola,baunilha,lavanda,ceu,jardim,lago", string.Join(",", Looks.All.Select(l => l.Id)));
+    foreach (var look in Looks.All)
+        foreach (var (p, mode) in new[] { (look.Light, "claro"), (look.Dark, "escuro") })
+            foreach (var behind in new[] { "#000000", "#FFFFFF" })
+            {
+                var panel = Looks.Over(p.Panel, behind);
+                foreach (var (name, color) in new[] { ("texto", p.Text), ("texto 2", p.Text2), ("destaque", p.Accent) })
+                    if (Looks.Contrast(color, panel) < 4.5) throw new Exception($"{look.Id} {mode} {name} sobre {behind}: {Looks.Contrast(color, panel):0.00}");
+                if (Looks.Contrast(p.OnAccent, p.Accent) < 4.5) throw new Exception($"{look.Id} {mode} botão: {Looks.Contrast(p.OnAccent, p.Accent):0.00}");
+            }
+    Eq(false, Looks.IsDark("auto", new DateTime(2027, 1, 1, 12, 0, 0)));
+    Eq(true, Looks.IsDark("auto", new DateTime(2027, 1, 1, 22, 0, 0)));
+});
+
+Test("mola: um rebote pequeno, assenta rápido e muda de destino sem saltar", () =>
+{
+    var s = new Spring(1);
+    s.Target = 2;
+    double peak = 1, t = 0;
+    while (!s.Step(1.0 / 60, true) && t < 2) { peak = Math.Max(peak, s.Value); t += 1.0 / 60; }
+    if (peak is < 2.02 or > 2.05) throw new Exception($"pico {peak}");
+    if (t > 0.45) throw new Exception($"demorou {t}");
+    s.Target = 1; s.Step(0.05, true);
+    var before = s.Value;
+    s.Target = 2; s.Step(0.001, true);
+    if (Math.Abs(s.Value - before) > 0.02) throw new Exception("saltou");
+    var calm = new Spring(0) { Target = 1 };
+    for (var i = 0; i < 120; i++) { calm.Step(1.0 / 60, false); if (calm.Value > 1.0005) throw new Exception("passou sem rebote ligado"); }
+    Eq(0d, Spring.Progress(0));
+    Eq(1d, Spring.Progress(1));
+});
+
 Test("preferências corrompidas voltam da cópia íntegra", () =>
 {
     var dir = Temp();

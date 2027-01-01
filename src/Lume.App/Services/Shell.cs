@@ -68,6 +68,7 @@ public sealed class Shell : IDisposable
     public void Start()
     {
         Motion.UserReduced = Settings.ReduceMotion;
+        Motion.Bouncy = Settings.LiquidMotion;
         ApplyTheme();
         Settings.Widget(AppSettings.Dock).AlwaysOnTop = Settings.DockMode != "atras";
         BuildWindows();
@@ -169,6 +170,7 @@ public sealed class Shell : IDisposable
         var box = LayoutMath.Resolve(p, monitors, size.Width, size.Height);
         var s = LayoutMath.Pick(p, monitors).Scale;
         w.MoveToPixels(box.X - DesktopWindow.Pad * s, box.Y - DesktopWindow.Pad * s);
+        SyncTaskbar();
     }
 
     public void ToggleWidgets()
@@ -229,6 +231,7 @@ public sealed class Shell : IDisposable
     private void CheckFullscreen()
     {
         var full = Native.ForegroundIsFullscreen();
+        SyncTaskbar(); // o Explorer pode mostrar a barra de novo
         foreach (var (id, w) in _windows)
         {
             if (!w.AlwaysOnTop || !ShouldShow(id)) continue;
@@ -376,6 +379,7 @@ public sealed class Shell : IDisposable
     {
         var now = DateTime.Now;
         _clock.Update(Settings, now);
+        if (Settings.ThemeMode == "auto" && Looks.IsDark("auto", now) != _dark) ApplyTheme();
         _dock.SetClock(now);
         if (Tasks.Today != _day) { _day = Tasks.Today; Tasks.Refresh(); }
         if (Focus.Tick())
@@ -420,6 +424,9 @@ public sealed class Shell : IDisposable
     public void Apply()
     {
         Motion.UserReduced = Settings.ReduceMotion;
+        Motion.Bouncy = Settings.LiquidMotion;
+        // sem a barra do Windows, a dock precisa continuar alcançável sobre os apps
+        if (Settings.HideTaskbar && Settings.DockMode == "atras") Settings.DockMode = "recolher";
         Settings.Widget(AppSettings.Dock).AlwaysOnTop = Settings.DockMode != "atras";
         Save();
         ApplyTheme();
@@ -432,7 +439,7 @@ public sealed class Shell : IDisposable
     private void ApplyTheme()
     {
         var r = _app.Resources;
-        string[] keys = ["PanelBrush", "SurfaceBrush", "TextBrush", "Text2Brush", "AccentBrush", "OnAccentBrush", "OutlineBrush"];
+        string[] keys = ["PanelBrush", "SurfaceBrush", "FieldBrush", "HoverBrush", "TextBrush", "Text2Brush", "AccentBrush", "OnAccentBrush", "OutlineBrush"];
         foreach (var k in keys) r.Remove(k);
         if (SystemParameters.HighContrast)
         {
@@ -441,8 +448,42 @@ public sealed class Shell : IDisposable
             r["AccentBrush"] = SystemColors.HighlightBrush;
             r["OnAccentBrush"] = SystemColors.HighlightTextBrush;
         }
-        else if (Settings.Solid) r["PanelBrush"] = new SolidColorBrush(Color.FromRgb(0x18, 0x23, 0x2F));
+        else
+        {
+            var look = Looks.Find(Settings.Look);
+            _dark = Looks.IsDark(Settings.ThemeMode, DateTime.Now);
+            var p = _dark ? look.Dark : look.Light;
+            r["PanelBrush"] = Paint(Settings.Solid ? "#" + p.Panel[^6..] : p.Panel);
+            r["SurfaceBrush"] = Paint(p.Surface);
+            r["FieldBrush"] = Paint(p.Field);
+            r["HoverBrush"] = Paint(p.Hover);
+            r["TextBrush"] = Paint(p.Text);
+            r["Text2Brush"] = Paint(p.Text2);
+            r["AccentBrush"] = Paint(p.Accent);
+            r["OnAccentBrush"] = Paint(p.OnAccent);
+            r["OutlineBrush"] = Paint(p.Outline);
+        }
     }
+
+    private bool _dark;
+
+    private static SolidColorBrush Paint(string color)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+        brush.Freeze();
+        return brush;
+    }
+
+    // ---------- barra do Windows ----------
+    /// <summary>Escondida só com a opção ligada e a dock do Lume na tela.</summary>
+    private void SyncTaskbar()
+    {
+        if (!_capturing && Settings.HideTaskbar && _windows.ContainsKey(AppSettings.Dock) && ShouldShow(AppSettings.Dock))
+            Taskbar.Hide(App.DataFolder);
+        else Taskbar.Restore(App.DataFolder);
+    }
+
+    private bool _capturing;
 
     // ---------- dock ----------
     public void AddDock(string target)
@@ -532,6 +573,7 @@ public sealed class Shell : IDisposable
     public List<string> Preview(Action<string, FrameworkElement> shot)
     {
         Settings.FirstRunDone = Settings.CloseHintShown = true;
+        _capturing = true;
         foreach (var exe in new[] { "explorer.exe", @"System32\notepad.exe", @"System32\cmd.exe", @"System32\mspaint.exe" })
         {
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), exe);
@@ -589,6 +631,7 @@ public sealed class Shell : IDisposable
     public void Dispose()
     {
         _tick.Stop(); _sync.Stop(); _fullscreen.Stop();
+        Taskbar.Restore(App.DataFolder);
         SystemEvents.DisplaySettingsChanged -= OnDisplays;
         SystemEvents.PowerModeChanged -= OnPower;
         SystemEvents.TimeChanged -= OnTimeChanged;

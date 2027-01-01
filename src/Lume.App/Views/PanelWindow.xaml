@@ -13,7 +13,15 @@
 
         <StackPanel x:Name="aparencia" MinWidth="300">
           <TextBlock Text="Aparência" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,14"/>
-          <TextBlock Text="Tema Lago. As mudanças aparecem direto na área de trabalho." Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap"/>
+          <TextBlock Text="As mudanças aparecem direto na área de trabalho." Foreground="{DynamicResource Text2Brush}" TextWrapping="Wrap"/>
+          <TextBlock Text="Look" Margin="0,16,0,2"/>
+          <WrapPanel x:Name="LookList" MaxWidth="520" HorizontalAlignment="Left"/>
+          <TextBlock Text="Claro ou escuro" Margin="0,8,0,2"/>
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="TClaro" Content="Claro" Tag="claro" GroupName="tm" Click="ModeClick"/>
+            <RadioButton x:Name="TEscuro" Content="Escuro" Tag="escuro" GroupName="tm" Click="ModeClick"/>
+            <RadioButton x:Name="TAuto" Content="Automático (escuro das 18h às 6h)" Tag="auto" GroupName="tm" Click="ModeClick"/>
+          </StackPanel>
           <TextBlock Text="Lado do relógio e Hoje" Margin="0,16,0,2"/>
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="Left1" Content="À esquerda" GroupName="side" Click="SideClick"/>
@@ -31,6 +39,7 @@
           <CheckBox x:Name="Seconds" Content="Mostrar segundos" Click="OptionClick"/>
           <CheckBox x:Name="Magnify" Content="Ampliar ícones do dock ao passar o mouse" Click="OptionClick"/>
           <CheckBox x:Name="ReduceBox" Content="Reduzir movimento (sem animações)" Click="OptionClick"/>
+          <CheckBox x:Name="LiquidBox" Content="Animações com leve rebote" Click="OptionClick"/>
         </StackPanel>
 
         <StackPanel x:Name="widgets" MinWidth="420">
@@ -73,7 +82,8 @@
             <RadioButton x:Name="M2" Content="Recolher na borda e abrir ao encostar o mouse" GroupName="dm" Click="DockClick"/>
           </StackPanel>
           <CheckBox x:Name="RunningBox" Content="Mostrar também os apps abertos que não estão fixados" Click="DockClick" Margin="0,12,0,4"/>
-          <TextBlock Text="A barra do Windows não é escondida nem alterada. Em tela cheia, a dock sai da frente." FontSize="12" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"/>
+          <CheckBox x:Name="TaskbarBox" Content="Esconder a barra do Windows enquanto a dock do Lume estiver ativa" Click="DockClick" Margin="0,4,0,4"/>
+          <TextBlock Text="A barra volta ao desligar a opção, ocultar a dock ou sair do Lume. Com ela escondida, a dock não pode ficar só na área de trabalho; as notificações ganham um botão na dock. Se algo der errado, Ctrl+Shift+Esc abre o Gerenciador de Tarefas e encerrar o Lume traz a barra de volta." FontSize="12" TextWrapping="Wrap" MaxWidth="520" HorizontalAlignment="Left" Foreground="{DynamicResource Text2Brush}"/>
         </StackPanel>
 
         <StackPanel x:Name="juki" MinWidth="360">

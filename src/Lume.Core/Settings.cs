@@ -46,6 +46,13 @@ public sealed class AppSettings
     public string DockMode { get; set; } = "atras";
     public bool DockRunning { get; set; } = true;
     public bool ReduceMotion { get; set; }
+    public string Look { get; set; } = "rosa";
+    /// <summary>"claro", "escuro" ou "auto" (escuro das 18h às 6h).</summary>
+    public string ThemeMode { get; set; } = "claro";
+    /// <summary>Animações com um pequeno rebote.</summary>
+    public bool LiquidMotion { get; set; } = true;
+    /// <summary>Esconder a barra do Windows enquanto a dock do Lume está ativa.</summary>
+    public bool HideTaskbar { get; set; }
     public bool ChatAlerts { get; set; }
     public string LastSection { get; set; } = "aparencia";
     public List<DockEntry> DockItems { get; set; } = [];

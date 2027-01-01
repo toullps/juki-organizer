@@ -19,13 +19,14 @@ namespace Lume.Desktop.Widgets;
 /// </summary>
 public sealed class DockView : Grid
 {
-    private const double Max = 1.5;
+    private const double Max = 1.22, Lift = 5;
 
     private sealed class Slot
     {
         public required Button Button;
         public required string Name;
-        public double Width, Target = 1, Current = 1;
+        public double Width;
+        public Spring Wave = new(1);
         public readonly ScaleTransform Scale = new(1, 1);
         public readonly TranslateTransform Shift = new();
         public Ellipse? Dot;
@@ -76,6 +77,13 @@ public sealed class DockView : Grid
         Children.Add(_labels);
         _clock.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         _clockBox = new Border { Child = _clock, Padding = new Thickness(10, 0, 0, 0) };
+
+        var own = new ContextMenu();
+        var bar = new MenuItem();
+        bar.Click += (_, _) => { _shell.Settings.HideTaskbar = !_shell.Settings.HideTaskbar; _shell.Apply(); };
+        own.Items.Add(bar);
+        own.Opened += (_, _) => bar.Header = _shell.Settings.HideTaskbar ? "Mostrar a barra do Windows" : "Esconder a barra do Windows";
+        _card.ContextMenu = own;
 
         AllowDrop = true;
         Drop += OnDrop;
@@ -146,6 +154,7 @@ public sealed class DockView : Grid
         Separator();
         Add(Fixed("Lixeira", Glyph("\uE74D"), () => Start("explorer.exe", "shell:RecycleBinFolder")));
         Add(Fixed("Volume e rede", Glyph("\uE767"), () => Native.WindowsKey(0x41)));
+        if (s.HideTaskbar) Add(Fixed("Notificações e calendário", Glyph("\uEA8F"), () => Native.WindowsKey(0x4E)));
         _clockBox.Height = _barHeight;
         _row.Children.Add(_clockBox);
         SetClock(DateTime.Now);
@@ -363,11 +372,11 @@ public sealed class DockView : Grid
         foreach (var slot in _slots)
         {
             var d = x is { } p ? Center(slot) - p : double.MaxValue;
-            slot.Target = magnify ? DockWave.Scale(d, _icon * 2.6, Max) : 1;
+            slot.Wave.Target = magnify ? DockWave.Scale(d, _icon * 2.6, Max) : 1;
             if (Math.Abs(d) <= slot.Width / 2) nearest = slot;
         }
         ShowLabel(nearest);
-        if (Motion.Reduced) { foreach (var slot in _slots) slot.Current = slot.Target; Apply_(); }
+        if (Motion.Reduced) { foreach (var slot in _slots) slot.Wave = new Spring(slot.Wave.Target); Apply_(); }
         else if (!_animating) { _animating = true; _frame = TimeSpan.Zero; CompositionTarget.Rendering += Step; }
     }
 
@@ -376,13 +385,9 @@ public sealed class DockView : Grid
         var now = ((RenderingEventArgs)e).RenderingTime;
         var dt = _frame == TimeSpan.Zero ? 1.0 / 60 : Math.Clamp((now - _frame).TotalSeconds, 0, 0.05);
         _frame = now;
-        var k = 1 - Math.Exp(-dt / 0.055);
         var moving = false;
         foreach (var slot in _slots)
-        {
-            slot.Current += (slot.Target - slot.Current) * k;
-            if (Math.Abs(slot.Target - slot.Current) > 0.002) moving = true; else slot.Current = slot.Target;
-        }
+            if (!slot.Wave.Step(dt, Motion.Bouncy)) moving = true;
         Apply_();
         if (!moving) { _animating = false; CompositionTarget.Rendering -= Step; }
     }
@@ -391,7 +396,7 @@ public sealed class DockView : Grid
     {
         if (_slots.Count == 0) return;
         var widths = _slots.Select(s => s.Width).ToArray();
-        var scales = _slots.Select(s => s.Current).ToArray();
+        var scales = _slots.Select(s => s.Wave.Value).ToArray();
         // separadores ficam fora da conta: o ponteiro é traduzido para a fila só de ícones
         double pointer = 0, packed = 0;
         foreach (var slot in _slots)
@@ -405,6 +410,7 @@ public sealed class DockView : Grid
         {
             _slots[i].Scale.ScaleX = _slots[i].Scale.ScaleY = scales[i];
             _slots[i].Shift.X = offsets[i];
+            _slots[i].Shift.Y = -Lift * Math.Max(0, scales[i] - 1) / (Max - 1); // o ícone sob o ponteiro sobe um pouco
         }
         var left_ = Math.Max(0, -(offsets[0] - widths[0] * (scales[0] - 1) / 2));
         var right = Math.Max(0, offsets[^1] + widths[^1] * (scales[^1] - 1) / 2);
@@ -428,7 +434,7 @@ public sealed class DockView : Grid
         if (_slots.Count == 0) return;
         var slot = _slots[Math.Clamp(index, 0, _slots.Count - 1)];
         _pointer = Center(slot);
-        foreach (var s in _slots) s.Current = s.Target = DockWave.Scale(Center(s) - _pointer.Value, _icon * 2.6, Max);
+        foreach (var s in _slots) s.Wave = new Spring(DockWave.Scale(Center(s) - _pointer.Value, _icon * 2.6, Max));
         Apply_();
         ShowLabel(slot);
     }

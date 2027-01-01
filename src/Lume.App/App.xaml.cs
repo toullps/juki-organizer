@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Lume.Core;
+using Lume.Desktop.Interop;
 using Lume.Desktop.Services;
 
 namespace Lume.Desktop;
@@ -16,10 +17,16 @@ public partial class App : Application
     {
         base.OnStartup(e);
         if (e.Args is ["--capturas", var folder]) { Capture(folder); return; }
+        if (e.Args is ["--teste-barra", var temp]) { Taskbar.Hide(temp); Thread.Sleep(60000); Shutdown(); return; }
+        if (e.Args is ["--vigia", var pid, var data]) { Taskbar.Watch(int.Parse(pid), data); Shutdown(); return; }
         // Uma instância só: abrir de novo traz o painel existente.
         _mutex = new Mutex(true, $@"Local\{Branding.DataFolder}", out var first);
         _show = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{Branding.DataFolder}.Painel");
         if (!first) { _show.Set(); Shutdown(); return; }
+
+        // A barra do Windows volta se o Lume cair ou a sessão acabar.
+        AppDomain.CurrentDomain.UnhandledException += (_, _) => Taskbar.Restore(DataFolder);
+        SessionEnding += (_, _) => Taskbar.Restore(DataFolder);
 
         DispatcherUnhandledException += (_, args) =>
         {
@@ -56,6 +63,7 @@ public partial class App : Application
             _shell = new Shell(this);
             _shell.Settings.ReduceMotion = true;
             var report = _shell.Preview((name, element) => Snapshot(Path.Combine(folder, name + ".png"), element));
+            report.AddRange(TaskbarCheck());
             File.WriteAllLines(Path.Combine(folder, "resultado.txt"), report.Prepend("ok"), System.Text.Encoding.UTF8);
         }
         catch (Exception ex)
@@ -64,6 +72,19 @@ public partial class App : Application
             code = 1;
         }
         Shutdown(code);
+    }
+
+    /// <summary>Na máquina de compilação: esconde a barra num outro processo, encerra-o à força e confere a volta.</summary>
+    private static IEnumerable<string> TaskbarCheck()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "lume-barra-" + Guid.NewGuid().ToString("n"));
+        yield return $"barra antes: visivel={Taskbar.Visible} estado={Taskbar.State()}";
+        using var child = System.Diagnostics.Process.Start(Environment.ProcessPath!, ["--teste-barra", temp]);
+        Thread.Sleep(5000);
+        yield return $"barra escondida: visivel={Taskbar.Visible} estado={Taskbar.State()}";
+        child.Kill(); // só o processo principal; o vigia continua
+        Thread.Sleep(5000);
+        yield return $"barra depois de encerrar: visivel={Taskbar.Visible} estado={Taskbar.State()}";
     }
 
     private static void Snapshot(string file, FrameworkElement element)
