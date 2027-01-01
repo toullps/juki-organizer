@@ -109,7 +109,7 @@ function Projects() {
   const ui = useUi();
   const { today } = useNow();
   const list = all(db, 'project').filter((p) => p.status === 'open').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 3);
-  return <><Head title="Projetos"><More to="/projetos" /></Head>{list.length ? <ul className="rows">{list.map((p) => { const n = projectProgress(db, p.id); return <li className="row" key={p.id}><Icon name="projetos" /><Link className="row-main flat" to={`/projetos/${p.id}`}><b>{p.name}</b><span><small>{nextInProject(db, p, today) ?? (n.total ? `${n.done} de ${n.total}` : 'sem passos ainda')}</small></span></Link></li>; })}</ul>
+  return <><Head title="Projetos"><More to="/projetos" /></Head>{list.length ? <ul className="rows">{list.map((p) => { const n = projectProgress(db, p.id); return <li className="row" key={p.id}><Icon name="projetos" /><Link className="row-main flat" to={`/projetos/${p.id}`}><b>{p.name}</b><span><small>{nextInProject(db, p, today) ?? (n.total ? `${n.done} de ${n.total}` : 'sem tarefas ainda')}</small></span></Link></li>; })}</ul>
     : <p className="fine">Nenhum projeto aberto. <Button kind="text" onClick={() => ui.capture({ to: 'project' })}>Criar um</Button></p>}</>;
 }
 function Goals() {

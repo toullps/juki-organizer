@@ -75,7 +75,7 @@ export function Foco() {
         {!over && !run.pausedAt && <p className="fine">{remind.on ? 'O celular avisa no fim, mesmo com outro app aberto.' : <>Quer um aviso no fim? <Link to="/lembretes">Ligue os lembretes</Link>.</>}</p>}
         {over && <p>Como ficou? Parar por aqui também vale.</p>}
         <div className="actions">
-          <Button kind="main" onClick={() => finish(true)}>Terminei {t ? 'a tarefa' : 'este passo'}</Button>
+          <Button kind="main" onClick={() => finish(true)}>Terminei {part?.what ?? 'a tarefa'}</Button>
           {over ? <Button onClick={() => setRun({ ...run, minutes: run.minutes + 10 })}>Mais 10 min</Button> : <Button onClick={pause}>{run.pausedAt ? 'Continuar' : 'Pausar'}</Button>}
           <Button kind="text" onClick={() => finish(false)}>Parar por aqui</Button>
         </div>

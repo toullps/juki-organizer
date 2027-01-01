@@ -17,16 +17,16 @@ import { useMe } from './Us';
 import { pageTitle } from './wishlink';
 
 /** Quem anda na trilha: o bonequinho desta conta, e o da outra nos projetos dos dois. Lembra onde estava na última visita. */
-function Walkers({ place, pos, from, size, done, total, both, says }: { place: string; /** O passo de agora, contando desde o primeiro. */ pos: number; /** Quantos passos ficaram antes da parte visível. */ from: number; size: number; done: number; total: number; both?: boolean; /** Só dentro do projeto: ao tocar, ele fala. */ says?: string[] }) {
+function Walkers({ place, pos, from, size, done, total, both, says }: { place: string; /** A etapa de agora, contando desde a primeira. */ pos: number; /** Quantas etapas ficaram antes da parte visível. */ from: number; size: number; done: number; total: number; both?: boolean; /** Só dentro do projeto: ao tocar, ele fala. */ says?: string[] }) {
   const store = useStore(), still = useStill(), me = useWho(), pal = useWho(false), r = useReact(says ?? []);
   const key = `juki2027:trilha:${store.local.scope}:${place}`;
   const [at, setAt] = useState(() => { if (still) return pos; try { const v = localStorage.getItem(key); return v === null ? pos : Math.min(total - 1, Math.max(0, Number(v) || 0)); } catch { return pos; } });
   const [going, setGoing] = useState(0), won = useRef(done);
   useEffect(() => {
-    try { localStorage.setItem(key, String(pos)); } catch { /* sem espaço: começa no passo de agora */ }
+    try { localStorage.setItem(key, String(pos)); } catch { /* sem espaço: começa na etapa de agora */ }
     const more = done > won.current || pos > at, end = done === total;
     won.current = done;
-    const cheer = () => { if (more) r.play('hop', says && (end ? 'Chegamos ao fim!' : 'Mais um passo!')); };
+    const cheer = () => { if (more) r.play('hop', says && (end ? 'Chegamos ao fim!' : 'Mais uma etapa!')); };
     if (still || pos === at) { setAt(pos); cheer(); return; }
     const secs = Math.min(3, 0.9 * Math.abs(pos - at));
     const go = window.setTimeout(() => { setGoing(secs); setAt(pos); }, 250), stop = window.setTimeout(() => { setGoing(0); cheer(); }, 250 + secs * 1000);
@@ -37,7 +37,7 @@ function Walkers({ place, pos, from, size, done, total, both, says }: { place: s
   return says ? <button type="button" className={cls} style={style} aria-label={both ? 'Os bonequinhos de vocês na trilha. Tocar para falar' : 'Seu bonequinho na trilha. Tocar para falar'} onClick={r.poke}>{r.text && <span className="doll-say" role="status">{r.text}</span>}{dolls}</button>
     : <span className={cls} style={style} aria-hidden="true">{dolls}</span>;
 }
-/** Os passos em linha: feitos, o de agora e os próximos. O bonequinho fica em cima do de agora. */
+/** As etapas em linha: feitas, a de agora e as próximas. O bonequinho fica em cima da de agora. */
 export function Trail({ steps, max, place, both, says, onToggle }: { steps: Step[]; max: number; place: string; both?: boolean; says?: string[]; onToggle?: (id: string) => void }) {
   const w = P.windowOf(steps, max), end = (i: number) => w.after === 0 && i === w.list.length - 1;
   return <div className={`trail-box ${says ? 'big' : ''}`}><Walkers place={place} pos={w.now < 0 ? steps.length - 1 : w.before + w.now} from={w.before} size={w.list.length} done={steps.filter((s) => s.done).length} total={steps.length} both={both} says={says} /><ol className={`trail ${w.before ? 'from' : ''} ${w.after ? 'to' : ''}`}>{w.list.map((s, i) => {
@@ -51,10 +51,10 @@ function Piece({ icon, tone, title, children, wide, tools }: { icon: IconName; t
   return <section className={`meter piece m${tone} ${wide ? 'wide' : ''}`}><header><span className={`piece-icon t${tone}`}><Icon name={icon} scale={1.9} /></span><h2>{title}</h2>{tools}</header>{children}</section>;
 }
 /** Um campo só, que guarda ao apertar Enter. */
-function Quick({ label, onAdd }: { label: string; onAdd: (t: string) => void }) {
+function Quick({ label, hint = label, onAdd }: { label: string; /** O que aparece no campo, quando o nome dele é mais longo. */ hint?: string; onAdd: (t: string) => void }) {
   const [text, set] = useState('');
   const add = (e: FormEvent) => { e.preventDefault(); if (!text.trim()) return; onAdd(text.trim().slice(0, 1000)); set(''); };
-  return <form className="quick solo" onSubmit={add}><span aria-hidden="true">+</span><input aria-label={label} placeholder={label} enterKeyHint="done" value={text} onChange={(e) => set(e.target.value)} />{text.trim() && <Button type="submit">Pôr</Button>}</form>;
+  return <form className="quick solo" onSubmit={add}><span aria-hidden="true">+</span><input aria-label={label} placeholder={hint} enterKeyHint="done" value={text} onChange={(e) => set(e.target.value)} />{text.trim() && <Button type="submit">Pôr</Button>}</form>;
 }
 const Out = ({ n, e }: { n: Nook; e: Entry }) => <Button kind="text" className="mini out" aria-label={`Tirar ${e.title || 'foto'}`} onClick={() => n.drop(e.id, 'Tirado')}>×</Button>;
 
@@ -132,13 +132,29 @@ function Inside({ n, b, list }: { n: Nook; b: Block; list: Entry[] }) {
     default: return <>{list.length > 0 && <Checks n={n} list={list} />}<Quick label="Novo item" onAdd={(title) => n.add(b.id, { title })} /></>;
   }
 }
-/** Próximos passos do projeto dos dois: cada um pode ficar com um. */
+/** Em que etapa uma tarefa fica. */
+export const StagePick = ({ n, title, value, onPick }: { n: Nook; title: string; value?: string; onPick: (id?: string) => void }) => { const on = n.steps.some((s) => s.id === value); return <select className="stage-pick" aria-label={`Etapa de ${title}`} value={on ? value : ''} onChange={(e) => onPick(e.target.value || undefined)}><option value="">{on ? 'sem etapa' : 'pôr na etapa'}</option>{n.steps.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</select>; };
+/** As tarefas dentro de cada etapa. A de agora fica aberta; as outras, em uma linha cada. Sem etapas, é uma lista só. */
+export function ByStage<T>({ n, items, stageOf, isDone, list, onAdd, dated }: { n: Nook; items: T[]; stageOf: (t: T) => string | undefined; isDone: (t: T) => boolean; list: (items: T[], loose: boolean) => ReactNode; onAdd: (title: string, stage?: string) => void; dated?: (stage?: string) => ReactNode }) {
+  const put = (stage?: Step) => <Quick label={stage ? `Uma tarefa bem pequena em ${stage.title}` : 'Uma tarefa bem pequena'} hint="Uma tarefa bem pequena" onAdd={(t) => onAdd(t, stage?.id)} />;
+  if (!n.steps.length) return <>{items.length > 0 && list(items, false)}{put()}{dated?.()}</>;
+  return <>{P.byStage(n.steps, items, stageOf).map((g) => {
+    const left = g.items.filter((t) => !isDone(t)).length, s = g.step;
+    if (!s) return <div key="sem" className="stage-box">{g.items.length > 0 && <h3>Sem etapa</h3>}{g.items.length > 0 && list(g.items, true)}{n.steps.every((x) => x.done) && <>{put()}{dated?.()}</>}</div>;
+    if (g.now) return <div key={s.id} className="stage-box now"><h3><small>etapa de agora</small>{s.title}</h3>{g.items.length > 0 && list(g.items, false)}{g.items.length > 0 && !left && <div className="actions"><Button kind="main" onClick={() => n.toggleStep(s.id)}>Concluir esta etapa</Button></div>}{put(s)}{dated?.(s.id)}</div>;
+    return <details key={s.id} className="stage-box" open={s.done && left > 0}><summary><span>{s.title}</span><small>{s.done ? (left ? `etapa feita, ${left === 1 ? 'ficou 1 tarefa' : `ficaram ${left} tarefas`}` : 'feita') : left ? `${left} ${left === 1 ? 'tarefa' : 'tarefas'}` : ''}</small></summary>{g.items.length > 0 && list(g.items, false)}{!s.done && put(s)}</details>;
+  })}</>;
+}
+/** As tarefas do projeto dos dois: cada um pode ficar com uma. Tocar no nome abre para mudar. */
 export function OurNext({ n }: { n: Nook }) {
-  const { name, other } = useUs(), me = useMe(), list = n.entries.filter((e) => e.block === P.NEXT), open = list.filter((e) => !e.done), done = list.filter((e) => e.done);
+  const { name, other } = useUs(), me = useMe(), [open, setOpen] = useState<string>();
   const turn = (e: Entry) => n.edit(e.id, { who: !e.who ? me : e.who === me ? other?.id : undefined });
   const whose = (e: Entry) => (!e.who ? 'quem?' : e.who === me ? 'você' : name);
-  const row = (e: Entry) => <li key={e.id} className={e.done ? 'ok' : ''}><button type="button" className="area-check" role="checkbox" aria-checked={!!e.done} aria-label={e.title} onClick={() => n.edit(e.id, { done: !e.done })}><span aria-hidden="true">{e.done ? '✓' : ''}</span></button><span className="grow">{e.title}</span>{!e.done && <button type="button" className={`who ${e.who ? 'on' : ''}`} aria-label={`Quem faz ${e.title}: ${whose(e)}. Trocar`} onClick={() => turn(e)}>{whose(e)}</button>}<Out n={n} e={e} /></li>;
-  return <Piece icon="tarefas" tone={2} title="Próximos passos" wide><ul className="lines">{open.map(row)}</ul><Quick label="Um passo bem pequeno" onAdd={(title) => n.add(P.NEXT, { title })} />{done.length > 0 && <details><summary>Feitos ({done.length})</summary><ul className="lines">{done.map(row)}</ul></details>}</Piece>;
+  const pick = (e: Entry) => <StagePick n={n} title={e.title} value={e.stage} onPick={(stage) => n.edit(e.id, { stage })} />;
+  const row = (e: Entry, loose: boolean) => <li key={e.id} className={e.done ? 'ok' : ''}><button type="button" className="area-check" role="checkbox" aria-checked={!!e.done} aria-label={e.title} onClick={() => n.edit(e.id, { done: !e.done })}><span aria-hidden="true">{e.done ? '✓' : ''}</span></button><button type="button" className="linkish grow" aria-expanded={open === e.id} onClick={() => setOpen(open === e.id ? undefined : e.id)}>{e.title}</button>{loose && !e.done && open !== e.id && pick(e)}{!e.done && <button type="button" className={`who ${e.who ? 'on' : ''}`} aria-label={`Quem faz ${e.title}: ${whose(e)}. Trocar`} onClick={() => turn(e)}>{whose(e)}</button>}<Out n={n} e={e} />
+    {open === e.id && <div className="save-more stage-edit"><AutoText aria-label="Nome da tarefa" required maxLength={200} value={e.title} onSave={(title) => n.edit(e.id, { title })} />{n.steps.length > 0 && pick(e)}</div>}</li>;
+  const list = (items: Entry[], loose: boolean) => { const done = items.filter((e) => e.done); return <><ul className="lines">{items.filter((e) => !e.done).map((e) => row(e, loose))}</ul>{done.length > 0 && <details><summary>Feitas ({done.length})</summary><ul className="lines">{done.map((e) => row(e, loose))}</ul></details>}</>; };
+  return <Piece icon="tarefas" tone={2} title="Tarefas" wide><ByStage n={n} items={n.entries.filter((e) => e.block === P.NEXT)} stageOf={(e) => e.stage} isDone={(e) => !!e.done} list={list} onAdd={(title, stage) => n.add(P.NEXT, { title, stage })} /></Piece>;
 }
 
 /** As peças do projeto. Em "arrumar", dá para mudar a ordem e guardar. */

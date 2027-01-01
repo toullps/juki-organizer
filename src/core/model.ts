@@ -40,6 +40,8 @@ export interface Task extends Base {
   /** Só nas tarefas da casa: o cômodo escolhido à mão. Sem ele, vale o palpite pelo nome. */
   room?: string;
   projectId?: string;
+  /** A etapa do projeto em que ela fica. Se a etapa não existe mais, vale como sem etapa. */
+  stageId?: string;
   goalId?: string;
   topicId?: string;
   /** Só em estudos e trabalho: entrega, prova ou leitura. */
@@ -102,7 +104,7 @@ export interface Entry {
   id: string; block: string; title: string; note?: string; link?: string; done?: boolean; pos?: number;
   /** Como se fala uma palavra. */ say?: string;
   /** Quantas vezes seguidas lembrou, e quando foi a última. */ hits?: number; seen?: Day;
-  /** Em projeto dos dois: quem ficou com isto. */ who?: string;
+  /** Em projeto dos dois: quem ficou com isto, e a etapa da tarefa. */ who?: string; stage?: string;
   photo?: string;
 }
 /** O alto de um projeto, igual no pessoal e no dos dois. */

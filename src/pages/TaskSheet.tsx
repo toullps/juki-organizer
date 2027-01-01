@@ -41,7 +41,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
   const t = item.task;
   const save = (f: Partial<Task>) => patch('task', t.id, f);
   const live = isLive(t);
-  const projects = all(db, 'project').filter((p) => p.status === 'open' || p.id === t.projectId);
+  const projects = all(db, 'project').filter((p) => p.status === 'open' || p.id === t.projectId), stages = get(db, 'project', t.projectId)?.stages ?? [];
   const goals = all(db, 'goal').filter((g) => g.status === 'open' || g.id === t.goalId);
   const topics = all(db, 'topic').filter((g) => g.status === 'open' || g.id === t.topicId);
   const others = all(db, 'task').filter((x) => x.id !== t.id && (isLive(x) || t.dependsOn?.includes(x.id)));
@@ -65,7 +65,7 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
   const active = live && !item.done;
   const time = t.time && [niceTime(t.time), t.remind === 'off' ? 'sem aviso' : t.remind ? BEFORE.find(([v]) => v === t.remind)?.[1] : ''].filter(Boolean).join(', ');
   const repeat = t.rule && `${describeRule(t.rule)}, ${t.rule.until ? `de ${shortDay(t.date ?? today)} até ${shortDay(t.rule.until)}` : `desde ${shortDay(t.date ?? today)}`}`;
-  const links = [projects.find((p) => p.id === t.projectId)?.name, goals.find((g) => g.id === t.goalId)?.name, topics.find((p) => p.id === t.topicId)?.name, waiting[0] && `depois de "${waiting[0].title}"`].filter(Boolean).join(', ');
+  const links = [projects.find((p) => p.id === t.projectId)?.name, stages.find((x) => x.id === t.stageId)?.title, goals.find((g) => g.id === t.goalId)?.name, topics.find((p) => p.id === t.topicId)?.name, waiting[0] && `depois de "${waiting[0].title}"`].filter(Boolean).join(', ');
   const already = active && <Field label="Já fiz em outro dia">{(id) => <DateInput id={id} max={today} value="" onPick={(on) => { if (on && on <= today) { store.run((d, c) => A.completeTask(d, c, item, on), 'Registrada com a data certa'); onClose(); } }} />}</Field>;
   return (
     <Sheet title={item.done ? 'Tarefa feita' : t.what ? { work: 'Entrega', exam: 'Prova', reading: 'Leitura' }[t.what] : 'Tarefa'} onClose={onClose}>
@@ -130,7 +130,8 @@ export function TaskSheet({ itemKey, onClose }: { itemKey: string; onClose: () =
             <AutoText aria-label="Primeiro passo" placeholder="O menor começo possível" value={t.firstStep ?? ''} onSave={(v) => save({ firstStep: v.trim() || undefined })} />
           </Row>
           {projects.length + goals.length + topics.length + others.length > 0 && <Row icon="link" name="Ligada a" empty="Nada" value={links} {...row('links')}>
-            {projects.length > 0 && <Field label="Projeto">{(id) => <select id={id} value={t.projectId ?? ''} onChange={(e) => save({ projectId: e.target.value || undefined })}><option value="">Nenhum</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>}
+            {projects.length > 0 && <Field label="Projeto">{(id) => <select id={id} value={t.projectId ?? ''} onChange={(e) => save({ projectId: e.target.value || undefined, stageId: undefined })}><option value="">Nenhum</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>}
+            {stages.length > 0 && <Field label="Etapa do projeto">{(id) => <select id={id} value={stages.some((s) => s.id === t.stageId) ? t.stageId : ''} onChange={(e) => save({ stageId: e.target.value || undefined })}><option value="">Sem etapa</option>{stages.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}</select>}</Field>}
             {goals.length > 0 && <Field label="Meta">{(id) => <select id={id} value={t.goalId ?? ''} onChange={(e) => save({ goalId: e.target.value || undefined })}><option value="">Nenhuma</option>{goals.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>}
             {topics.length > 0 && <Field label="Estudo ou trabalho">{(id) => <select id={id} value={t.topicId ?? ''} onChange={(e) => save({ topicId: e.target.value || undefined })}><option value="">Nenhum</option>{topics.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}</Field>}
             {others.length > 0 && <Field label="Só depois de">{(id) => <select id={id} value={t.dependsOn?.[0] ?? ''} onChange={(e) => save({ dependsOn: e.target.value ? [e.target.value] : undefined })}><option value="">Nada</option>{others.filter((o) => !get(db, 'task', o.id)?.dependsOn?.includes(t.id)).map((o) => <option key={o.id} value={o.id}>{o.title}</option>)}</select>}</Field>}

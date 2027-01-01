@@ -38,7 +38,7 @@ export function Capture({ options, onClose }: { options: CaptureOptions; onClose
     if (to === 'wish' && findLink(text)) { const id = saveLink(store, text); onClose(); if (id) ui.wish(id); return; }
     const made = store.run((db, c) => {
       switch (to) {
-        case 'task': return [A.newTask(c, parsed.title, { date, endDate: parsed.endDate, time: parsed.time, area: options.area, projectId: options.projectId, goalId: options.goalId, topicId: options.topicId, what: options.what })];
+        case 'task': return [A.newTask(c, parsed.title, { date, endDate: parsed.endDate, time: parsed.time, area: options.area, projectId: options.projectId, stageId: options.stageId, goalId: options.goalId, topicId: options.topicId, what: options.what })];
         case 'event': return [A.newEvent(c, parsed.title, date ?? today, { endDate: parsed.endDate, time: parsed.time, topicId: options.topicId })];
         case 'habit': return [A.newHabit(db, c, text)];
         case 'project': return [A.newProject(c, text)];

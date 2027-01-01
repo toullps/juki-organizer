@@ -5,13 +5,13 @@ import { photoId } from './photo';
 import type { Day } from './dates';
 import type { Data, UsRow } from './us';
 
-/** Um projeto é uma trilha de passos e um cantinho com peças. O mesmo cantinho serve para um projeto só meu ou dos dois. */
+/** Um projeto é uma trilha de etapas, as tarefas de cada etapa e um cantinho com peças. O mesmo cantinho serve para um projeto só meu ou dos dois. */
 export const STAGES = 'stages', NEXT = 'next', COVER = 'cover';
 export const PIECES: Record<BlockType, { name: string; hint: string; tone: number }> = {
   words: { name: 'Palavras', hint: 'Uma por vez, para ir lembrando', tone: 0 },
   docs: { name: 'Livros e documentos', hint: 'Links de livros, PDFs e apostilas, com a página em que parou', tone: 1 },
   links: { name: 'Guardados', hint: 'Vídeos, páginas e ideias para ver depois', tone: 7 },
-  song: { name: 'Aprender com uma música', hint: 'Uma música e três passos', tone: 4 },
+  song: { name: 'Aprender com uma música', hint: 'Uma música e três coisas para fazer com ela', tone: 4 },
   can: { name: 'Já consigo', hint: 'O que já deu certo, para olhar quando desanimar', tone: 3 },
   why: { name: 'Por que eu quero', hint: 'Uma frase sua', tone: 8 },
   photos: { name: 'Fotos', hint: 'Inspirações e o antes e depois', tone: 6 },
@@ -49,23 +49,38 @@ export function projectTone(db: Db, p: Project, goth = false): number {
   const i = all(db, 'project').sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).findIndex((x) => x.id === p.id);
   return (goth ? GOTH : TURN)[Math.max(0, i) % TURN.length];
 }
-/** O que dá para fazer agora: a primeira tarefa livre do projeto ou, sem tarefas, o primeiro passo da trilha. */
-export interface Now { title: string; item?: TaskItem; step?: Step }
+/** As tarefas de cada etapa: primeiro a de agora, depois as sem etapa, as próximas e as que já passaram. */
+export interface Group<T> { step?: Step; now?: boolean; items: T[] }
+export function byStage<T>(steps: Step[], items: T[], stageOf: (t: T) => string | undefined): Group<T>[] {
+  const ids = new Set(steps.map((s) => s.id)), now = steps.find((s) => !s.done), group = (step: Step): Group<T> => ({ step, items: items.filter((t) => stageOf(t) === step.id) });
+  const loose = items.filter((t) => !ids.has(stageOf(t) ?? '')), rest = steps.filter((s) => s !== now).map(group);
+  return [...(now ? [{ ...group(now), now: true }] : []), ...(loose.length || !now ? [{ items: loose }] : []), ...rest.filter((g) => !g.step!.done), ...rest.filter((g) => g.step!.done && g.items.length)];
+}
+/** Tarefa de uma etapa que ainda não chegou. */
+const isLater = (steps: Step[], stage?: string) => { const now = steps.findIndex((s) => !s.done), at = steps.findIndex((s) => s.id === stage); return now >= 0 && at > now && !steps[at].done; };
+/** No projeto dos dois: uma tarefa da etapa de agora, uma sem etapa ou a própria etapa. */
+export function sharedNow(steps: Step[], tasks: Entry[]): { id: string; title: string; stage?: string } | undefined {
+  const step = steps.find((s) => !s.done), open = tasks.filter((e) => e.block === NEXT && !e.done && !isLater(steps, e.stage)), e = open.find((x) => step && x.stage === step.id) ?? open[0];
+  return e ? { id: e.id, title: e.title, stage: steps.find((s) => s.id === e.stage)?.title } : step && { id: step.id, title: step.title };
+}
+/** O que dá para fazer agora: uma tarefa livre da etapa de agora ou, sem tarefas, a própria etapa. As das próximas etapas esperam, a não ser que o dia delas tenha chegado. */
+export interface Now { title: string; item?: TaskItem; step?: Step; /** Nome da etapa em que a tarefa fica. */ stage?: string }
 export function nowIn(db: Db, p: Project, today: Day): Now | undefined {
   const open = all(db, 'task').filter((t) => t.projectId === p.id && isLive(t) && !blockers(db, t).length).map((t) => nextItem(db, t, today)).filter((i) => !!i && !i.done) as TaskItem[];
-  const item = open.sort((a, b) => Number(b.task.status === 'doing') - Number(a.task.status === 'doing') || (a.day ?? '9').localeCompare(b.day ?? '9') || a.task.createdAt.localeCompare(b.task.createdAt))[0];
-  if (item) return { title: item.task.title, item };
-  const step = p.stages.find((s) => !s.done);
+  const step = p.stages.find((s) => !s.done), due = (i: TaskItem) => !!i.day && i.day <= today, here = (i: TaskItem) => !!step && i.task.stageId === step.id;
+  const item = open.filter((i) => i.task.status === 'doing' || due(i) || !isLater(p.stages, i.task.stageId))
+    .sort((a, b) => Number(b.task.status === 'doing') - Number(a.task.status === 'doing') || Number(due(b)) - Number(due(a)) || Number(here(b)) - Number(here(a)) || (a.day ?? '9').localeCompare(b.day ?? '9') || a.task.createdAt.localeCompare(b.task.createdAt))[0];
+  if (item) return { title: item.task.title, item, stage: p.stages.find((s) => s.id === item.task.stageId)?.title };
   return step && { title: step.title, step };
 }
-/** Na tela pequena aparecem poucos passos: o de agora, um antes e os próximos. */
+/** Na tela pequena aparecem poucas etapas: a de agora, uma antes e as próximas. */
 export function windowOf(steps: Step[], max: number): { list: Step[]; before: number; after: number; now: number } {
   const now = steps.findIndex((s) => !s.done);
   const from = steps.length <= max ? 0 : Math.max(0, Math.min(steps.length - max, (now < 0 ? steps.length : now) - 1));
   const list = steps.slice(from, from + max);
   return { list, before: from, after: steps.length - from - list.length, now: now < 0 ? -1 : now - from };
 }
-/** Tempo de foco deste projeto: o dos passos e o das tarefas dele. */
+/** Tempo de foco deste projeto: o das etapas e o das tarefas dele. */
 export function focusIn(db: Db, id: string): { minutes: number; last?: Day } {
   const mine = all(db, 'focus').filter((f) => f.projectId === id || get(db, 'task', f.taskId)?.projectId === id);
   return { minutes: mine.reduce((n, f) => n + f.minutes, 0), last: mine.map((f) => f.date).sort().at(-1) };
