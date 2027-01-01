@@ -32,5 +32,20 @@ test('a lua bate com datas conhecidas, com folga de um dia', () => {
 });
 test('a busca leva para a dr certa', () => {
   const items = [row('a', D.drData({ name: 'Ilha' })), row('c', D.bitData({ block: 'who', title: 'Nina' }), 'a')];
-  expect(usEntries(items).map((e) => e.to)).toEqual(['/us/drs/a', '/us/drs/a?ver=c']);
+  expect(usEntries(items).map((e) => e.to)).toEqual(['/us/drs/a', '/us/drs/a/c']);
+});
+test('a linha do tempo só aparece quando pedida ou quando já tem cenas', () => {
+  expect(D.shownPieces({ pieces: ['moon'] }, [])).toEqual(['moon']);
+  expect(D.shownPieces({ pieces: ['moon'] }, [bit('a', 1)])).toEqual(['scenes', 'moon']);
+  expect(D.shownPieces({ pieces: ['ideas' as D.Piece, 'moon'] }, [])).toEqual(['moon']);
+});
+test('a ficha muda, ganha e perde linhas', () => {
+  expect(D.setPair(undefined, 'Idade', ' 30 ')).toEqual([['Idade', '30']]);
+  expect(D.setPair([['Idade', '30'], ['Medo', 'mar']], 'Idade', '31')).toEqual([['Idade', '31'], ['Medo', 'mar']]);
+  expect(D.setPair([['Idade', '30']], 'Idade', '')).toBeUndefined();
+});
+test('o laço aparece nos dois perfis', () => {
+  const people = [bit('a', 1, { block: 'who', ties: [['b', 'irmã mais velha']] }), bit('b', 2, { block: 'who' })];
+  expect(D.tiesOf(people, 'a')).toMatchObject([{ mine: 'irmã mais velha' }]);
+  expect(D.tiesOf(people, 'b')).toMatchObject([{ theirs: 'irmã mais velha' }]);
 });

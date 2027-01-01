@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { TONE_NAMES } from '../core/category';
 import { relativeDay } from '../core/dates';
 import * as D from '../core/drs';
@@ -12,7 +12,7 @@ import { ImageButton } from '../ui/photos';
 import { Linked, useMe } from './Us';
 
 const ICONS: [IconName, string][] = [['lua', 'lua'], ['pena', 'pena'], ['coroa', 'coroa'], ['livro', 'livro'], ['conversa', 'conversa'], ['musica', 'música'], ['tulipa', 'tulipa'], ['laco', 'flor de lótus'], ['desejo', 'coração'], ['favorito', 'estrela'], ['pontos', 'brilho'], ['sol', 'sol'], ['casa', 'casa'], ['energia', 'raio'], ['agua', 'gota'], ['habitos', 'planta']];
-const PIECE_ICON: Record<D.Piece, IconName> = { places: 'casa', packs: 'us', letters: 'pena', diary: 'livro', news: 'nota', rules: 'lista', moon: 'lua', songs: 'musica', ideas: 'pontos', links: 'link' };
+const PIECE_ICON: Record<D.Piece, IconName> = { scenes: 'relogio', places: 'casa', packs: 'us', letters: 'pena', diary: 'livro', news: 'nota', rules: 'lista', moon: 'lua', songs: 'musica', links: 'link' };
 const lookOf = (d: D.DrHead): IconName => ICONS.find(([id]) => id === (d.icon ?? D.KITS.find((k) => k.id === d.kit)?.icon))?.[0] ?? 'livro';
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -35,11 +35,11 @@ export function Drs() {
 }
 function Cover({ d }: { d: D.Dr }) {
   const { items } = useUs(), { today } = useNow(), src = useUsPhoto(d.photo), bits = D.bitsIn(items, d.id);
-  const people = bits.filter((b) => b.block === 'who').length, scenes = bits.filter((b) => b.block === 'scene').length;
+  const people = bits.filter((b) => b.block === 'who').length, notes = bits.filter((b) => b.block === 'ideas').length;
   return <li><Link to={`/us/drs/${d.id}`} className={`dr-book m${d.tone ?? 4}`}>
     <span className="dr-cover" style={src ? { backgroundImage: `url("${src}")` } : undefined}>{!src && <Icon name={lookOf(d)} scale={5} />}</span>
     <b>{d.name}</b>{d.world && <span>{d.world}</span>}
-    <small>{[people && count(people, 'personagem', 'personagens'), scenes && count(scenes, 'cena', 'cenas')].filter(Boolean).join(', ') || `começou ${relativeDay(d.updatedAt.slice(0, 10), today)}`}</small>
+    <small>{[people && count(people, 'personagem', 'personagens'), notes && count(notes, 'anotação', 'anotações')].filter(Boolean).join(', ') || `começou ${relativeDay(d.updatedAt.slice(0, 10), today)}`}</small>
   </Link></li>;
 }
 
@@ -64,17 +64,19 @@ export function DrPage() {
   const open = (x?: string) => setQuery(x ? { ver: x } : {}, { replace: true });
   const t = useTale(id, open);
   if (!t) return <Empty icon="pena">Esta dr não está mais aqui. <Link to="/us/drs">Ver as drs</Link></Empty>;
-  const pieces = t.d.pieces ?? [], long = pieces.filter((p) => D.LONG.includes(p)), short = pieces.filter((p) => !D.LONG.includes(p)), free = (Object.keys(D.PIECES) as D.Piece[]).filter((p) => !pieces.includes(p)), seen = t.bits.find((b) => b.id === query.get('ver'));
+  const pieces = D.shownPieces(t.d, t.bits), long = pieces.filter((p) => D.LONG.includes(p)), short = pieces.filter((p) => !D.LONG.includes(p)), free = (Object.keys(D.PIECES) as D.Piece[]).filter((p) => !pieces.includes(p)), seen = t.bits.find((b) => b.id === query.get('ver'));
+  if (seen?.block === 'who') return <Navigate replace to={`/us/drs/${id}/${seen.id}`} />;
   const wipe = () => { const head = items.find((i) => i.id === id); for (const r of D.bitRows(items, id)) us.remove(r); if (head) us.remove(head); go('/us/drs'); };
   const show = (p: D.Piece) => <PieceBox key={p} t={t} p={p} />;
   return <div className="nook-page dr-page">
     <Top t={t} />
     {!t.d.pieces ? <div className="note stack tight"><p>Que mundo é este? As peças de começo dependem disso, e dá para trocar depois.</p><div className="pick" role="group" aria-label="Tipo de mundo">{D.KITS.map((k) => <button type="button" key={k.id} onClick={() => t.set({ kit: k.id, pieces: k.pieces })}>{k.name}</button>)}</div></div> : null}
     <People t={t} />
-    <div className={`dr-two ${short.length ? '' : 'one'}`}>
-      <div className="dr-col"><Scenes t={t} />{long.map(show)}</div>
-      {short.length > 0 && <div className="dr-col">{short.map(show)}</div>}
-    </div>
+    <Notes t={t} />
+    {pieces.length > 0 && <div className={`dr-two ${short.length && long.length ? '' : 'one'}`}>
+      {long.length > 0 && <div className="dr-col">{long.map(show)}</div>}
+      {short.length > 0 && <div className={`dr-col ${long.length ? '' : 'pair'}`}>{short.map(show)}</div>}
+    </div>}
     {free.length > 0 && <div className="nook-bar"><Button onClick={() => setMore(true)}>+ Peça</Button></div>}
     <p className="fine">Você e {name} veem e mudam tudo daqui.</p>
     <div className="actions">{!sure && <Button kind="text" onClick={() => setSure(true)}>Apagar esta dr</Button>}</div>
@@ -101,16 +103,84 @@ function Top({ t }: { t: Tale }) {
 }
 
 /* ---------- personagens ---------- */
+const toneOf = (t: Tale, b: D.Bit) => Math.max(0, t.people.findIndex((p) => p.id === b.id)) % 10;
 /** A foto do personagem ou, sem foto, a primeira letra. */
 function Head({ t, b }: { t: Tale; b: D.Bit }) {
-  const src = useUsPhoto(b.photo), tone = Math.max(0, t.people.findIndex((p) => p.id === b.id)) % 10;
+  const src = useUsPhoto(b.photo), tone = toneOf(t, b);
   return <i className={`face dr-face m${tone} t${tone}`} aria-hidden="true">{src ? <img src={src} alt="" /> : [...b.title][0]}</i>;
 }
+/** Um cartão de perfil por personagem. */
 function People({ t }: { t: Tale }) {
+  const go = useNavigate();
   return <section className="dr-people" aria-label="Personagens"><h2>Personagens</h2>
-    {t.people.length > 0 && <ul>{t.people.map((b) => <li key={b.id}><button type="button" onClick={() => t.open(b.id)}><Head t={t} b={b} /><b>{b.title}</b>{b.role && <small>{b.role}</small>}</button></li>)}</ul>}
-    <Quick label="Nome de um personagem" onAdd={(x) => t.open(t.add('who', x))} />
+    {t.people.length > 0 && <ul>{t.people.map((b) => <Person key={b.id} t={t} b={b} />)}</ul>}
+    <Quick label="Nome de um personagem" onAdd={(x) => go(`/us/drs/${t.d.id}/${t.add('who', x)}`)} />
   </section>;
+}
+function Person({ t, b }: { t: Tale; b: D.Bit }) {
+  const src = useUsPhoto(b.photo), n = t.bits.filter((x) => x.block === 'ideas' && x.people?.includes(b.id)).length;
+  return <li><Link to={`/us/drs/${t.d.id}/${b.id}`} className={`m${toneOf(t, b)}`}><span className="dr-shot">{src ? <img src={src} alt="" /> : [...b.title][0]}</span>
+    <span className="dr-card"><b>{b.title}</b>{(b.role || b.group) && <small>{[b.role, b.group].filter(Boolean).join(', ')}</small>}{(b.quote || b.note) && <span>{b.quote ? `“${b.quote}”` : b.note!.slice(0, 160)}</span>}{n > 0 && <small>{count(n, 'anotação', 'anotações')}</small>}</span></Link></li>;
+}
+/** O mural: uma ideia ou anotação por papel, de um personagem ou da história toda. */
+function Notes({ t, who }: { t: Tale; who?: D.Bit }) {
+  const [only, setOnly] = useState<string>(), all = t.bits.filter((b) => b.block === 'ideas').reverse(), pickable = t.people.filter((p) => all.some((b) => b.people?.includes(p.id)));
+  const of = who?.id ?? (pickable.some((p) => p.id === only) ? only : undefined), list = of ? all.filter((b) => b.people?.includes(of)) : all, open = list.filter((b) => !b.done), used = list.filter((b) => b.done);
+  const paper = (b: D.Bit) => { const people = pick(t, b.people), long = b.title.length > 90; return <li key={b.id} className={`m${people[0] ? toneOf(t, people[0]) : t.d.tone ?? 4} ${b.done ? 'used' : ''}`}><button type="button" onClick={() => t.open(b.id)}><b className={long ? 'text' : ''}>{b.title}</b>{b.note && <span>{b.note.slice(0, 320)}</span>}{!who && people.length > 0 && <small>{people.map((p) => p.title).join(', ')}</small>}</button></li>; };
+  return <section className="dr-notes" aria-label="Anotações e ideias"><h2>{who ? `Anotações sobre ${who.title}` : 'Anotações e ideias'}</h2>
+    <Quick label={who ? `Uma ideia para ${who.title}` : 'Escreva uma ideia ou anotação'} onAdd={(x) => t.add('ideas', x, { people: of ? [of] : undefined })} />
+    {!who && pickable.length > 0 && <Pick label="De quem" clearable value={of} options={pickable.map((p) => [p.id, p.title] as const)} onPick={setOnly} />}
+    {open.length > 0 ? <ul className="dr-wall">{open.map(paper)}</ul> : !used.length && <p className="fine">{who ? 'Nada anotado ainda.' : 'Cada ideia vira um papel aqui. Abra para escrever mais ou ligar a um personagem.'}</p>}
+    {used.length > 0 && <details><summary>Já usamos na história ({used.length})</summary><ul className="dr-wall">{used.map(paper)}</ul></details>}
+  </section>;
+}
+
+/* ---------- o perfil ---------- */
+export function PersonPage() {
+  const { id = '', who = '' } = useParams(), [query, setQuery] = useSearchParams(), { us, name, other } = useUs(), me = useMe(), go = useNavigate();
+  const open = (x?: string) => setQuery(x ? { ver: x } : {}, { replace: true }), t = useTale(id, open), b = t?.people.find((p) => p.id === who), src = useUsPhoto(b?.photo);
+  const [fact, setFact] = useState<string>();
+  if (!t || !b) return <Empty icon="pena">Este personagem não está mais aqui. <Link to={t ? `/us/drs/${id}` : '/us/drs'}>Voltar</Link></Empty>;
+  const set = (f: Partial<D.Bit>) => t.edit(b.id, f), text = (v: string) => v.trim() || undefined, seen = t.bits.find((x) => x.id === query.get('ver'));
+  const fresh = () => D.bitOf(us.snapshot().items.find((r) => r.id === b.id)!), pair = (key: 'facts' | 'ties', k: string, v: string) => set({ [key]: D.setPair(fresh()[key], k, v) });
+  const facts = b.facts ?? [], room = facts.length < D.FACTS_MAX, scenes = t.bits.filter((x) => x.block === 'scene' && x.people?.includes(b.id)), ties = D.tiesOf(t.people, b.id), alone = t.people.filter((p) => p.id !== b.id && !b.ties?.some(([k]) => k === p.id));
+  return <div className={`nook-page dr-page dr-profile m${toneOf(t, b)}`}>
+    <div className="note-bar"><Link to={`/us/drs/${id}`}>‹ {t.d.name}</Link><Button kind="text" onClick={() => { t.drop(b.id, `${b.title} saiu da história`); go(`/us/drs/${id}`); }}>Tirar</Button></div>
+    <div className="dr-two">
+      <div className="dr-col dr-side">
+        <div className="dr-portrait">{src ? <img src={src} alt={`Foto de ${b.title}`} /> : <span aria-hidden="true">{[...b.title][0]}</span>}</div>
+        <div className="actions"><ImageButton label={src ? 'Trocar a foto' : 'Pôr uma foto'} max={900} onPick={(x) => set({ photo: us.addPhoto(x) })} />{b.photo && <Button kind="text" onClick={() => set({ photo: undefined })}>Tirar a foto</Button>}</div>
+        <section className="meter piece"><header><h2>Ficha</h2></header>
+          <dl className="dr-facts">
+            <dt>Papel</dt><dd><AutoText className="bare" aria-label="Papel na história" maxLength={80} placeholder="alfa, rainha, vizinho" value={b.role ?? ''} onSave={(v) => set({ role: text(v) })} /></dd>
+            <dt>Grupo</dt><dd><AutoText className="bare" aria-label="Matilha, família ou grupo" maxLength={80} placeholder="matilha ou família" value={b.group ?? ''} onSave={(v) => set({ group: text(v) })} /></dd>
+            {facts.map(([k, v]) => <Fact key={k} k={k} v={v} onSave={(x) => pair('facts', k, x)} />)}
+            {fact && !facts.some(([k]) => k === fact) && <Fact key={`novo ${fact}`} k={fact} v="" fresh onSave={(x) => { pair('facts', fact, x); setFact(undefined); }} />}
+          </dl>
+          {room && <details><summary>Mais na ficha</summary><div className="stack tight"><div className="pick" role="group" aria-label="O que pôr na ficha">{D.FACTS.filter((k) => !facts.some(([x]) => x === k)).map((k) => <button type="button" key={k} aria-pressed={fact === k} onClick={() => setFact(k)}>{k}</button>)}</div><Quick label="Outra coisa" onAdd={(x) => setFact(x.slice(0, 30))} /></div></details>}
+          <Pick label="De quem é" clearable value={b.by} options={[[me, 'Meu'], ...(other ? [[other.id, `De ${name}`] as const] : []), ['both', 'Dos dois']]} onPick={(by) => set({ by })} />
+        </section>
+      </div>
+      <div className="dr-col">
+        <div><AutoText className="nook-name" aria-label="Nome" required maxLength={120} value={b.title} onSave={(v) => set({ title: v.trim() })} />
+          <AutoText className="bare dr-world dr-quote" aria-label="Uma frase" placeholder="Uma frase que é a cara do personagem" maxLength={200} value={b.quote ?? ''} onSave={(v) => set({ quote: text(v) })} /></div>
+        <section className="meter piece dr-write"><header><h2>Como é</h2></header><AutoText multiline aria-label="Como é" maxLength={D.PROFILE_MAX} placeholder="Jeito, manias, voz, o que faz quando está com raiva" value={b.note ?? ''} onSave={(v) => set({ note: text(v) })} /></section>
+        <section className="meter piece dr-write"><header><h2>História</h2></header><AutoText multiline aria-label="História" maxLength={D.PROFILE_MAX} placeholder="De onde veio e o que aconteceu antes" value={b.past ?? ''} onSave={(v) => set({ past: text(v) })} /></section>
+        {t.people.length > 1 && <section className="meter piece"><header><h2>Laços</h2></header>
+          {ties.length > 0 && <ul className="dr-ties">{ties.map(({ who: p, mine, theirs }) => <li key={p.id}><Link to={`/us/drs/${id}/${p.id}`} aria-label={`Perfil de ${p.title}`}><Head t={t} b={p} /></Link><div><b>{p.title}</b><AutoText className="bare" aria-label={`O que ${p.title} é para ${b.title}`} placeholder={`o que ${p.title} é para ${b.title}`} maxLength={100} value={mine ?? ''} onSave={(v) => pair('ties', p.id, v)} />{theirs && <small>para {p.title}: {theirs}</small>}</div></li>)}</ul>}
+          {alone.length > 0 && (b.ties?.length ?? 0) < D.TIES_MAX && <Tie people={alone} onAdd={(k, v) => pair('ties', k, v)} />}</section>}
+        {scenes.length > 0 && <section className="meter piece"><header><h2>Cenas em que aparece</h2></header><ul className="dr-rules">{scenes.map((x) => <li key={x.id}><button type="button" onClick={() => open(x.id)}><b>{x.title}</b>{x.when && <span>{x.when}</span>}</button></li>)}</ul></section>}
+      </div>
+    </div>
+    <Notes t={t} who={b} />
+    {seen && seen.block !== 'who' && <BitSheet key={seen.id} t={t} b={seen} onClose={() => open()} />}
+  </div>;
+}
+const Fact = ({ k, v, fresh, onSave }: { k: string; v: string; fresh?: boolean; onSave: (v: string) => void }) => <><dt>{k}</dt><dd><AutoText className="bare" autoFocus={fresh} aria-label={k} maxLength={150} placeholder="apague para tirar" value={v} onSave={onSave} /></dd></>;
+function Tie({ people, onAdd }: { people: D.Bit[]; onAdd: (id: string, text: string) => void }) {
+  const [id, setId] = useState(''), [text, setText] = useState(''), on = people.some((p) => p.id === id) ? id : '';
+  const add = (e: FormEvent) => { e.preventDefault(); if (!on || !text.trim()) return; onAdd(on, text); setId(''); setText(''); };
+  return <form className="dr-tie" onSubmit={add}><select aria-label="Com quem" value={on} onChange={(e) => setId(e.target.value)}><option value="">Com quem?</option>{people.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select><input aria-label="O laço" placeholder="irmã, rival, melhor amigo" maxLength={100} value={text} onChange={(e) => setText(e.target.value)} /><Button type="submit" disabled={!on || !text.trim()}>Pôr</Button></form>;
 }
 const pick = (t: Tale, ids: string[] = []) => t.people.filter((p) => ids.includes(p.id));
 
@@ -122,31 +192,31 @@ function Moon({ p, size }: { p: number; size: number }) {
 }
 function Scenes({ t }: { t: Tale }) {
   const list = t.bits.filter((b) => b.block === 'scene'), moon = t.d.pieces?.includes('moon');
-  return <section className={`meter piece dr-story m${t.d.tone ?? 4}`}><header><h2>Linha do tempo</h2>{list.length > 0 && <small>{count(list.length, 'cena', 'cenas')}</small>}</header>
+  return <div className="dr-story">
     {list.length ? <ol>{list.map((b, i) => { const place = t.bits.find((x) => x.id === b.place), who = pick(t, b.people); return <li key={b.id}><span className="dr-node" aria-hidden="true">{moon ? <Moon p={((i + 1) % 8) / 8} size={20} /> : <i />}</span>
       <button type="button" onClick={() => t.open(b.id)}>{(b.when || place) && <small>{[b.when, place?.title].filter(Boolean).join(', ')}</small>}<b>{b.title}</b>{b.note && <span>{b.note.slice(0, 220)}</span>}{who.length > 0 && <span className="dr-who" aria-label={`Com ${who.map((p) => p.title).join(', ')}`}>{who.slice(0, 7).map((p) => <Head key={p.id} t={t} b={p} />)}</span>}</button></li>; })}</ol>
       : <p className="fine">Cada cena entra aqui, na ordem em que acontece.</p>}
     <Quick label="Nova cena" onAdd={(x) => t.open(t.add('scene', x))} />
-  </section>;
+  </div>;
 }
 
 /* ---------- as peças ---------- */
 function PieceBox({ t, p }: { t: Tale; p: D.Piece }) {
   const { name, tone } = D.PIECES[p], list = t.bits.filter((b) => b.block === p);
-  const hide = () => t.set({ pieces: t.d.pieces?.filter((x) => x !== p) });
-  return <section className={`meter piece m${tone}`}><header><span className={`piece-icon t${tone}`}><Icon name={PIECE_ICON[p]} scale={1.9} /></span><h2>{name}</h2><Button kind="text" className="mini out" aria-label={`Guardar a peça ${name}`} title="Guardar a peça. O que está nela espera" onClick={hide}>×</Button></header><Inside t={t} p={p} list={list} /></section>;
+  const hide = p === 'scenes' && t.bits.some((b) => b.block === 'scene') ? undefined : () => t.set({ pieces: t.d.pieces?.filter((x) => x !== p) });
+  return <section className={`meter piece m${tone}`}><header><span className={`piece-icon t${tone}`}><Icon name={PIECE_ICON[p]} scale={1.9} /></span><h2>{name}</h2>{hide && <Button kind="text" className="mini out" aria-label={`Guardar a peça ${name}`} title="Guardar a peça. O que está nela espera" onClick={hide}>×</Button>}</header><Inside t={t} p={p} list={list} /></section>;
 }
 function Inside({ t, p, list }: { t: Tale; p: D.Piece; list: D.Bit[] }): ReactNode {
   const make = (label: string) => <Quick label={label} onAdd={(x) => t.open(t.add(p as D.BitBlock, x))} />;
   const nameOf = (id?: string) => t.people.find((x) => x.id === id)?.title;
   const out = (b: D.Bit) => <Button kind="text" className="mini out" aria-label={`Tirar ${b.title}`} onClick={() => t.drop(b.id, 'Tirado')}>×</Button>;
   switch (p) {
-    case 'packs': { const packs = D.packsOf(t.people); return packs.length ? <div className="stack tight">{packs.map((g) => <div key={g.name} className="dr-pack"><b>{g.name}</b><ul>{g.people.map((b) => <li key={b.id}><button type="button" onClick={() => t.open(b.id)}><Head t={t} b={b} /><span><span>{b.title}</span>{b.role && <small>{b.role}</small>}</span></button></li>)}</ul></div>)}</div> : <p className="fine">Abra um personagem e escreva o grupo dele. Quem tem o mesmo grupo aparece junto aqui.</p>; }
+    case 'scenes': return <Scenes t={t} />;
+    case 'packs': { const packs = D.packsOf(t.people); return packs.length ? <div className="stack tight">{packs.map((g) => <div key={g.name} className="dr-pack"><b>{g.name}</b><ul>{g.people.map((b) => <li key={b.id}><button type="button" onClick={() => t.open(b.id)}><Head t={t} b={b} /><span><span>{b.title}</span>{b.role && <small>{b.role}</small>}</span></button></li>)}</ul></div>)}</div> : <p className="fine">Abra um perfil e escreva o grupo dele. Quem tem o mesmo grupo aparece junto aqui.</p>; }
     case 'moon': return <MoonToday />;
     case 'places': return <>{list.length > 0 && <ul className="dr-places">{list.map((b) => <Place key={b.id} t={t} b={b} />)}</ul>}{make('Novo lugar')}</>;
     case 'rules': return <>{list.length > 0 && <ul className="dr-rules">{list.map((b) => <li key={b.id}><button type="button" onClick={() => t.open(b.id)}><b>{b.title}</b>{b.note && <span>{b.note}</span>}</button></li>)}</ul>}{make('Nova regra')}</>;
     case 'letters': case 'diary': case 'news': return <>{list.length > 0 && <ul className={`dr-papers ${p}`}>{list.map((b) => { const to = [nameOf(b.from) && (p === 'diary' ? nameOf(b.from) : `de ${nameOf(b.from)}`), p === 'letters' && nameOf(b.to) && `para ${nameOf(b.to)}`].filter(Boolean).join(' '); return <li key={b.id}><button type="button" onClick={() => t.open(b.id)}><small>{[to, b.when].filter(Boolean).join(', ') || 'sem data'}</small><b>{b.title}</b>{b.note && <span>{b.note.slice(0, 260)}</span>}</button></li>; })}</ul>}{make(p === 'letters' ? 'Nova carta' : p === 'diary' ? 'Nova página' : 'Nova manchete')}</>;
-    case 'ideas': return <>{list.length > 0 && <ul className="lines">{[...list].sort((a, b) => Number(!!a.done) - Number(!!b.done)).map((b) => <li key={b.id} className={b.done ? 'ok' : ''}><button type="button" className="area-check" role="checkbox" aria-checked={!!b.done} aria-label={`Usamos: ${b.title}`} onClick={() => t.edit(b.id, { done: !b.done })}><span aria-hidden="true">{b.done ? '✓' : ''}</span></button><span className="grow">{b.title}</span>{out(b)}</li>)}</ul>}<Quick label="E se..." onAdd={(x) => t.add('ideas', x)} /></>;
     default: { const add = (x: string) => { const link = findLink(x), named = x.replace(/https?:\/\/\S+/i, '').trim(); t.add(p, named || (link && (titleFromLink(link) ?? storeName(link))) || x, { link }); };
       return <>{list.length > 0 && <ul className="lines">{list.map((b) => <li key={b.id}><Icon name={PIECE_ICON[p]} /><span className="grow">{b.link ? <a href={b.link} target="_blank" rel="noreferrer">{b.title}</a> : b.title}</span>{out(b)}</li>)}</ul>}<Quick label={p === 'songs' ? 'Nome ou link da música' : 'Cole um link ou escreva'} onAdd={add} /></>; }
   }
@@ -161,10 +231,10 @@ function MoonToday() {
 }
 
 /* ---------- abrir, ler e mudar ---------- */
-const KIND: Record<D.BitBlock, [string, string, string]> = { who: ['Personagem', 'Como é', 'Jeito, aparência, passado, o que quer'], scene: ['Cena', 'O que acontece', 'Escreva a cena ou só um resumo'], places: ['Lugar', 'Como é', 'O que tem lá, quem mora, que cheiro tem'], letters: ['Carta', 'Texto', 'Querido...'], diary: ['Página do diário', 'Texto', 'Hoje...'], news: ['Jornal', 'Notícia', 'O que aconteceu'], rules: ['Regra do mundo', 'Explicação', 'Quando vale e o que muda'], ideas: ['Ideia', 'Detalhes', ''], songs: ['Música', 'Detalhes', ''], links: ['Guardado', 'Detalhes', ''] };
+const KIND: Record<D.BitBlock, [string, string, string]> = { who: ['Personagem', 'Como é', 'Jeito, aparência, passado, o que quer'], scene: ['Cena', 'O que acontece', 'Escreva a cena ou só um resumo'], places: ['Lugar', 'Como é', 'O que tem lá, quem mora, que cheiro tem'], letters: ['Carta', 'Texto', 'Querido...'], diary: ['Página do diário', 'Texto', 'Hoje...'], news: ['Jornal', 'Notícia', 'O que aconteceu'], rules: ['Regra do mundo', 'Explicação', 'Quando vale e o que muda'], ideas: ['Anotação', 'Mais detalhes', 'Escreva o quanto quiser'], songs: ['Música', 'Detalhes', ''], links: ['Guardado', 'Detalhes', ''] };
 const READ: D.BitBlock[] = ['scene', 'letters', 'diary', 'news'];
 function BitSheet({ t, b, onClose }: { t: Tale; b: D.Bit; onClose: () => void }) {
-  const { us, name, other } = useUs(), me = useMe(), src = useUsPhoto(b.photo), [kind, label, hint] = KIND[b.block];
+  const { us } = useUs(), src = useUsPhoto(b.photo), [kind, label, hint] = KIND[b.block];
   const [read, setRead] = useState(READ.includes(b.block) && !!b.note);
   const set = (f: Partial<D.Bit>) => t.edit(b.id, f), text = (v: string) => v.trim() || undefined;
   const scenes = t.bits.filter((x) => x.block === 'scene'), places = t.bits.filter((x) => x.block === 'places'), at = scenes.findIndex((x) => x.id === b.id);
@@ -176,18 +246,15 @@ function BitSheet({ t, b, onClose }: { t: Tale; b: D.Bit; onClose: () => void })
     <small>{[b.when, t.bits.find((x) => x.id === b.place)?.title, b.block === 'letters' ? [names([b.from])[0] && `de ${names([b.from])[0]}`, names([b.to])[0] && `para ${names([b.to])[0]}`].filter(Boolean).join(' ') : names(b.block === 'scene' ? b.people ?? [] : [b.from]).join(', ')].filter(Boolean).join(' · ')}</small>
     <Linked text={b.note ?? ''} /><div className="actions"><Button onClick={() => setRead(false)}>Mudar</Button></div></article></Sheet>;
   return <Sheet title={kind} onClose={onClose}><div className="stack">
-    {(b.block === 'who' || b.block === 'places') && <div className="us-pick">{b.block === 'who' ? <Head t={t} b={b} /> : src && <span className="dr-pic"><img src={src} alt="" /></span>}<ImageButton label={src ? 'Trocar a foto' : 'Pôr uma foto'} max={700} onPick={(x) => set({ photo: us.addPhoto(x) })} />{b.photo && <Button kind="text" onClick={() => set({ photo: undefined })}>Tirar a foto</Button>}</div>}
-    <Field label={b.block === 'who' ? 'Nome' : b.block === 'news' ? 'Manchete' : 'Título'}>{(x) => <AutoText id={x} required maxLength={300} value={b.title} onSave={(title) => set({ title: title.trim() })} />}</Field>
-    {b.block === 'who' && <>
-      <div className="dr-fields"><Field label="Papel na história">{(x) => <AutoText id={x} maxLength={80} placeholder="alfa, rainha, vizinho" value={b.role ?? ''} onSave={(v) => set({ role: text(v) })} />}</Field>
-        <Field label="Matilha, família ou grupo">{(x) => <AutoText id={x} maxLength={80} value={b.group ?? ''} onSave={(v) => set({ group: text(v) })} />}</Field></div>
-      <Field label="De quem é">{() => <Pick label="De quem é" clearable value={b.by} options={[[me, 'Meu'], ...(other ? [[other.id, `De ${name}`] as const] : []), ['both', 'Dos dois']]} onPick={(by) => set({ by })} />}</Field></>}
+    {b.block === 'places' && <div className="us-pick">{src && <span className="dr-pic"><img src={src} alt="" /></span>}<ImageButton label={src ? 'Trocar a foto' : 'Pôr uma foto'} max={700} onPick={(x) => set({ photo: us.addPhoto(x) })} />{b.photo && <Button kind="text" onClick={() => set({ photo: undefined })}>Tirar a foto</Button>}</div>}
+    <Field label={b.block === 'news' ? 'Manchete' : 'Título'}>{(x) => <AutoText id={x} required maxLength={300} value={b.title} onSave={(title) => set({ title: title.trim() })} />}</Field>
     {['scene', 'letters', 'diary', 'news'].includes(b.block) && <Field label="Quando">{(x) => <AutoText id={x} maxLength={80} placeholder="primeiro inverno, ano 3" value={b.when ?? ''} onSave={(v) => set({ when: text(v) })} />}</Field>}
     {b.block === 'scene' && places.length > 0 && <Field label="Onde">{(x) => <select id={x} value={b.place ?? ''} onChange={(e) => set({ place: e.target.value || undefined })}><option value="">Sem lugar</option>{places.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select>}</Field>}
-    {b.block === 'scene' && t.people.length > 0 && <Field label="Quem aparece">{() => <div className="pick" role="group" aria-label="Quem aparece">{t.people.map((p) => { const on = !!b.people?.includes(p.id); return <button type="button" key={p.id} aria-pressed={on} onClick={() => set({ people: on ? b.people!.filter((x) => x !== p.id) : [...(b.people ?? []), p.id] })}>{p.title}</button>; })}</div>}</Field>}
+    {(b.block === 'scene' || b.block === 'ideas') && t.people.length > 0 && <Field label={b.block === 'scene' ? 'Quem aparece' : 'Sobre quem'}>{() => <div className="pick" role="group" aria-label={b.block === 'scene' ? 'Quem aparece' : 'Sobre quem'}>{t.people.map((p) => { const on = !!b.people?.includes(p.id); return <button type="button" key={p.id} aria-pressed={on} onClick={() => set({ people: on ? b.people!.filter((x) => x !== p.id) : [...(b.people ?? []), p.id] })}>{p.title}</button>; })}</div>}</Field>}
     {b.block === 'letters' && <div className="dr-fields">{who('De', 'from')}{who('Para', 'to')}</div>}
     {b.block === 'diary' && who('Quem escreve', 'from')}
     <div className="dr-write"><Field label={label} hint={(b.note?.length ?? 0) > D.TEXT_MAX - 1000 ? `${b.note!.length} de ${D.TEXT_MAX} letras. Para continuar, abra outra` : undefined}>{(x) => <AutoText id={x} multiline maxLength={D.TEXT_MAX} placeholder={hint} value={b.note ?? ''} onSave={(v) => set({ note: text(v) })} />}</Field></div>
+    {b.block === 'ideas' && <Button className="start" aria-pressed={!!b.done} onClick={() => { set({ done: !b.done }); onClose(); }}>{b.done ? 'Voltar para o mural' : 'Já usamos na história'}</Button>}
     <div className="actions">{at > 0 && <Button onClick={() => move(-1)}>↑ Mais cedo</Button>}{at >= 0 && at < scenes.length - 1 && <Button onClick={() => move(1)}>↓ Mais tarde</Button>}{drop}</div>
   </div></Sheet>;
 }
