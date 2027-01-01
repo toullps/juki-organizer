@@ -5,7 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as P from '@phosphor-icons/react/dist/ssr';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const NAMES = { sol: 'Sun', agenda: 'CalendarBlank', cuidado: 'HandHeart', certo: 'Check', outra: 'ArrowsClockwise', musica: 'MusicNotes', dinheiro: 'Wallet', desejo: 'Heart', livro: 'BookOpen', nota: 'NotePencil', aspas: 'Quotes', foto: 'Image', us: 'Users', xicara: 'Coffee', agua: 'Drop', dente: 'Tooth', brilho: 'Sparkle', remedio: 'Pill', treino: 'Barbell', sono: 'Moon', casa: 'House', banho: 'Shower' };
+const NAMES = { sol: 'Sun', agenda: 'CalendarBlank', cuidado: 'HandHeart', certo: 'Check', outra: 'ArrowsClockwise', musica: 'MusicNotes', dinheiro: 'Wallet', desejo: 'Heart', livro: 'BookOpen', nota: 'NotePencil', aspas: 'Quotes', foto: 'Image', us: 'Users', xicara: 'Coffee', agua: 'Drop', dente: 'Tooth', brilho: 'Sparkle', remedio: 'Pill', treino: 'Barbell', sono: 'Moon', casa: 'House', banho: 'Shower', lotus: 'FlowerLotus', cama: 'Bed', estudos: 'GraduationCap', comida: 'ForkKnife', criar: 'PaintBrush', jogo: 'GameController', favorito: 'Star', tulipa: 'FlowerTulip', conversa: 'ChatCircle' };
 const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 84, height: 84 } }), out = {};
 for (const [name, from] of Object.entries(NAMES)) {
   const svg = renderToStaticMarkup(createElement(P[`${from}Icon`] ?? P[from], { size: 84, color: '#6b6667', weight: name === 'certo' ? 'bold' : name === 'aspas' ? 'fill' : 'regular' }));

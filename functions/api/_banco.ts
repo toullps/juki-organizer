@@ -1,5 +1,5 @@
 import type { Rec } from '../../src/core/model';
-import { settle, type UsRaw } from '../../src/core/porta';
+import { settle, type Marks, type UsRaw } from '../../src/core/porta';
 import { PUBLIC_KEY } from './musica';
 
 /** Conversa com o banco usando a chave de atalho ou de widget. O banco confere a chave e decide o que ela alcança. */
@@ -16,7 +16,7 @@ export async function rpc<T>(name: string, args: object): Promise<T> {
   if (code === 'PGRST202') throw new Refused(503, 'O pearl ainda não está pronto para isto.');
   throw new Refused(502, 'O pearl não conseguiu guardar. Tente de novo.');
 }
-export interface Read { tz: string; scope: string; goth: boolean; records: Rec[]; us: UsRaw | null }
+export interface Read { tz: string; scope: string; goth: boolean; records: Rec[]; us: UsRaw | null; marks?: Marks | null }
 export const add = async (secret: string, recs: Rec[]) => { if (recs.length) await rpc('key_add', { secret, items: recs.map(settle) }); };
 export const mark = async (secret: string, recs: Rec[]) => { if (recs.length) await rpc('key_mark', { secret, items: recs.map(settle) }); };
 export const read = async (secret: string) => { const r = await rpc<Read>('key_read', { secret }); return { ...r, db: new Map(r.records.map((x) => [x.id, x])) }; };

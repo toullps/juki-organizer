@@ -4,14 +4,17 @@ import { all, type Db, type Habit } from './model';
 import { streak } from './us';
 
 /** Os medidores da página de hábitos: o que pintar em cada dia e os números curtos do rodapé. */
-export type Span = 'month' | 'half' | 'year';
+export type Span = 'day' | 'month' | 'half' | 'year';
 export const HALF = 26;
 /** Ordem das cores de quem ainda não escolheu, para vizinhos não ficarem iguais. Os números são os tons das etiquetas. */
 const TURN = [0, 4, 1, 7, 6, 2, 8, 3, 9];
-export const habitTone = (h: Habit): number => h.tone ?? TURN[((Math.trunc(h.order) % TURN.length) + TURN.length) % TURN.length];
+/** Na conta gótica os mesmos números têm outras cores (ver styles.css), e o sangue, o cinza e o vinho vêm primeiro. */
+const GOTH_TURN = [0, 5, 8, 3, 6, 1, 4, 7, 9];
+export const GOTH_NAMES = ['Sangue', 'Aço', 'Musgo', 'Osso', 'Ametista', 'Cinza', 'Ferrugem', 'Petróleo', 'Vinho', 'Meia-noite'];
+export const habitTone = (h: Habit, goth = false): number => { const t = goth ? GOTH_TURN : TURN; return h.tone ?? t[((Math.trunc(h.order) % t.length) + t.length) % t.length]; };
 
 /** Semanas inteiras, de domingo a sábado. Em 6 meses, quem começou há pouco vê a grade se encher para a frente. */
-export function weeksOf(span: Exclude<Span, 'month'>, today: Day, first: Day): { from: Day; weeks: number } {
+export function weeksOf(span: Exclude<Span, 'day' | 'month'>, today: Day, first: Day): { from: Day; weeks: number } {
   if (span === 'year') {
     const from = weekStart(`${today.slice(0, 4)}-01-01`);
     return { from, weeks: Math.floor(daysBetween(from, `${today.slice(0, 4)}-12-31`) / 7) + 1 };
@@ -45,4 +48,10 @@ export function habitFacts(db: Db, h: Habit, today: Day): Facts {
     week: week.filter((d) => done.has(d)).length, weekDue: week.filter((d) => done.has(d) || (isDue(d) && !rests(d))).length,
     month: days.filter((d) => d.startsWith(today.slice(0, 7))).length, total: days.length, row: streak(isDue, (d) => done.has(d), rests, today), best,
   };
+}
+/** Os hábitos de um dia: os que caem nele e os que foram feitos mesmo fora da vez. */
+export const onDay = (db: Db, list: Habit[], day: Day): Habit[] => list.filter((h) => (habitDue(h, day) && !tripOn(db, day)) || habitCounts(logOf(db, h.id, day)));
+/** O medidor em texto, para o widget: um caractere por dia até hoje. 0 é em branco, 9 é completo, r é descanso. */
+export function meterText(db: Db, h: Habit, today: Day, first: Day): string {
+  return range(weeksOf('half', today, first).from, today).map((d) => (logOf(db, h.id, d)?.level === 'rest' ? 'r' : Math.ceil(fillOf(db, h, d) * 9))).join('');
 }

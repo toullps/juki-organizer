@@ -84,7 +84,7 @@ async function answer(request: Request): Promise<Response> {
   const got = await read(secret), mine = P.ctxAt(now, got.tz);
   if (got.scope !== 'use') throw new Refused(401, 'Essa chave só serve para a agenda.');
   const save = async (r: { recs: Rec[]; say: string }) => { await mark(secret, r.recs); return r; };
-  const show = (db: typeof got.db, say?: string) => json({ ...P.board(db, mine, got.tz, got.goth, got.us), say });
+  const show = (db: typeof got.db, say?: string) => json({ ...P.board(db, mine, got.tz, got.goth, got.us, got.marks ?? undefined), say });
   /** Os cartões pedem a tela nova junto com o toque, para não buscar duas vezes. */
   const done = (r: { recs: Rec[]; say: string }) => (ask.tela ? show(new Map([...got.db, ...r.recs.map((x) => [x.id, x] as const)]), r.say) : plain(r.say));
   const energy = ([1, 2, 3] as Energy[]).find((e) => String(e) === ask.energia);
