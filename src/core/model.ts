@@ -205,7 +205,11 @@ export interface Money extends Base {
   /** Acerto do saldo: muda o dinheiro disponível, mas não é gasto nem ganho. */
   adjust?: boolean;
   note?: string;
+  /** Nasceu de um aviso do banco: a fatura reconhece esta compra em vez de repetir. */
+  notice?: boolean;
 }
+/** Aviso do banco esperando o ok. Só vira dinheiro de verdade depois de conferido. */
+export interface Bank extends Base { kind: 'bank'; title: string; cents?: number; flow: 'in' | 'out'; how?: 'credit' | 'debit' | 'pix' | 'boleto'; times?: number; date: Day; time?: string; /** O texto como chegou. */ text: string }
 /** Um mês pago (ou pulado) de algo que se repete. Guarda o valor da época. */
 export interface MoneyOcc extends Base { kind: 'moneyOcc'; moneyId: string; date: Day; status: 'paid' | 'skipped'; cents: number; paidOn: Day }
 export interface CreditCard extends Base { kind: 'card'; name: string; closeDay: number; dueDay: number; limit?: number }
@@ -402,7 +406,7 @@ export interface Widget {
   links?: { name: string; url: string }[];
 }
 export type Rec = Task | Occurrence | Habit | HabitLog | Project | CalEvent | Inbox | Note | Focus | DayState | Ledger | Settings | Photo
-  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review | Nudge;
+  | Money | MoneyOcc | CreditCard | Invoice | Debt | Jar | JarMove | Wish | Treat | Redeem | Media | MediaLog | Goal | GoalLog | Topic | Win | Review | Nudge | Bank;
 export type Kind = Rec['kind'];
 export type Of<K extends Kind> = Extract<Rec, { kind: K }>;
 export type Db = ReadonlyMap<string, Rec>;

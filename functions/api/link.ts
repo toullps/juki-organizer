@@ -1,4 +1,4 @@
-import { readPage, storeName, titleFromLink } from '../../src/core/link';
+import { readPage, storeName, titleFromLink, type PageInfo } from '../../src/core/link';
 
 /** Lê a página de uma loja para a wishlist. Roda no Cloudflare Pages, não guarda nada e só atende o próprio app. */
 const MAX_HTML = 3_000_000, MAX_IMAGE = 8_000_000;
@@ -45,6 +45,22 @@ const decode = (bytes: Uint8Array, type: string) => {
   try { return new TextDecoder(name).decode(bytes); } catch { return new TextDecoder().decode(bytes); }
 };
 
+/** Nome, foto e preço de uma página, ou o que o endereço conta quando ela não deixa ler. */
+export async function pageInfo(target: URL, own: string): Promise<PageInfo & { read: boolean }> {
+  let seen = [target];
+  try {
+    const got = await open(target, own, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5');
+    seen = got.seen;
+    const type = got.res.headers.get('content-type') ?? '';
+    if (got.res.ok && /html/i.test(type)) {
+      const info = readPage(decode(await read(got.res, MAX_HTML, true), type), got.url.href);
+      if (info.title) return { ...info, read: true };
+    }
+  } catch { /* segue com o que o endereço conta */ }
+  const slug = seen.map((u) => titleFromLink(u.href)).find(Boolean);
+  return { title: slug, store: storeName(seen[seen.length - 1].href), read: false };
+}
+
 export async function onRequestGet({ request }: { request: Request }): Promise<Response> {
   const here = new URL(request.url);
   // O navegador põe este cabeçalho sozinho: outros sites não conseguem usar este endereço.
@@ -60,16 +76,5 @@ export async function onRequestGet({ request }: { request: Request }): Promise<R
       return new Response(await read(res, MAX_IMAGE, false), { headers: { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" } });
     } catch { return json({ error: 'imagem' }, 422); }
   }
-  let seen = [target];
-  try {
-    const got = await open(target, here.hostname, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5');
-    seen = got.seen;
-    const type = got.res.headers.get('content-type') ?? '';
-    if (got.res.ok && /html/i.test(type)) {
-      const info = readPage(decode(await read(got.res, MAX_HTML, true), type), got.url.href);
-      if (info.title) return json({ ...info, read: true });
-    }
-  } catch { /* segue com o que o endereço conta */ }
-  const slug = seen.map((u) => titleFromLink(u.href)).find(Boolean);
-  return json({ title: slug, store: storeName(seen[seen.length - 1].href), read: false });
+  return json(await pageInfo(target, here.hostname));
 }

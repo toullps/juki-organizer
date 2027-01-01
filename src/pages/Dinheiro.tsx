@@ -10,6 +10,7 @@ import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { Button, Card, Check, Empty, Pick, Toggle } from '../ui/kit';
 import { Bar, Cash, MoneyInput } from './moneyparts';
+import { Conferir } from './Conferir';
 import { GroupSheet } from './MoneySheet';
 import { PageTitle } from './parts';
 
@@ -26,6 +27,7 @@ export function Dinheiro() {
   return (
     <>
       <PageTitle icon="moeda" title="Dinheiro" />
+      <Conferir />
       <QuickMoney />
       <Pick className="one-row" label="Ver" value={tab} options={TABS} onPick={(t) => setTab(t ?? 'now')} />
       {tab === 'now' && <Summary onCards={() => setTab('cards')} />}

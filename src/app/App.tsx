@@ -10,6 +10,8 @@ import { Evolucao, Revisoes } from '../pages/Evolucao';
 import { Meta, Metas } from '../pages/Metas';
 import { Dinheiro } from '../pages/Dinheiro';
 import { Kpop } from '../pages/Kpop';
+import { Celular } from '../pages/Celular';
+import { Compartilhar } from '../pages/Compartilhar';
 import { Loja } from '../pages/Loja';
 import { Wishlist } from '../pages/Wishlist';
 import { Busca } from '../pages/Busca';
@@ -76,6 +78,18 @@ function useNoticeLinks() {
     return () => navigator.serviceWorker?.removeEventListener('message', on);
   }, [go]);
 }
+/** Atalhos do ícone: /?novo=nota e /?novo=gasto abrem o campo já no tipo certo. */
+function useQuickOpen(ready: boolean) {
+  const go = useNavigate();
+  const ui = useUi();
+  const { search, pathname } = useLocation();
+  useEffect(() => {
+    const what = new URLSearchParams(search).get('novo');
+    if (!ready || pathname !== '/' || (what !== 'nota' && what !== 'gasto')) return;
+    ui.capture({ to: what === 'gasto' ? 'money' : 'note' });
+    go('/', { replace: true });
+  }, [ready, search, pathname, go, ui]);
+}
 function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const s = useSettings();
   const ui = useUi();
@@ -84,6 +98,7 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
   const menuPhoto = usePhoto('menu');
   const { pathname } = useLocation();
   useNoticeLinks();
+  useQuickOpen(store.guest ? ownList(s) : !!s.welcomed);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname, s.welcomed]);
   // Quem já tinha entrado antes de a conta virar convidada também passa pela chegada, uma vez.
   if (store.guest ? !ownList(s) : !s.welcomed) return !ready ? <main className="lone"><LineBow className="big-bow" /><p>Abrindo</p></main> : store.guest ? <Chegada /> : <BoasVindas />;
@@ -135,6 +150,8 @@ function Frame({ email, goLogin }: { email?: string; goLogin: () => void }) {
             <Route path="/pontos" element={<Pontos />} />
             <Route path="/retorno" element={<Retorno />} />
             <Route path="/ajustes" element={<Ajustes email={email} goLogin={goLogin} />} />
+            <Route path="/celular" element={<Celular />} />
+            <Route path="/compartilhar" element={<Compartilhar />} />
             <Route path="/lembretes" element={<Lembretes />} />
             <Route path="/aviso/:ref" element={<Aviso key={pathname} />} />
             <Route path="/busca" element={<Busca />} />

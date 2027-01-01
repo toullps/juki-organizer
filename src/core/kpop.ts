@@ -14,7 +14,7 @@ interface Raw { id: string; who: string[]; type: string; title: string; day?: Da
 export interface Item { id: string; who: string[]; type: KpopType; title: string; day: Day; end?: Day; time?: string; place?: string; act?: string; /** Nome da turnê, do álbum, da revista ou do prêmio. */ name?: string; city?: string; month?: boolean; src?: string; /** Compromisso já guardado no app. */ event?: CalEvent; own?: boolean }
 export const ARTISTS: string[] = data.artists;
 /** Artistas com datas no catálogo que só aparecem para quem os escreveu. */
-const KNOWN: string[] = [...ARTISTS, ...(data.more as string[])];
+export const KNOWN: string[] = [...ARTISTS, ...(data.more as string[])];
 export const CHECKED: Day = data.checked;
 
 /** Cor e sigla das bolinhas. Quem é do mesmo grupo tem a mesma cor. */
@@ -55,13 +55,16 @@ export const artistsOf = (s: Settings): string[] => (ownList(s) ? [...new Set([.
 /** Ainda sem nenhuma data pesquisada. */
 export const withoutDates = (s: Settings): string[] => (ownList(s) ? artistsOf(s).filter((a) => !KNOWN.includes(a)) : []);
 
-const local = (at: string) => { const d = new Date(at); return { day: toDay(d), time: clock(d) }; };
-const catalog = (data.events as Raw[]).map(({ at, ...r }): Item => ({ ...r, type: r.type as KpopType, day: r.day ?? '', ...(at ? local(at) : {}) }));
+type Clock = (at: string) => { day: Day; time: string };
+const local: Clock = (at) => { const d = new Date(at); return { day: toDay(d), time: clock(d) }; };
+const build = (here: Clock) => (data.events as Raw[]).map(({ at, ...r }): Item => ({ ...r, type: r.type as KpopType, day: r.day ?? '', ...(at ? here(at) : {}) }));
+const device = build(local);
 export const followId = (id: string) => `kp:${id}`;
 const laterId = (id: string) => `kpv:${id}`;
 
 /** Catálogo dos artistas escolhidos mais o que a pessoa anotou, em ordem de data. */
-export function kpopItems(db: Db): Item[] {
+export function kpopItems(db: Db, here?: Clock): Item[] {
+  const catalog = here ? build(here) : device;
   const s = settingsOf(db), off = s.kpop?.off ?? [], mine = artistsOf(s), listed = ownList(s);
   const known = new Set(catalog.map((i) => followId(i.id)));
   const own = all(db, 'event').filter((e) => e.area === topicArea() && !known.has(e.id)).map((e): Item => ({ id: e.id, who: whoIn(e.title, mine), type: guessType(e.title), title: e.title, day: e.date, end: lastDay(e) !== e.date ? e.endDate : undefined, time: e.time, src: linkIn(e.note), event: e, own: true }));

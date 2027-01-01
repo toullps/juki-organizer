@@ -1,6 +1,6 @@
 import type { Db, Kind, Rec } from './model';
 
-const KINDS: Kind[] = ['task', 'occurrence', 'habit', 'habitLog', 'project', 'event', 'inbox', 'note', 'focus', 'day', 'ledger', 'settings', 'photo',
+const KINDS: Kind[] = ['task', 'occurrence', 'habit', 'habitLog', 'project', 'event', 'inbox', 'note', 'focus', 'day', 'ledger', 'settings', 'photo', 'bank',
   'money', 'moneyOcc', 'card', 'invoice', 'debt', 'jar', 'jarMove', 'wish', 'treat', 'redeem', 'media', 'mediaLog', 'goal', 'goalLog', 'topic', 'win', 'review', 'nudge'];
 export interface Backup { app: 'juki-2027'; version: 1; savedAt: string; records: Rec[] }
 export const makeBackup = (db: Db, savedAt: string): Backup => ({ app: 'juki-2027', version: 1, savedAt, records: [...db.values()] });

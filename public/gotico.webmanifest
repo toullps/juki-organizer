@@ -25,5 +25,61 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Anotar",
+      "short_name": "Anotar",
+      "url": "/?novo=nota",
+      "icons": [
+        {
+          "src": "/icons/gotico-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Gasto",
+      "short_name": "Gasto",
+      "url": "/?novo=gasto",
+      "icons": [
+        {
+          "src": "/icons/gotico-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Mandar no us",
+      "short_name": "Mandar no us",
+      "url": "/us?novo=1",
+      "icons": [
+        {
+          "src": "/icons/gotico-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
+  "share_target": {
+    "action": "/compartilhar",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "photo",
+          "accept": [
+            "image/*"
+          ]
+        }
+      ]
+    }
+  }
 }
