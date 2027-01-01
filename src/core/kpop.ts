@@ -73,6 +73,8 @@ export function kpopItems(db: Db, here?: Clock): Item[] {
 }
 /** Página de outro interesse: só o que a pessoa anotou. */
 export const topicItems = (db: Db, topic: string): Item[] => all(db, 'event').filter((e) => e.area === topicArea(topic)).map((e): Item => ({ id: e.id, who: [], type: guessType(e.title), title: e.title, day: e.date, end: lastDay(e) !== e.date ? e.endDate : undefined, time: e.time, src: linkIn(e.note), event: e, own: true })).sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '99').localeCompare(b.time ?? '99'));
+/** Datas de quem os dois acompanham. */
+export const shared = (list: Item[], theirs: string[]): Item[] => { const t = new Set(theirs); return list.filter((i) => !i.own && i.who.some((w) => t.has(w))); };
 export const upcoming = (list: Item[], today: Day) => list.filter((i) => !i.month && (i.end ?? i.day) >= today);
 export const thisMonth = (list: Item[], today: Day) => list.filter((i) => i.month && i.day <= today && i.end! >= today);
 export const justPassed = (list: Item[], today: Day) => list.filter((i) => !i.month && i.type !== 'bday' && (i.end ?? i.day) < today && (i.end ?? i.day) >= addDays(today, -7)).reverse();

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as A from '../core/actions';
-import { addDays, niceTime, relativeDay, weekday, WEEKDAYS } from '../core/dates';
+import { addDays, niceTime, relativeDay, weekday, WEEKDAYS, weekStart } from '../core/dates';
 import { findLink } from '../core/link';
 import { settingsOf } from '../core/model';
-import { agreed, calm, faceId, faces, firstEmoji, instant, LASTFM, LISTENBRAINZ, LISTS, local, of, profiles, seenByOther, shownAt, waiting, type UsCard, type UsRow } from '../core/us';
+import { agreed, calm, faceId, faces, firstEmoji, instant, LASTFM, LISTENBRAINZ, LISTS, local, nextTime, of, profiles, questionOf, seenByOther, shownAt, waiting, weeklyId, weekOf, weeksWith, type UsCard, type UsRow } from '../core/us';
 import { US_PAGES } from '../app/modules';
 import { useNow, useSettings, useStore } from '../app/store';
 import { useUs, useUsPhoto } from '../app/us';
@@ -94,9 +94,9 @@ function NextPlan() {
   const { items, name } = useUs();
   const me = useMe();
   const { today } = useNow();
-  const now = new Date().toISOString(), p = of(items, 'plan').filter((x) => x.data.start && !x.data.off && (x.data.end ?? x.data.start) >= now).sort((a, b) => a.data.start!.localeCompare(b.data.start!))[0];
-  if (!p) return null;
-  const at = local(p.data.start!);
+  const now = new Date().toISOString(), first = of(items, 'plan').filter((x) => !x.data.off).flatMap((x) => { const t = nextTime(x, now); return t ? [{ p: x, start: t[0] }] : []; }).sort((a, b) => a.start.localeCompare(b.start))[0];
+  if (!first) return null;
+  const { p } = first, at = local(first.start);
   return <Link to="/us/planos" className="card us-next"><span className="us-when"><small>{WEEKDAYS[weekday(at.day)].slice(0, 3)}</small><b>{Number(at.day.slice(8))}</b></span><span><b>{p.data.title}</b><small>{relativeDay(at.day, today)}, {niceTime(at.time)}{agreed(items, p) ? '' : p.data.by === me ? `, esperando ${name}` : `, ${name} propôs`}</small></span></Link>;
 }
 function Lists() {
@@ -107,6 +107,7 @@ function Lists() {
 }
 function Mural() {
   const { items, name, quiet, other, locked } = useUs();
+  const { guest } = useStore();
   const { today } = useNow();
   const { us: mine } = useSettings();
   const patch = usePatchUs();
@@ -119,11 +120,12 @@ function Mural() {
   const shown = posts.slice(0, Math.max(12, fresh) + many);
   return <>
     <Compose />
+    {!quiet && <Question />}
     {quiet && <p className="note">Modo quietinho ligado. Novidades e avisos esperam até você desligar.</p>}
     {shut.map((l, i) => <p key={i} className="note us-shut">{name} guardou algo para abrir depois: {relativeDay(local(l.openAt!).day, today)}</p>)}
     {shown.length > 0 && <ul className="us-wall">{shown.map((p) => <Post key={p.id} p={p} />)}</ul>}
     <p className="fine center">{posts.length > shown.length ? <Button kind="text" onClick={() => setMany(many + 20)}>ver os anteriores</Button> : posts.length ? 'É tudo por aqui' : `O que você ou ${name} deixar aparece aqui.`}</p>
-    {!!(other?.groups || other?.utts) && <TheirKpop />}
+    {!guest && !!(other?.groups || other?.utts) && <TheirKpop />}
   </>;
 }
 /** O que a outra pessoa escreveu na chegada, para as datas serem pesquisadas. */
@@ -134,13 +136,37 @@ function TheirKpop() {
   return <details className="card"><summary>K-pop de {name}</summary><p className="us-text">{text}</p><div className="actions quiet"><Button kind="text" onClick={() => navigator.clipboard.writeText(text).then(() => store.say('Copiado'), () => undefined)}>copiar</Button></div></details>;
 }
 
+const draftKey = (scope: string) => `juki2027:rascunho:${scope}`;
+interface Draft { text?: string; card?: UsCard }
+const readDraft = (scope: string): Draft => { try { return (JSON.parse(localStorage.getItem(draftKey(scope)) ?? '{}') as Draft | null) ?? {}; } catch { return {}; } };
+const saveDraft = (scope: string, d: Draft) => { try { if (d.text || d.card) localStorage.setItem(draftKey(scope), JSON.stringify(d)); else localStorage.removeItem(draftKey(scope)); } catch { /* sem armazenamento */ } };
+
+/** Uma pergunta por semana. A resposta da outra conta só aparece depois da sua. */
+function Question() {
+  const { items, us, name } = useUs();
+  const me = useMe();
+  const s = useSettings();
+  const { today } = useNow();
+  const week = weekStart(today), { mine, theirs } = weekOf(items, 'ask', week);
+  const [text, set] = useState('');
+  const [edit, setEdit] = useState(false);
+  const old = weeksWith(items, 'ask').filter((w) => w < week).map((w) => ({ w, ...weekOf(items, 'ask', w) })).filter((x) => x.mine && x.theirs).slice(0, 30);
+  const send = (e: FormEvent) => { e.preventDefault(); if (!text.trim()) return; us.put('item', { list: 'ask', title: questionOf(week), text: text.trim() }, {}, weeklyId('ask', week, me)); setEdit(false); };
+  const both = (a: UsRow, b: UsRow) => <ul className="us-replies">{[a, b].map((r) => <li key={r.id}><Face mine={r.mine} /><p><b>{r.mine ? s.name || 'Você' : name}</b> <span>{r.data.text}</span></p></li>)}</ul>;
+  return <section className="card us-week-ask" aria-label="Pergunta da semana"><small>Pergunta da semana</small><h2>{questionOf(week)}</h2>
+    {mine && theirs ? both(mine, theirs) : mine && !edit ? <p className="fine">Você respondeu: {mine.data.text}. A de {name} aparece quando chegar. <button type="button" className="linkish" onClick={() => { set(mine.data.text ?? ''); setEdit(true); }}>mudar</button></p>
+      : <><form className="inline" onSubmit={send}><input aria-label="Sua resposta" placeholder="Sua resposta" maxLength={300} value={text} onChange={(e) => set(e.target.value)} /><Button type="submit" disabled={!text.trim()}>Responder</Button></form>{theirs && <p className="fine">{name} já respondeu. Responda para ver.</p>}</>}
+    {old.length > 0 && <details><summary>Perguntas anteriores</summary>{old.map((x) => <div key={x.w} className="us-old"><b>{x.mine!.data.title ?? questionOf(x.w)}</b>{both(x.mine!, x.theirs!)}</div>)}</details>}
+  </section>;
+}
 function Compose() {
   const { us, name } = useUs();
   const store = useStore();
-  const [text, set] = useState('');
+  const [draft] = useState(() => readDraft(store.local.scope));
+  const [text, set] = useState(draft.text ?? '');
   const quick = useLocation().search === '?novo=1';
   const [photo, setPhoto] = useState<string>();
-  const [card, setCard] = useState<UsCard>();
+  const [card, setCard] = useState<UsCard | undefined>(draft.card);
   const [music, setMusic] = useState(false);
   const [more, setMore] = useState(false);
   const [pin, setPin] = useState(false);
@@ -148,6 +174,8 @@ function Compose() {
   const [day, setDay] = useState('');
   const { today } = useNow();
   const ready = !!(text.trim() || photo || card);
+  // Sair da página sem postar não perde o que foi escrito. A foto escolhida não fica guardada.
+  useEffect(() => saveDraft(store.local.scope, { text: text.trim() ? text : undefined, card }), [text, card, store]);
   const send = (e: FormEvent) => {
     e.preventDefault();
     if (!ready) return;

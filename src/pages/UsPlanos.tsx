@@ -30,8 +30,9 @@ export function Planos() {
   const [change, setChange] = useState<U.UsRow>();
   const now = new Date().toISOString(), theirs = U.of(items, 'busy').find((i) => !i.mine), spans = theirs?.data.spans ?? [];
   const until: Day = theirs ? theirs.data.until ?? addDays(U.local(theirs.updatedAt).day, 21) : today;
-  const plans = U.of(items, 'plan').filter((p) => p.data.start).sort((a, b) => a.data.start!.localeCompare(b.data.start!));
-  const open = plans.filter((p) => !p.data.off), next = open.filter((p) => (p.data.end ?? p.data.start!) >= now), past = plans.filter((p) => !next.includes(p)).reverse().slice(0, 20);
+  const soon = (p: U.UsRow) => U.nextTime(p, now)?.[0] ?? p.data.start!;
+  const plans = U.of(items, 'plan').filter((p) => p.data.start).sort((a, b) => soon(a).localeCompare(soon(b)));
+  const open = plans.filter((p) => !p.data.off), next = open.filter((p) => !!U.nextTime(p, now)), past = plans.filter((p) => !next.includes(p)).reverse().slice(0, 20);
   const from = addDays(today, skip), days = Array.from({ length: span }, (_, i) => addDays(from, i));
   const own = U.busySpans(db, from, span), kept = new Set(plans.map((p) => U.keptId(p.id)));
   const pick = plans.find((p) => p.id === seen);
@@ -61,19 +62,20 @@ export function Planos() {
       })}
       {spans.map(([a, b]) => { const at = place(day, a, b); return at && <span key={a} className="us-their" style={at}><span className="sr">{name}: das {hour(a)} às {hour(b)} sem horário livre</span></span>; })}
       {free.map(([a, b]) => { const at = place(day, a, b); return at && <button type="button" key={a} className="us-free" style={at} aria-label={`Combinar algo: livre para os dois, ${relativeDay(day, today)}, das ${hour(a)} às ${hour(b)}`} onClick={(e) => start(e, day, a, b)}>{hour(a)} às {hour(b)}</button>; })}
-      {open.map((p) => { const at = place(day, p.data.start!, p.data.end ?? new Date(Date.parse(p.data.start!) + 7_200_000).toISOString()); return at && <button type="button" key={p.id} className="us-date" data-yes={U.agreed(items, p) || undefined} style={at} onClick={() => setSeen(p.id)}><b>{p.data.title}</b><small>{hour(p.data.start!)}</small></button>; })}
+      {open.flatMap((p) => U.timesIn(p, U.instant(day, '00:00'), U.instant(addDays(day, 1), '00:00')).map((t) => ({ p, t }))).map(({ p, t }) => { const at = place(day, ...t); return at && <button type="button" key={p.id} className="us-date" data-yes={U.agreed(items, p) || undefined} style={at} onClick={() => setSeen(p.id)}><b>{p.data.title}</b><small>{hour(t[0])}</small></button>; })}
     </div>;
   };
 
   const answer = (p: U.UsRow, yes: boolean) => us.put('answer', { yes, start: p.data.start }, { parent: p.id }, `answer:${p.id}:${me}`);
   const line = (p: U.UsRow) => {
-    const { data } = p, at = U.local(data.start!), byMe = data.by === me, ok = U.agreed(items, p), said = U.of(items, 'answer', p.id).find((a) => a.id !== `answer:${p.id}:${data.by}` && a.data.start === data.start), old = !next.includes(p);
-    return <li key={p.id} className="card us-plan"><div className="us-when" aria-hidden="true"><small>{WEEKDAYS[weekday(at.day)].slice(0, 3).toLowerCase()}</small><b>{Number(at.day.slice(8))}</b></div><div className="grow"><b>{data.title}</b><span>{relativeDay(at.day, today)}, {hour(data.start!)}{data.end ? ` às ${hour(data.end)}` : ''}</span>{data.note && <small>{data.note}</small>}
+    const { data } = p, time = U.nextTime(p, now), at = U.local(time?.[0] ?? data.start!), routine = !!data.weekly && data.start! < now, byMe = data.by === me, ok = U.agreed(items, p), said = U.of(items, 'answer', p.id).find((a) => a.id !== `answer:${p.id}:${data.by}` && a.data.start === data.start), old = !next.includes(p);
+    return <li key={p.id} className="card us-plan"><div className="us-when" aria-hidden="true"><small>{WEEKDAYS[weekday(at.day)].slice(0, 3).toLowerCase()}</small><b>{Number(at.day.slice(8))}</b></div><div className="grow"><b>{data.title}</b><span>{data.weekly && !old ? `Toda semana, ${WEEKDAYS[weekday(at.day)].toLowerCase()}. Próxima: ` : ''}{relativeDay(at.day, today)}, {hour(data.start!)}{data.end ? ` às ${hour(data.end)}` : ''}</span>{data.note && <small>{data.note}</small>}
       <small>{data.off ? 'Cancelado' : ok ? 'Combinado, está nas duas agendas' : said ? (byMe ? `Não dá para ${name} neste horário` : 'Você disse que não dá') : byMe ? `Esperando ${name}` : `${name} propôs`}</small></div>
       <div className="actions">{data.link && !old && <a className="btn plain" href={data.link} target="_blank" rel="noreferrer noopener">Abrir a sala</a>}
         {!old && !byMe && !ok && <><Button kind="main" onClick={() => answer(p, true)}>Topo</Button>{!said && <Button onClick={() => answer(p, false)}>Não dá</Button>}</>}
         {!old && <Button kind="text" onClick={() => { setSeen(undefined); setChange(p); }}>{ok || byMe ? 'mudar' : 'outro horário'}</Button>}
-        {!old && <Button kind="text" onClick={() => { setSeen(undefined); us.edit(p, { off: true }); }}>cancelar</Button>}
+        {!old && ok && data.weekly && time && <Button kind="text" onClick={() => { setSeen(undefined); us.edit(p, { skips: [...(data.skips ?? []), time[0]].slice(-60) }); }}>pular esta vez</Button>}
+        {!old && <Button kind="text" onClick={() => { setSeen(undefined); us.edit(p, routine && ok ? { until: now } : { off: true }); }}>{data.weekly ? 'parar de repetir' : 'cancelar'}</Button>}
         {data.off && (data.end ?? '') >= now && <Button kind="text" onClick={() => us.edit(p, { off: undefined })}>voltar com o plano</Button>}</div></li>;
   };
 

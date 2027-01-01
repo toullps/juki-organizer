@@ -10,7 +10,7 @@ import { brl, jarBalance, jarOfWish, newMoney, overview, parseMoney } from './mo
 import { daySummary } from './reminders';
 import { kindOf } from './statement';
 import { busyNow, suggest, type Suggestion } from './suggest';
-import { agreed, type UsRow } from './us';
+import { agreed, type UsRow, nextTime } from './us';
 import { homeOf, phraseOf } from './widgets';
 
 /** O que atalhos, widgets e perguntas à Siri podem pedir. Aqui só há regras; quem fala com o banco é functions/api/porta.ts. */
@@ -152,7 +152,7 @@ export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | nu
   const loved = wishes.filter((w) => w.favorite), pool = loved.length ? loved : wishes, wish = pool[Math.floor(toDate(c.today).getTime() / 86_400_000) % (pool.length || 1)];
   const jar = wish && jarOfWish(db, wish.id), media = all(db, 'media').filter(active).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   const home = homeOf(s, true), memo = home.find((w) => w.type === 'memo' && w.text?.trim())?.text?.trim();
-  const here = hereIn(tz), plan = (us?.plans ?? []).filter((p) => p.kind === 'plan' && !p.data.off && p.data.start && p.data.start > c.now && agreed(us!.plans!, p)).sort((a, b) => a.data.start!.localeCompare(b.data.start!))[0];
+  const here = hereIn(tz), plan = (us?.plans ?? []).filter((p) => p.kind === 'plan' && !p.data.off && agreed(us!.plans!, p)).flatMap((p) => { const t = nextTime(p, c.now); return t ? [{ title: p.data.title, start: t[0] }] : []; }).sort((a, b) => a.start.localeCompare(b.start))[0];
   return {
     v: 1, goth, at: c.now, today: longDay(c.today),
     busy: busy && (busy === 'trabalho' ? 'Hora do trabalho. O resto pode esperar.' : `Agora: ${busy}`),
@@ -167,7 +167,7 @@ export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | nu
     wish: wish && { id: wish.id, title: wish.title, price: wish.cents ? brl(wish.cents) : wish.abroad, saved: jar ? brl(jarBalance(db, jar.id)) : undefined },
     media: media && { id: media.id, title: media.title, sub: where(media) || undefined },
     memo, phrase: phraseOf(home.find((w) => w.type === 'quote')?.text, c.today), photo: home.filter((w) => w.type === 'photo').map((w) => `photo:w-${w.id}`)[0],
-    us: us ? { name: us.name || 'us', post: us.post && { id: us.post.id, text: us.post.text || us.post.card || '', photo: us.post.photo, when: (() => { const h = here(us.post!.at); return h.day === c.today ? niceTime(h.time) : relativeDay(h.day, c.today); })() }, plan: plan && { title: plan.data.title ?? 'Plano', when: (() => { const h = here(plan.data.start!); return `${relativeDay(h.day, c.today)}, ${niceTime(h.time)}`; })() } } : null,
+    us: us ? { name: us.name || 'us', post: us.post && { id: us.post.id, text: us.post.text || us.post.card || '', photo: us.post.photo, when: (() => { const h = here(us.post!.at); return h.day === c.today ? niceTime(h.time) : relativeDay(h.day, c.today); })() }, plan: plan && { title: plan.title ?? 'Plano', when: (() => { const h = here(plan.start); return `${relativeDay(h.day, c.today)}, ${niceTime(h.time)}`; })() } } : null,
   };
 }
 export type Board = ReturnType<typeof board>;

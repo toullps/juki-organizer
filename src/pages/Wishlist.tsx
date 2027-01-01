@@ -18,7 +18,7 @@ import { JarBox } from './Dinheiro';
 import { Bar, MoneyInput } from './moneyparts';
 import { PageTitle } from './parts';
 import { pullInfo, saveLink } from './wishlink';
-import { wishCard, wishData } from '../core/us';
+import { OCCASIONS, wishCard, wishData } from '../core/us';
 import { useUs } from '../app/us';
 import { Mandar } from './Mandar';
 
@@ -177,6 +177,7 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
   const link = w.link && /^https?:\/\//i.test(w.link) ? w.link : undefined;
   const finish = (register: boolean) => { store.run((d, c) => { const out = M.buyWish(d, c, w, register ? { cents: w.cents!, cardId: cardId || undefined } : undefined); return !media && shelf && keep ? [...toMedia(c, { ...w, status: 'got' }, shelf.id, true), ...out.slice(1)] : out; }, register ? 'Compra registrada em Dinheiro' : 'Marcado como já tenho'); onClose(); };
   const image = async (f?: File) => { if (!f) return; try { const data = await shrink(f, 640); save({ image: data }, 'Imagem guardada'); } catch { store.say('Não consegui abrir essa imagem. Tente uma em JPG ou PNG.'); } };
+  const occasion = <Field label="Para quando">{() => <Pick label="Para quando" clearable value={w.occasion} options={OCCASIONS.map((o) => [o, o] as const)} onPick={(o) => save({ occasion: o })} />}</Field>;
   return (
     <Sheet title="Desejo" onClose={onClose}>
       <div className="stack">
@@ -193,6 +194,7 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
           : <Button onClick={() => store.run((_, c) => [{ ...c.base(), kind: 'jar', name: w.title, wishId: id } as Jar, { ...w, status: 'plan' }], 'Reserva criada')}>Juntar dinheiro para isso</Button>)}
         {isOpen(w) && w.status !== 'redeemed' && loose.length > 0 && <Field label="Ou use uma reserva que você já tem">{() => <div className="pick">{loose.map((j) => <button type="button" key={j.id} onClick={() => store.run(() => [{ ...j, wishId: id }, { ...w, status: 'plan' }], 'Reserva ligada a este desejo')}>{j.name || 'Reserva'} <small>{M.brl(M.jarBalance(db, j.id))}</small></button>)}</div>}</Field>}
         {isOpen(w) && linked.state === 'on' && <Toggle label={`Abrir para ${linked.name}`} hint="Aparece em Desejos, no us" on={!!shared} onChange={(on) => { if (on) linked.us.put('wish', { ...wishData(w, w.cents ? M.brl(w.cents) : w.abroad), photo: photoOk(w.image) ? linked.us.addPhoto(w.image) : undefined }, {}, `wish:${w.id}`); else if (shared) linked.us.remove(shared); }} />}
+        {isOpen(w) && linked.state === 'on' && !!shared && occasion}
         {isOpen(w) && (buying && shared && !sure
           ? <div className="note stack tight"><p>Este desejo está aberto para {linked.name}. Quer perguntar antes de comprar?</p><p className="fine">O app sempre pergunta isso em desejos abertos.</p><div className="actions"><Button onClick={() => setSure(true)}>Já tenho mesmo</Button><Button kind="text" onClick={() => setBuying(false)}>Vou perguntar</Button></div></div>
           : buying
@@ -206,6 +208,7 @@ export function WishSheet({ id, onClose }: { id: string; onClose: () => void }) 
         <details>
           <summary>Mais opções</summary>
           <div className="stack">
+            {!shared && occasion}
             <Toggle label="É prioridade" on={!!w.favorite} onChange={(favorite) => save({ favorite })} />
             <Field label="Situação">{() => <Pick label="Situação" value={w.status} options={(['want', 'research', 'plan', ...(w.status === 'redeemed' ? ['redeemed'] : []), 'got', 'removed'] as WishStatus[]).map((k) => [k, STATUS[k]] as const)} onPick={(v) => { if (v === 'got' && shared && !sure) setBuying(true); else if (v) save({ status: v }); }} />}</Field>
             {game && <Field label="Custo em pontos na loja" hint="Preencha para ele aparecer na loja de recompensas.">{(x) => <><input id={x} type="number" min={0} max={100000} value={w.points ?? ''} onChange={(e) => save({ points: Math.max(0, Math.min(100000, Math.round(Number(e.target.value) || 0))) || undefined })} /><Suggest today={today} onPick={(points) => save({ points })} /></>}</Field>}

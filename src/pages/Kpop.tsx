@@ -6,14 +6,15 @@ import { settingsOf } from '../core/model';
 import { eventCard, instant } from '../core/us';
 import { Mandar } from './Mandar';
 import { VerJunto } from './UsJuntos';
+import { useUs } from '../app/us';
 import { useDb, useNow, useSettings, useStore } from '../app/store';
 import { useUi } from '../app/ui';
 import { AutoText, Button, DateInput, Empty, Field, Sheet, Toggle } from '../ui/kit';
 import { PhotoPicker, usePhoto } from '../ui/photos';
 import { Pixel } from '../ui/pixel';
 
-type View = 'mural' | 'month' | 'artist';
-const VIEWS: [View, string][] = [['mural', 'Mural'], ['month', 'Mês'], ['artist', 'Por artista']];
+type View = 'mural' | 'month' | 'artist' | 'both';
+const VIEWS: [View, string][] = [['mural', 'Mural'], ['month', 'Mês'], ['artist', 'Por artista'], ['both', 'Em comum']];
 const KEY = 'juki2027:kpop';
 const lastView = (): View => { try { const v = localStorage.getItem(KEY); return VIEWS.some(([x]) => x === v) ? (v as View) : 'mural'; } catch { return 'mural'; } };
 const typeName = (t: K.KpopType) => ({ show: 'Show', release: 'Lançamento', tv: 'TV e YouTube', mag: 'Revista', event: 'Evento', bday: 'Aniversário' })[t];
@@ -77,6 +78,16 @@ function Mural({ list, open }: { list: K.Item[]; open: (i: K.Item) => void }) {
     {past.length > 0 && <details><summary>Passou há pouco</summary><ul className="rows">{past.map((i) => <KpopRow key={i.id} item={i} />)}</ul></details>}
   </>;
 }
+/** O que os dois acompanham, com o convite para ver junto em cada data. */
+function Both({ list, open }: { list: K.Item[]; open: (i: K.Item) => void }) {
+  const { other, name } = useUs();
+  const { today } = useNow();
+  const [many, setMany] = useState(15);
+  const names = K.namesIn([other?.groups, other?.utts].filter(Boolean).join(',')), next = K.upcoming(K.shared(list, names), today);
+  if (!names.length) return <Empty icon="musica">A lista de {name} ainda não chegou aqui. Ela vem quando {name} abrir o app.</Empty>;
+  if (!next.length) return <Empty icon="musica">Nenhuma data em comum por enquanto.</Empty>;
+  return <section><p className="fine">Artistas que você e {name} acompanham.</p><ul className="rows kp-both">{next.slice(0, many).map((i) => <li key={i.id} className="row kp-row"><Pixel name={i.type} /><button type="button" className="row-main" onClick={() => open(i)}><b>{K.labelOf(i)}</b><small>{whenOf(i, today)}</small></button>{i.type !== 'bday' && <VerJunto draft={{ title: K.labelOf(i), day: i.day >= today ? i.day : today, ...(i.time && !i.end ? { start: instant(i.day, i.time) } : {}), link: i.src }} />}</li>)}</ul>{next.length > many && <Button kind="text" className="start" onClick={() => setMany(many + 15)}>ver mais</Button>}</section>;
+}
 const Months = ({ first, set }: { first: Day; set: (d: Day) => void }) => <div className="agenda-nav kp-nav"><button type="button" className="icon-btn" aria-label="Mês anterior" onClick={() => set(addMonths(first, -1))}>‹</button><button type="button" className="icon-btn" aria-label="Próximo mês" onClick={() => set(addMonths(first, 1))}>›</button><h2 aria-live="polite">{MONTHS[Number(first.slice(5, 7)) - 1]} de {first.slice(0, 4)}</h2></div>;
 function Month({ list, first, open }: { list: K.Item[]; first: Day; open: (i: K.Item) => void }) {
   const { today } = useNow();
@@ -128,7 +139,7 @@ export function Kpop({ topic }: { topic?: string }) {
   const [paste, setPaste] = useState(false);
   const [first, setFirst] = useState(monthStart(today < '2027-01-01' ? '2027-01-01' : today));
   const [seen, setSeen] = useState<string>();
-  const off = kpop?.off ?? [], shownView = topic && view === 'artist' ? 'mural' : view;
+  const off = kpop?.off ?? [], linked = useUs(), pair = !topic && linked.state === 'on', shownView = (topic && view === 'artist') || (view === 'both' && !pair) ? 'mural' : view;
   const items = topic ? K.topicItems(db, topic) : K.kpopItems(db), artists = topic ? [] : K.artistsOf(s), waiting = topic ? [] : K.withoutDates(s);
   const list = items.filter((i) => (!type || i.type === type) && (!who || i.who.includes(who)));
   const open = (i: K.Item) => setSeen(i.id);
@@ -140,13 +151,13 @@ export function Kpop({ topic }: { topic?: string }) {
   return (
     <>
       <header className="kp-headline"><h1>{topic ?? 'K-pop'}</h1>
-        <div className="kp-tabs" role="group" aria-label="Ver como">{VIEWS.filter(([v]) => !topic || v !== 'artist').map(([v, n]) => <button type="button" key={v} aria-pressed={v === shownView} onClick={() => { setView(v); try { localStorage.setItem(KEY, v); } catch { /* sem armazenamento */ } }}>{n}</button>)}</div>
+        <div className="kp-tabs" role="group" aria-label="Ver como">{VIEWS.filter(([v]) => (v === 'both' ? pair : !topic || v !== 'artist')).map(([v, n]) => <button type="button" key={v} aria-pressed={v === shownView} onClick={() => { setView(v); try { localStorage.setItem(KEY, v); } catch { /* sem armazenamento */ } }}>{n}</button>)}</div>
         <Button kind="text" aria-expanded={paste} onClick={() => setPaste(!paste)}>+ Colar um aviso</Button></header>
       {paste && <Paste topic={topic} done={() => setPaste(false)} />}
       {faces.length > 0 && <div className="faces" role="group" aria-label="Artistas">{faces.map((a) => <button type="button" key={a} aria-pressed={who === a} className={(near.get(a) ?? '9') <= addDays(today, 6) ? 'soon-face' : ''} onClick={() => setWho(who === a ? '' : a)}><Face name={a} /><small>{K.nameOf(a)}</small></button>)}</div>}
       {who && <details className="kp-photo"><summary>Foto de {K.nameOf(who)}</summary><PhotoPicker key={who} slot={`k-${who}`} label={K.nameOf(who)} /></details>}
       {!topic && <div className="pick kp-types" role="group" aria-label="Tipo">{K.KPOP_TYPES.map(([t, n]) => <button type="button" key={t} aria-pressed={type === t} onClick={() => setType(type === t ? undefined : t)}><Pixel name={t} />{n}</button>)}</div>}
-      {shownView === 'mural' ? <Mural key={`${type}${who}`} list={list} open={open} /> : <section><Months first={first} set={setFirst} />{shownView === 'month' ? <Month list={list} first={first} open={open} /> : <ByArtist list={list} first={first} open={open} />}</section>}
+      {shownView === 'both' ? <Both list={list} open={open} /> : shownView === 'mural' ? <Mural key={`${type}${who}`} list={list} open={open} /> : <section><Months first={first} set={setFirst} />{shownView === 'month' ? <Month list={list} first={first} open={open} /> : <ByArtist list={list} first={first} open={open} />}</section>}
       {!topic && K.ownList(s) ? <details open={!artists.length}><summary>Meus grupos e utts</summary><KpopFields /></details> : !topic && <details><summary>Escolher artistas</summary><div className="pick" role="group" aria-label="Artistas que aparecem">{artists.map((a) => <button type="button" key={a} aria-pressed={!off.includes(a)} onClick={() => { if (who === a) setWho(''); store.run((d, c) => saveSettings(d, c, { kpop: { ...kpop, off: off.includes(a) ? off.filter((x) => x !== a) : [...off, a] } })); }}>{a}</button>)}</div></details>}
       {waiting.length > 0 && <p className="fine">Ainda sem datas: {waiting.map(K.nameOf).join(', ')}. Entram aqui quando houver alguma.</p>}
       {!topic && items.some((i) => !i.own) && <p className="fine">Datas pesquisadas em {shortDay(K.CHECKED)}. Os horários já estão no seu fuso; sem horário, vale o dia no local do evento. Podem mudar, então confira na fonte.</p>}

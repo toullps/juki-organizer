@@ -112,6 +112,8 @@ export interface CalEvent extends Base {
   endTime?: string;
   note?: string;
   rule?: Rule;
+  /** Dias em que a repetição não acontece. */
+  skip?: Day[];
   topicId?: string;
   /** Período reservado: as sugestões não aparecem nele. */
   block?: boolean;
@@ -233,6 +235,8 @@ export interface Wish extends Base {
   wantBy?: Day;
   /** Preço em outra moeda, como a loja mostrou. */
   abroad?: string;
+  /** Ocasião em que gostaria de ganhar. */
+  occasion?: string;
   /** Dia de perguntar se ainda quer. */
   restUntil?: Day;
   /** Custo na loja de recompensas. */
@@ -382,7 +386,7 @@ export interface Settings extends Base {
   /** K-pop: artistas que a pessoa não quer ver. Quem chegou por convite escreve os próprios grupos e utts, e só vê datas deles. */
   kpop?: { off?: string[]; groups?: string; utts?: string };
   /** O espaço das duas contas: o que abro para a outra pessoa e o que já vi. Tudo começa desligado. */
-  us?: { on?: boolean; busy?: boolean; quietAt?: string; seen?: string; plans?: string; unpinned?: string[] };
+  us?: { on?: boolean; busy?: boolean; quietAt?: string; seen?: string; plans?: string; unpinned?: string[]; /** Primeiros passos já feitos ou dispensados. */ first?: string[] };
   /** Outros assuntos com página de datas, no mesmo formato da de K-pop. */
   topics?: string[];
   shelves: string[];
