@@ -10,14 +10,15 @@ import org.json.JSONObject;
 
 /** O que fica neste aparelho: a chave, a última tela recebida e a fila do que ainda não foi enviado. */
 final class Store {
-    static final String SITE = "https://claude-project-thread-oaa1hk.juki-organizer.pages.dev";
+    static final String SITE = "https://juki-organizer.pages.dev";
     private static final Object LOCK = new Object();
     private final SharedPreferences p;
 
     Store(Context c) { p = c.getApplicationContext().getSharedPreferences("juki", Context.MODE_PRIVATE); }
 
     String key() { return p.getString("key", ""); }
-    String site() { return p.getString("site", SITE); }
+    /** Quem ligou no endereço de teste passa sozinho para o definitivo. As chaves valem nos dois. */
+    String site() { String at = p.getString("site", SITE); return at.endsWith(".juki-organizer.pages.dev") ? SITE : at; }
     boolean ready() { return !key().isEmpty(); }
     void connect(String key, String site) { p.edit().putString("key", key).putString("site", site).remove("board").remove("note").apply(); }
     void forget() { p.edit().clear().apply(); }
