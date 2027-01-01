@@ -1,6 +1,6 @@
-import { lastDayOfMonth, MONTHS, range, type Day } from './dates';
-import type { Db } from './model';
-import { brl, byCategory, monthEnd, shiftMonth, spentIn, type Spent } from './money';
+import { addDays, lastDayOfMonth, MONTHS, range, type Day } from './dates';
+import { all, type Db } from './model';
+import { brl, byCategory, chargesOf, closesOn, dueOn, linesOf, monthEnd, shiftMonth, spentIn, type Spent } from './money';
 
 /** Dias de um mês escrito como AAAA-MM. */
 export const daysOf = (month: string): Day[] => range(`${month}-01`, monthEnd(`${month}-01`));
@@ -40,3 +40,11 @@ export function notices(l: Look, budgets: Record<string, number>): string[] {
 }
 /** Quanto cabe por dia até o fim do mês, dentro do limite. */
 export const perDay = (left: number, today: Day): number => Math.max(0, Math.floor(left / (lastDayOfMonth(Number(today.slice(0, 4)), Number(today.slice(5, 7))) - Number(today.slice(8)) + 1)));
+/** O que sai do bolso no mês: contas com vencimento nele e as compras das faturas que vencem nele. */
+export function dueIn(db: Db, month: string): Spent[] {
+  const from = `${month}-01`;
+  const lines = linesOf(db, from, monthEnd(from)).filter((l) => l.money.flow === 'out' && !l.money.adjust).map((l): Spent => ({ id: l.key, money: l.money, date: l.date, cents: l.cents, label: l.paid ? '' : 'a pagar' }));
+  const cards = all(db, 'card').flatMap((card) => [shiftMonth(month, -1), month].filter((m) => dueOn(card, m).startsWith(month)).flatMap((m) => chargesOf(db, card, addDays(closesOn(card, m), -1)).filter((x) => x.month === m))
+    .map((x): Spent => ({ id: `${x.money.id}:${x.date}`, money: x.money, date: x.date, cents: x.cents, label: [`fatura ${card.name}`, x.of > 1 && `${x.n} de ${x.of}`].filter(Boolean).join(', ') })));
+  return [...lines, ...cards].sort((a, b) => b.date.localeCompare(a.date));
+}

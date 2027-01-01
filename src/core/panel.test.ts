@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as A from './actions';
 import { brl, newMoney } from './money';
 import type { Db, Rec } from './model';
-import { daysOf, lookAt, notices, perDay, running, scale } from './panel';
+import { daysOf, dueIn, lookAt, notices, perDay, running, scale } from './panel';
 
 let n = 0;
 const c = A.makeCtx(new Date('2027-03-10T15:00:00'), () => `p${++n}`);
@@ -34,5 +34,16 @@ describe('painel do dinheiro', () => {
     for (const v of [1, 999, 1234, 20001, 7654321]) expect(scale(v).top).toBeGreaterThanOrEqual(v);
     expect(perDay(22000, T)).toBe(1000);
     expect(perDay(-5, T)).toBe(0);
+  });
+  it('separa por mês de pagamento: a compra de dezembro vale em janeiro, quando a fatura vence', () => {
+    const card: Rec = { ...c.base('k'), kind: 'card', name: 'Roxo', closeDay: 9, dueDay: 16 };
+    const buy = (title: string, cents: number, date: string, times?: number) => newMoney(c, { title, cents, flow: 'out', date, cardId: 'k', times });
+    const d = dbOf(card, buy('dezembro', 1000, '2026-12-20'), buy('parcelado', 3000, '2026-12-20', 3), buy('depois', 700, '2027-01-12'), newMoney(c, { title: 'luz', cents: 500, flow: 'out', date: '2027-01-20', paid: false }), newMoney(c, { title: 'salário', cents: 9000, flow: 'in', date: '2027-01-05', paid: false }));
+    const names = (m: string) => dueIn(d, m).map((s) => [s.money.title, s.cents]);
+    expect(names('2027-01')).toEqual([['luz', 500], ['dezembro', 1000], ['parcelado', 1000]]);
+    expect(names('2027-02')).toEqual([['parcelado', 1000], ['depois', 700]]);
+    expect(lookAt(d, '2027-01', '2027-01-01').list).toEqual([]);
+    const late: Rec = { ...card, closeDay: 25, dueDay: 5 } as Rec;
+    expect(dueIn(dbOf(late, buy('virada', 100, '2026-12-20')), '2027-01').map((s) => s.cents)).toEqual([100]);
   });
 });
