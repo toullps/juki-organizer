@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { relativeDay } from '../core/dates';
 import { findLink, storeName, titleFromLink } from '../core/link';
@@ -9,20 +9,42 @@ import * as P from '../core/projects';
 import { notesIn, useEntryPhoto, type Nook } from '../app/nook';
 import { useDb, useNow, useStore } from '../app/store';
 import { useUs } from '../app/us';
+import { Doll, useReact, useStill, useWho } from '../ui/doll';
 import { AutoText, Button, Icon, Sheet, type IconName } from '../ui/kit';
 import { ImageButton } from '../ui/photos';
 import { DOC_ICON, PIECE_ICON } from '../ui/look-project';
 import { useMe } from './Us';
 import { pageTitle } from './wishlink';
 
-/** Os passos em linha: feitos, o de agora e os próximos. */
-export function Trail({ steps, max, onToggle }: { steps: Step[]; max: number; onToggle?: (id: string) => void }) {
+/** Quem anda na trilha: o bonequinho desta conta, e o da outra nos projetos dos dois. Lembra onde estava na última visita. */
+function Walkers({ place, pos, from, size, done, total, both, says }: { place: string; /** O passo de agora, contando desde o primeiro. */ pos: number; /** Quantos passos ficaram antes da parte visível. */ from: number; size: number; done: number; total: number; both?: boolean; /** Só dentro do projeto: ao tocar, ele fala. */ says?: string[] }) {
+  const store = useStore(), still = useStill(), me = useWho(), pal = useWho(false), r = useReact(says ?? []);
+  const key = `juki2027:trilha:${store.local.scope}:${place}`;
+  const [at, setAt] = useState(() => { if (still) return pos; try { const v = localStorage.getItem(key); return v === null ? pos : Math.min(total - 1, Math.max(0, Number(v) || 0)); } catch { return pos; } });
+  const [going, setGoing] = useState(0), won = useRef(done);
+  useEffect(() => {
+    try { localStorage.setItem(key, String(pos)); } catch { /* sem espaço: começa no passo de agora */ }
+    const more = done > won.current || pos > at, end = done === total;
+    won.current = done;
+    const cheer = () => { if (more) r.play('hop', says && (end ? 'Chegamos ao fim!' : 'Mais um passo!')); };
+    if (still || pos === at) { setAt(pos); cheer(); return; }
+    const secs = Math.min(3, 0.9 * Math.abs(pos - at));
+    const go = window.setTimeout(() => { setGoing(secs); setAt(pos); }, 250), stop = window.setTimeout(() => { setGoing(0); cheer(); }, 250 + secs * 1000);
+    return () => { window.clearTimeout(go); window.clearTimeout(stop); setGoing(0); };
+  }, [pos, done, total, still]); // eslint-disable-line react-hooks/exhaustive-deps
+  const f = (Math.min(size - 1, Math.max(0, at - from)) + 0.5) / size, act = going ? 'walk' : r.act;
+  const dolls = <><Doll who={me} act={act} />{both && <Doll who={pal} act={act} />}</>, style = { left: `${f * 100}%`, transitionDuration: `${going}s` }, cls = `walker ${f > 0.75 ? 'end' : f < 0.25 ? 'start' : ''}`;
+  return says ? <button type="button" className={cls} style={style} aria-label={both ? 'Os bonequinhos de vocês na trilha. Tocar para falar' : 'Seu bonequinho na trilha. Tocar para falar'} onClick={r.poke}>{r.text && <span className="doll-say" role="status">{r.text}</span>}{dolls}</button>
+    : <span className={cls} style={style} aria-hidden="true">{dolls}</span>;
+}
+/** Os passos em linha: feitos, o de agora e os próximos. O bonequinho fica em cima do de agora. */
+export function Trail({ steps, max, place, both, says, onToggle }: { steps: Step[]; max: number; place: string; both?: boolean; says?: string[]; onToggle?: (id: string) => void }) {
   const w = P.windowOf(steps, max), end = (i: number) => w.after === 0 && i === w.list.length - 1;
-  return <ol className={`trail ${w.before ? 'from' : ''} ${w.after ? 'to' : ''}`}>{w.list.map((s, i) => {
+  return <div className={`trail-box ${says ? 'big' : ''}`}><Walkers place={place} pos={w.now < 0 ? steps.length - 1 : w.before + w.now} from={w.before} size={w.list.length} done={steps.filter((s) => s.done).length} total={steps.length} both={both} says={says} /><ol className={`trail ${w.before ? 'from' : ''} ${w.after ? 'to' : ''}`}>{w.list.map((s, i) => {
     const mark = <span aria-hidden="true">{s.done ? '✓' : end(i) ? <Icon name="meta" scale={1.7} /> : ''}</span>;
     const more = i === 0 && w.before ? `+${w.before} antes` : i === w.list.length - 1 && w.after ? `+${w.after} depois` : '';
     return <li key={s.id} className={s.done ? 'ok' : i === w.now ? 'now' : ''}>{onToggle ? <button type="button" role="checkbox" aria-checked={s.done} aria-label={s.title} onClick={() => onToggle(s.id)}>{mark}</button> : mark}<small>{s.title}{s.done && !onToggle && <span className="sr">, feito</span>}{more && <em>{more}</em>}</small></li>;
-  })}</ol>;
+  })}</ol></div>;
 }
 
 function Piece({ icon, tone, title, children, wide, tools }: { icon: IconName; tone: number; title: ReactNode; children: ReactNode; wide?: boolean; tools?: ReactNode }) {

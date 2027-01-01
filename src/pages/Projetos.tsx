@@ -16,6 +16,7 @@ import { PROJECT_ICONS, projectLook } from '../ui/look-project';
 import { ImageButton } from '../ui/photos';
 import { KitPick, LeftOff, OurNext, Pieces, Trail } from './Cantinho';
 import { ProjectCalendar, ProjectTimeline } from './ProjetoTempo';
+import { MyDoll } from '../ui/doll';
 import { PageTitle, StepsEditor, TaskList } from './parts';
 
 const STATUS: Record<Project['status'], string> = { open: 'Em andamento', paused: 'Em pausa', done: 'Concluído', archived: 'Arquivado' };
@@ -27,11 +28,11 @@ function NowBox({ title, min, to, empty }: { title?: string; min?: number; to?: 
   const go = useNavigate();
   return <div className="nowdo"><div><small>{title ? 'só isso agora' : 'para começar'}</small>{title ? <b>{title}</b> : empty}</div>{title && to && <Button kind="main" onClick={() => go(to)}>Começar · {min} min</Button>}</div>;
 }
-function Box({ to, name, icon, tone, tag, steps, count, now, left }: { to: string; name: string; icon?: string; tone: number; tag?: string; steps: Step[]; count?: string; now?: { title: string; min: number; to: string }; left?: string }) {
+function Box({ id, both, to, name, icon, tone, tag, steps, count, now, left }: { id: string; both?: boolean; to: string; name: string; icon?: string; tone: number; tag?: string; steps: Step[]; count?: string; now?: { title: string; min: number; to: string }; left?: string }) {
   const narrow = useNarrow();
   return <article className={`meter project m${tone}`}>
     <header><span className={`meter-icon t${tone}`}><Icon name={projectLook({ name, icon })} scale={2.3} /></span><Link className="row-main" to={to}><b>{name}</b>{(tag || left) && <small>{[tag, left && `parei em: ${left}`].filter(Boolean).join(' · ')}</small>}</Link>{count && <small>{count}</small>}</header>
-    {steps.length > 0 && <Trail steps={steps} max={narrow ? 5 : 8} />}
+    {steps.length > 0 && <Trail steps={steps} max={narrow ? 5 : 8} place={id} both={both} />}
     <NowBox title={now?.title} min={now?.min} to={now?.to} empty={<Link to={to}>{steps.length ? 'tudo feito por aqui, ver o projeto' : 'escolher o primeiro passo'}</Link>} />
   </article>;
 }
@@ -39,13 +40,13 @@ const done = (s: Step[]) => s.filter((x) => x.done).length;
 function MyBox({ p }: { p: Project }) {
   const db = useDb(), { today } = useNow(), goth = useSettings().palette === 'gotico';
   const now = P.nowIn(db, p, today), n = projectProgress(db, p.id);
-  return <Box to={`/projetos/${p.id}`} name={p.name} icon={p.icon} tone={P.projectTone(db, p, goth)} steps={p.stages} left={p.left} tag={p.deadline && `prazo ${relativeDay(p.deadline, today)}`}
+  return <Box id={p.id} to={`/projetos/${p.id}`} name={p.name} icon={p.icon} tone={P.projectTone(db, p, goth)} steps={p.stages} left={p.left} tag={p.deadline && `prazo ${relativeDay(p.deadline, today)}`}
     count={p.stages.length ? `${done(p.stages)} de ${p.stages.length}` : n.total ? `${n.done} de ${n.total}` : undefined}
     now={now && { title: now.title, min: Math.min(60, now.item?.task.minutes ?? MINUTES), to: now.item ? focusTo(now.item.key, Math.min(60, now.item.task.minutes ?? MINUTES), p.id) : focusTo(mineKey(p.id, now.step!.id), MINUTES) }} />;
 }
 function OurBox({ id }: { id: string }) {
   const n = useOurNook(id), { name } = useUs(), now = n && ourNow(n);
-  return n ? <Box to={`/us/projetos/${id}`} name={n.head.name} icon={n.head.icon} tone={n.tone} steps={n.steps} left={n.head.left} tag={`com ${name}`} count={n.steps.length ? `${done(n.steps)} de ${n.steps.length}` : undefined} now={now && { ...now, min: MINUTES, to: focusTo(oursKey(id, now.id), MINUTES) }} /> : null;
+  return n ? <Box id={id} both to={`/us/projetos/${id}`} name={n.head.name} icon={n.head.icon} tone={n.tone} steps={n.steps} left={n.head.left} tag={`com ${name}`} count={n.steps.length ? `${done(n.steps)} de ${n.steps.length}` : undefined} now={now && { ...now, min: MINUTES, to: focusTo(oursKey(id, now.id), MINUTES) }} /> : null;
 }
 const ourNow = (n: Nook): { id: string; title: string } | undefined => n.entries.find((e) => e.block === P.NEXT && !e.done) ?? n.steps.find((s) => !s.done);
 
@@ -88,7 +89,8 @@ export function Projetos() {
 function Top({ n, back, now }: { n: Nook; back: ReactNode; now?: ReactNode }) {
   const db = useDb(), narrow = useNarrow(), cover = n.entries.find((e) => e.block === P.COVER), src = useEntryPhoto(n, cover), word = P.coverWord(n.head);
   const [edit, setEdit] = useState(false), ideas = P.stepIdeas(n.head.kit, n.head.name), time = P.focusIn(db, n.id), { today } = useNow();
-  const goth = useSettings().palette === 'gotico';
+  const goth = useSettings().palette === 'gotico', step = n.steps.find((s) => !s.done);
+  const says = step ? [`Estamos em: ${step.title}`, 'Dez minutinhos já contam', 'Um passo de cada vez'] : ['Chegamos ao fim!', 'Olha tudo o que já foi feito'];
   const { state } = useLocation(), ref = useRef<HTMLDivElement>(null), came = !!(state as { back?: boolean } | null)?.back;
   useEffect(() => { if (came) ref.current?.querySelector<HTMLInputElement>('.parei input')?.focus({ preventScroll: true }); }, [came]);
   return <div className={`nook-top m${n.tone}`} ref={ref}>
@@ -104,8 +106,8 @@ function Top({ n, back, now }: { n: Nook; back: ReactNode; now?: ReactNode }) {
     <LeftOff n={n} />
     {!n.head.blocks && <KitPick n={n} />}
     <section className={`meter m${n.tone}`} aria-label="Trilha">
-      {n.steps.length > 0 ? <Trail steps={n.steps} max={narrow ? 5 : 8} onToggle={n.toggleStep} />
-        : <div className="stack tight"><p className="fine">A trilha são os passos grandes, do começo ao fim. Três ou quatro já bastam.</p>{ideas.length > 0 && <><p>{ideas.join(' · ')}</p><Button className="start" onClick={() => n.setSteps(ideas.map((title) => ({ id: crypto.randomUUID(), title, done: false })))}>Usar estes passos</Button></>}</div>}
+      {n.steps.length > 0 ? <Trail steps={n.steps} max={narrow ? 5 : 8} place={n.id} both={n.shared} says={says} onToggle={n.toggleStep} />
+        : <div className="stack tight"><div className="trail-wait"><MyDoll /><p className="fine">A trilha são os passos grandes, do começo ao fim. Três ou quatro já bastam.</p></div>{ideas.length > 0 && <><p>{ideas.join(' · ')}</p><Button className="start" onClick={() => n.setSteps(ideas.map((title) => ({ id: crypto.randomUUID(), title, done: false })))}>Usar estes passos</Button></>}</div>}
       <details key={String(!n.steps.length && !ideas.length)} open={!n.steps.length && !ideas.length}><summary>{n.steps.length ? 'Mudar os passos' : 'Escrever os meus'}</summary><StepsEditor label="Passo" steps={n.steps} onToggle={n.toggleStep} onChange={n.setSteps} /></details>
       {now}
       {time.minutes > 0 && <small>{P.sayMinutes(time.minutes)} {n.shared ? 'seus neste projeto' : 'de foco neste projeto'}{time.last ? `, a última vez ${relativeDay(time.last, today)}` : ''}</small>}
