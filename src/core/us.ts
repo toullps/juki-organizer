@@ -4,6 +4,7 @@ import { addDays, clock, daysBetween, toDate, toDay, weekday, type Day } from '.
 import { worksOn } from './folgas';
 import { eventsOn } from './items';
 import { newMedia } from './library';
+import { goalWalk } from './walk';
 import { settingsOf, type Entry, type Head, topicArea, type CalEvent, type Db, type Media, type Rec, type Rule, type Wish } from './model';
 
 /** "us": o que duas contas mandam uma para a outra. Fica fora dos registros pessoais; aqui só chegam cópias do que alguém quis mandar. */
@@ -17,6 +18,7 @@ export interface Data {
   start?: string; end?: string; yes?: boolean; /** Quem propôs o horário atual: é a outra pessoa que aceita. */ by?: string; off?: boolean; spans?: [string, string][]; until?: string; minutes?: number;
   /** Projeto dos dois: o alto dele ou uma coisa de dentro. */ head?: Omit<Head, 'name'>; entry?: Partial<Omit<Entry, 'id' | 'title' | 'photo'>>;
   /** Plano que acontece toda semana, e as vezes que ficaram de fora. */ weekly?: boolean; skips?: string[]; /** Ocasião do desejo. */ occasion?: string;
+  /** No perfil: mostrar a foto no lugar do bonequinho. */ pic?: boolean; /** No caminho das metas: onde a pessoa está, sem dizer quais são. */ steps?: number;
   /** Refeição mandada para o feed: o nome dela e o que tinha, sem calorias nem quantidade. */ meal?: { name: string; what?: string };
 }
 export interface UsRow { id: string; kind: UsKind; mine: boolean; data: Data; openAt?: string | null; parent?: string | null; ep?: number | null; total?: number; at: string; updatedAt: string; deleted?: boolean }
@@ -168,16 +170,21 @@ export const LISTS = ['Filmes', 'Jogos', 'Músicas', 'Para fazer online'];
 /** Foto e recado curto de cada conta, no alto do us. */
 export const faceId = (user: string) => `face:${user}`;
 export const faces = (items: UsRow[]): { mine?: UsRow; theirs?: UsRow } => { const all = of(items, 'item').filter((i) => i.id.startsWith('face:')); return { mine: all.find((i) => i.mine), theirs: all.find((i) => !i.mine) }; };
+/** Onde cada conta está no caminho das metas, quando quis mostrar. */
+const walkId = (user: string) => `walk:${user}`;
+export const walkOf = (items: UsRow[]): UsRow | undefined => of(items, 'item').find((i) => i.id.startsWith('walk:') && !i.mine);
 /** Até onde os horários ocupados são mandados. */
 export const AHEAD = 42;
 /** Quando apareceu para quem lê: a cápsula conta do dia em que abre. */
 export const shownAt = (p: UsRow) => (p.openAt && p.openAt > p.at ? p.openAt : p.at);
 
 /** O que esta conta escolheu manter aberto, conferido a cada sincronização. Devolve o que gravar e o que tirar. */
-export function upkeep(db: Db, items: UsRow[], me: string, opts: { busy?: boolean }, today: Day, price: (w: Wish) => string | undefined): { put: { id: string; kind: UsKind; data: Data; parent?: string; ep?: number }[]; drop: UsRow[] } {
+export function upkeep(db: Db, items: UsRow[], me: string, opts: { busy?: boolean; walk?: boolean }, today: Day, price: (w: Wish) => string | undefined): { put: { id: string; kind: UsKind; data: Data; parent?: string; ep?: number }[]; drop: UsRow[] } {
   const put: { id: string; kind: UsKind; data: Data; parent?: string; ep?: number }[] = [], drop: UsRow[] = [];
   const busy = items.find((i) => i.id === `busy:${me}`);
   if (opts.busy) { const data = { spans: busySpans(db, today, AHEAD), until: addDays(today, AHEAD) }; if (!busy || !same(busy.data, data)) put.push({ id: `busy:${me}`, kind: 'busy', data }); } else if (busy) drop.push(busy);
+  const walk = items.find((i) => i.id === walkId(me));
+  if (opts.walk) { const w = goalWalk(db, today), data = { list: 'walk', steps: Math.round(w.at * 100) / 100, target: w.stops.length }; if (!walk || !same(walk.data, data)) put.push({ id: walkId(me), kind: 'item', data }); } else if (walk) drop.push(walk);
   // Partes que saíram do us: o que era desta conta para de aparecer do outro lado.
   drop.push(...items.filter((i) => i.mine && (i.kind === 'progress' || i.kind === 'focus')));
   for (const i of of(items, 'wish')) if (i.mine) {

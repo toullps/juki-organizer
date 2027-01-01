@@ -10,6 +10,7 @@ import { flipTheme, isDark } from '../core/themes';
 import * as W from '../core/widgets';
 import { useDb, useNow, useSettings, useSnap, useStore } from '../app/store';
 import { Button, Card, Icon, LineBow, Pick, useNarrow } from '../ui/kit';
+import { HelloDoll } from '../ui/doll';
 import { usePhoto } from '../ui/photos';
 import { Board } from './Quadro';
 import { Waiting } from './Lembretes';
@@ -53,6 +54,7 @@ export function Hoje() {
       <header className="day-title">
         <span className="emblem" aria-hidden="true"><LineBow className="" /></span>
         <div className="grow"><p>{cap(longDay(today))}</p><h1>{hello(time)}{s.name ? `, ${s.name}` : ''}</h1></div>
+        <HelloDoll says={[`Oi${s.name ? `, ${s.name}` : ''}!`, 'Uma coisa de cada vez', time < '18:00' ? 'Já bebeu água?' : 'Já pode descansar um pouco']} />
         <div className="hero-tools">
           <button type="button" className="icon-btn" aria-label="Como estou agora" title="Como estou agora" aria-expanded={asking} onClick={() => ask(!asking)}><Icon name="energia" /></button>
           <Link to="/busca" className="icon-btn" aria-label="Buscar"><Icon name="busca" /></Link>

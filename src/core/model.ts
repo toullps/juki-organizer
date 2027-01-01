@@ -421,7 +421,7 @@ export interface Settings extends Base {
   /** K-pop: artistas que a pessoa não quer ver. Quem chegou por convite escreve os próprios grupos e utts, e só vê datas deles. */
   kpop?: { off?: string[]; groups?: string; utts?: string };
   /** O espaço das duas contas: o que abro para a outra pessoa e o que já vi. Tudo começa desligado. */
-  us?: { on?: boolean; busy?: boolean; quietAt?: string; seen?: string; plans?: string; unpinned?: string[]; /** Primeiros passos já feitos ou dispensados. */ first?: string[] };
+  us?: { on?: boolean; busy?: boolean; /** Mostrar à outra conta onde está no caminho das metas. */ walk?: boolean; quietAt?: string; seen?: string; plans?: string; unpinned?: string[]; /** Primeiros passos já feitos ou dispensados. */ first?: string[] };
   /** Outros assuntos com página de datas, no mesmo formato da de K-pop. */
   topics?: string[];
   shelves: string[];

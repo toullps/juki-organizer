@@ -9,7 +9,8 @@ import { sharedHeads } from '../core/projects';
 import { US_PAGES } from '../app/modules';
 import { useNow, useSettings, useStore } from '../app/store';
 import { useUs, useUsPhoto } from '../app/us';
-import { Button, Card, Check, DateInput, Empty, Field, Icon, Sheet, Toggle } from '../ui/kit';
+import { Button, Card, Check, DateInput, Empty, Field, Icon, Pick, Sheet, Toggle } from '../ui/kit';
+import { faceOf, useWho } from '../ui/doll';
 import { ImageButton, PhotoPicker, usePhoto } from '../ui/photos';
 import { CardView, Extras, Keep, MusicPicker, songCard } from './Mandar';
 import { Listening, Musicas } from './Ouvindo';
@@ -35,12 +36,11 @@ export function UsPage() {
   return <><Profile onLimits={() => setSheet(true)} />{sub}{offline}<Feed />{sheet && <Limits onClose={() => setSheet(false)} />}</>;
 }
 
-/** A foto de alguém, ou a primeira letra do nome. */
+/** O bonequinho de alguém, ou a foto, se a pessoa preferiu. */
 export function Face({ mine, className = '' }: { mine: boolean; className?: string }) {
-  const { items, name } = useUs();
-  const s = useSettings();
-  const row = faces(items)[mine ? 'mine' : 'theirs'], src = useUsPhoto(row?.data.photo), n = mine ? s.name || 'Você' : name;
-  return <i className={`face ${mine ? 't0' : 't5'} ${className}`} aria-hidden="true">{src ? <img src={src} alt="" /> : n === 'a outra conta' ? '·' : n.slice(0, 1).toUpperCase()}</i>;
+  const { items } = useUs();
+  const row = faces(items)[mine ? 'mine' : 'theirs'], photo = useUsPhoto(row?.data.pic ? row.data.photo : undefined), who = useWho(mine);
+  return <i className={`face ${mine ? 't0' : 't5'} ${className}`} aria-hidden="true"><img src={photo ?? faceOf(who)} alt="" /></i>;
 }
 /** O alto do feed: capa, os dois e como cada um está. A capa é só de quem vê. */
 function Profile({ onLimits }: { onLimits: () => void }) {
@@ -53,7 +53,7 @@ function Profile({ onLimits }: { onLimits: () => void }) {
   const says = [mine?.data.text && `${me}: ${mine.data.text}`, theirs?.data.text && `${name}: ${theirs.data.text}`].filter(Boolean).join(' · ');
   return <header className="us-top-card">
     <div className="us-cover" data-sky={s.palette === 'gotico' ? 'noite' : 'ceu'} {...cover} />
-    <div className="us-pair"><button type="button" aria-label="Sua foto e como você está" title="Sua foto e como você está" onClick={() => setEdit(true)}><Face mine />{!mine?.data.photo && <span className="us-add"><Icon name="foto" /></span>}</button><Face mine={false} /></div>
+    <div className="us-pair"><button type="button" aria-label="Sua foto e como você está" title="Sua foto e como você está" onClick={() => setEdit(true)}><Face mine /></button><Face mine={false} /></div>
     <div className="us-names"><h1>{me} e {name}</h1><button type="button" className="linkish" onClick={() => setEdit(true)}>{says || 'Escrever como você está'}</button></div>
     <div className="us-do"><button type="button" className="icon-btn" aria-label={`O que ${name} vê`} title={`O que ${name} vê`} onClick={onLimits}><Icon name="olho" /></button><Button onClick={() => setPlan(true)}><Icon name="agenda" />Combinar</Button></div>
     {edit && <FaceSheet onClose={() => setEdit(false)} />}
@@ -63,14 +63,14 @@ function Profile({ onLimits }: { onLimits: () => void }) {
 function FaceSheet({ onClose }: { onClose: () => void }) {
   const { us, items, name } = useUs();
   const me = useMe();
-  const row = faces(items).mine, old = useUsPhoto(row?.data.photo);
+  const row = faces(items).mine, doll = faceOf(useWho()), old = useUsPhoto(row?.data.photo);
   const [text, setText] = useState(row?.data.text ?? '');
   const [photo, setPhoto] = useState<string>();
-  const [off, setOff] = useState(false);
-  const pic = photo ?? (off ? undefined : old);
-  const save = (e: FormEvent) => { e.preventDefault(); us.put('item', { list: 'face', text: text.trim() || undefined, photo: photo ? us.addPhoto(photo) : off ? undefined : row?.data.photo }, {}, faceId(me)); onClose(); };
+  const [own, setOwn] = useState(!!row?.data.pic);
+  const pic = photo ?? old;
+  const save = (e: FormEvent) => { e.preventDefault(); us.put('item', { list: 'face', text: text.trim() || undefined, photo: photo ? us.addPhoto(photo) : row?.data.photo, pic: (own && !!pic) || undefined }, {}, faceId(me)); onClose(); };
   return <Sheet title="Seu perfil no us" onClose={onClose}><form className="stack" onSubmit={save}>
-    <div className="us-pick"><i className="face t0" aria-hidden="true">{pic ? <img src={pic} alt="" /> : <Icon name="foto" />}</i><ImageButton label={pic ? 'Trocar a foto' : 'Escolher uma foto'} max={360} onPick={setPhoto} />{pic && <Button kind="text" onClick={() => { setPhoto(undefined); setOff(true); }}>tirar</Button>}</div>
+    <div className="us-pick"><i className="face t0" aria-hidden="true"><img src={own && pic ? pic : doll} alt="" /></i>{pic && <Pick label="O que aparece no perfil" value={own ? 'photo' : 'doll'} options={[['doll', 'Bonequinho'], ['photo', 'Minha foto']]} onPick={(v) => setOwn(v === 'photo')} />}<ImageButton label={pic ? 'Trocar a foto' : 'Escolher uma foto'} max={360} onPick={(x) => { setPhoto(x); setOwn(true); }} /></div>
     <Field label="Como você está" hint={`${name} vê no alto do feed`}>{(x) => <input id={x} maxLength={60} placeholder="de folga, estudando, com sono" value={text} onChange={(e) => setText(e.target.value)} />}</Field>
     <PhotoPicker slot="us" label="Capa, só na sua tela" />
     <div className="actions"><Button kind="main" type="submit">Guardar</Button></div>
@@ -248,7 +248,7 @@ function Limits({ onClose }: { onClose: () => void }) {
   const [look, setLook] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const open = seenByOther(items, new Date().toISOString()), seen = open.filter((i) => i.kind === 'post').reverse();
-  const also = ([['wish', 'desejos'], ['busy', 'horários ocupados'], ['plan', 'planos'], ['item', 'itens de lista']] as const).filter(([k]) => open.some((i) => i.kind === k && (k !== 'item' || LISTS.includes(i.data.list ?? '')))).map(([, n]): string => n).concat(profiles(items, LISTENBRAINZ).mine || profiles(items, LASTFM).mine ? ['o que você ouve'] : [], faces(items).mine ? ['sua foto e como você está'] : [], sharedHeads(items).length ? ['projetos dos dois'] : []);
+  const also = ([['wish', 'desejos'], ['busy', 'horários ocupados'], ['plan', 'planos'], ['item', 'itens de lista']] as const).filter(([k]) => open.some((i) => i.kind === k && (k !== 'item' || LISTS.includes(i.data.list ?? '')))).map(([, n]): string => n).concat(profiles(items, LISTENBRAINZ).mine || profiles(items, LASTFM).mine ? ['o que você ouve'] : [], faces(items).mine ? ['sua foto e como você está'] : [], mine?.walk ? ['onde você está no caminho das metas'] : [], sharedHeads(items).length ? ['projetos dos dois'] : []);
   const file = async () => {
     const photos: Record<string, string> = {};
     for (const i of items) if (i.data.photo) { const d = await us.photo(i.data.photo); if (d) photos[i.data.photo] = d; }
@@ -259,6 +259,7 @@ function Limits({ onClose }: { onClose: () => void }) {
     <p>Só o que você manda pelo us. Dinheiro, hábitos, anotações, tarefas e nível não têm como abrir.</p>
     <Toggle label="Modo quietinho" hint={`Segura avisos e novidades. ${name} não fica sabendo`} on={!!quiet} onChange={(v) => void us.setQuiet(v)} />
     <Toggle label="Horários ocupados" hint="Agenda e trabalho fixo: só início e fim, nunca o motivo" on={!!mine?.busy} onChange={(busy) => { patch({ busy }); void us.sync(); }} />
+    <Toggle label="Caminho das metas" hint="Só onde seu bonequinho está, nunca quais são as metas" on={!!mine?.walk} onChange={(walk) => { patch({ walk }); void us.sync(); }} />
     <Button onClick={() => setLook(!look)}>{look ? 'Fechar a prévia' : `Ver como ${name} vê`}</Button>
     {look && also.length > 0 && <p className="fine">Também: {also.join(', ')}.</p>}
     {look && (seen.length ? <ul className="us-wall">{seen.map((p) => <Post key={p.id} p={{ ...p }} still />)}</ul> : <p className="fine">Nenhum recado seu está aberto agora.</p>)}
