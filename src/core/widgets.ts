@@ -12,6 +12,7 @@ export const GROUPS: [string, WidgetInfo[]][] = [
     { type: 'start', name: 'Por onde começar', hint: 'Uma sugestão por vez', w: 2, h: 1 },
     { type: 'today', name: 'Tarefas de hoje', hint: 'As três do dia e um campo para anotar', w: 2, h: 2 },
     { type: 'care', name: 'Cuidados', hint: 'Seus hábitos de hoje', w: 4, h: 1, needs: 'habitos' },
+    { type: 'house', name: 'Casa', hint: 'O que a casa pede hoje', w: 2, h: 1, needs: 'casa' },
     { type: 'water', name: 'Água', hint: 'Quanto você bebeu hoje', w: 2, h: 1, needs: 'habitos' },
     { type: 'calendar', name: 'Calendário', hint: 'O mês, com pontinhos nos dias marcados', w: 2, h: 3 },
     { type: 'next', name: 'Vem aí', hint: 'Próximos compromissos, contas e prazos', w: 2, h: 1 },
@@ -42,7 +43,7 @@ export const DEFAULT_HOME: Widget[] = [card('start', 2, 1), card('calendar', 2, 
 /** No celular são duas colunas: a lista inteira em cima e os menores lado a lado. */
 export const PHONE_HOME: Widget[] = [card('today', 2, 1), card('start', 1, 1), card('next', 1, 1), card('care', 2, 1), card('water', 2, 1), card('money', 1, 1), card('media', 1, 1), card('kpop', 2, 1)];
 /** Cartões que só funcionam na largura toda do celular. */
-const WIDE: WidgetType[] = ['today', 'care', 'water', 'calendar', 'kpop', 'wish'];
+const WIDE: WidgetType[] = ['today', 'care', 'water', 'calendar', 'kpop', 'wish', 'house'];
 export const SIZES: [string, string, number, number][] = [['p', 'Pequeno', 1, 1], ['a', 'Alto', 1, 2], ['m', 'Médio', 2, 1], ['g', 'Grande', 2, 2], ['l', 'Largo', 4, 1]];
 export const PHONE_SIZES: typeof SIZES = [['p', 'Pequeno', 1, 1], ['a', 'Alto', 1, 2], ['l', 'Largo', 2, 1], ['g', 'Grande', 2, 2]];
 export const clamp = (n: number) => Math.min(4, Math.max(1, Math.round(n) || 1));

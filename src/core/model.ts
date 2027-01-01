@@ -369,6 +369,8 @@ export interface Reminders {
   on: boolean;
   summary: boolean; summaryAt: string;
   tasks: boolean; events: boolean; habits: boolean; dues: boolean; releases: boolean;
+  /** Anotações com dia de voltar. */ notes: boolean;
+  /** De quantas em quantas horas lembrar da água. 0 desliga. */ water: number;
   /** Minutos antes de um compromisso. */
   before: Exclude<Remind, 'off'>;
   /** Hora dos avisos de contas, prazos e estreias. */
@@ -456,7 +458,7 @@ export interface Settings extends Base {
   /** A pessoa tirou o cartão de água da tela Hoje. */
   noWater?: boolean;
 }
-export type WidgetType = 'start' | 'today' | 'care' | 'calendar' | 'next' | 'projects' | 'memo' | 'timer' | 'photo' | 'quote' | 'clock' | 'count' | 'sticker' | 'media' | 'goals' | 'wish' | 'money' | 'links' | 'kpop' | 'water';
+export type WidgetType = 'start' | 'today' | 'care' | 'calendar' | 'next' | 'projects' | 'memo' | 'timer' | 'photo' | 'quote' | 'clock' | 'count' | 'sticker' | 'media' | 'goals' | 'wish' | 'money' | 'links' | 'kpop' | 'water' | 'house';
 export interface Widget {
   id: string; type: WidgetType;
   /** Tamanho em colunas (1 a 4) e linhas (1 a 4). */
@@ -509,7 +511,7 @@ export const DEFAULT_SETTINGS: Settings = {
   rewards: { habit: 5, task: 10, stage: 15, focus: 15, project: 100, goal: 200, review: 15, hobby: 0 },
   spend: ['Mercado', 'Casa', 'Transporte', 'Comida fora', 'Saúde', 'Lazer', 'Compras', 'Assinaturas'],
   budgets: {}, extra: [], shelves: [],
-  remind: { on: false, summary: true, summaryAt: '06:00', tasks: true, events: true, habits: true, dues: true, releases: true, before: 30, noticeAt: '09:00', insist: true, every: 15, times: 6, quiet: true, from: '22:00', to: '06:00', atWork: true, discreet: false, silent: true },
+  remind: { on: false, summary: true, summaryAt: '06:00', tasks: true, events: true, habits: true, dues: true, releases: true, notes: true, water: 0, before: 30, noticeAt: '09:00', insist: true, every: 15, times: 6, quiet: true, from: '22:00', to: '06:00', atWork: true, discreet: false, silent: true },
   palette: 'rosa', backdrop: 'fitas', charm: 'tulipa',
 };
 export const settingsOf = (db: Db): Settings => { const s = get(db, 'settings', SETTINGS_ID); return { ...DEFAULT_SETTINGS, ...s, rewards: { ...DEFAULT_SETTINGS.rewards, ...s?.rewards }, remind: { ...DEFAULT_SETTINGS.remind, ...s?.remind } }; };

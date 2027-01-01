@@ -56,6 +56,12 @@ export async function turnOff(): Promise<number> {
   const { count } = await cloud!.from('push_devices').select('endpoint', { count: 'exact', head: true });
   return count ?? 0;
 }
+/** Os aparelhos desta conta que recebem avisos. */
+export async function devices(): Promise<string[]> {
+  const { data, error } = await cloud!.from('push_devices').select('label').order('created_at');
+  if (error) throw error;
+  return (data as { label: string }[]).map((d) => d.label || 'Aparelho');
+}
 /** O navegador pode trocar o endereço do aparelho; ao abrir o app ele é gravado de novo. */
 export async function refresh() { if (flag.get() && 'Notification' in window && Notification.permission === 'granted') await register(); }
 export async function test(): Promise<boolean> {

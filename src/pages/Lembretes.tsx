@@ -22,6 +22,8 @@ export function Lembretes() {
   const work = useSettings().work;
   const [state, setState] = useState<push.DeviceState>();
   const [busy, setBusy] = useState(false);
+  const [where, setWhere] = useState<string[]>([]);
+  useEffect(() => { let on = true; if (store.online && state) push.devices().then((l) => on && setWhere(l), () => undefined); return () => { on = false; }; }, [store, state]);
   useEffect(() => { let on = true; push.deviceState(store.online).then((s) => on && setState(s), () => on && setState('unsupported')); return () => { on = false; }; }, [store]);
   const save = (f: Partial<Reminders>) => store.run((d, c) => A.saveSettings(d, c, { remind: { ...settingsOf(d).remind, ...f } }));
   const time = (key: 'summaryAt' | 'noticeAt' | 'from' | 'to', label: string) => <Field label={label}>{(id) => <input id={id} type="time" value={r[key]} onChange={(e) => e.target.value && save({ [key]: e.target.value })} />}</Field>;
@@ -46,6 +48,7 @@ export function Lembretes() {
       <Card title="Neste aparelho"><div className="stack">
         {!state ? <p className="fine">Verificando.</p> : state === 'on' ? <><p>Os avisos chegam aqui, mesmo com o app fechado.</p><div className="actions"><Button disabled={busy} onClick={tryIt}>Testar aviso</Button><Button kind="text" disabled={busy} onClick={turn}>Desligar neste aparelho</Button></div></>
           : state === 'off' ? <><p>Ligue em cada aparelho onde quiser receber.</p><div className="actions"><Button kind="main" disabled={busy} onClick={turn}>{busy ? 'Ligando' : 'Ligar avisos'}</Button></div></> : <p>{HELP[state]}</p>}
+        {where.length > 0 && <p className="fine">Recebendo agora: {where.join(', ')}.</p>}
       </div></Card>
       <div className="columns">
         <Card title="Resumo do dia"><div className="stack">
@@ -65,13 +68,15 @@ export function Lembretes() {
           <Toggle label="Esconder o conteúdo" hint="Mostra só que há um aviso" on={r.discreet} onChange={(discreet) => save({ discreet })} />
         </div></Card>
         <Card title="O que avisar"><div className="stack">
-          <Toggle label="Compromissos" on={r.events} onChange={(events) => save({ events })} />
+          <Toggle label="Compromissos e datas de K-pop" hint="O que não tem hora avisa na véspera" on={r.events} onChange={(events) => save({ events })} />
           {r.events && <Field label="Quanto antes">{(id) => <select id={id} value={r.before} onChange={(e) => save({ before: Number(e.target.value) as Reminders['before'] })}>{BEFORE.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select>}</Field>}
           <Toggle label="Tarefas com horário" on={r.tasks} onChange={(tasks) => save({ tasks })} />
           <Toggle label="Hábitos com horário" on={r.habits} onChange={(habits) => save({ habits })} />
-          <Toggle label="Contas e prazos" on={r.dues} onChange={(dues) => save({ dues })} />
+          <Toggle label="Contas e prazos" hint="De tarefas, projetos e metas" on={r.dues} onChange={(dues) => save({ dues })} />
           <Toggle label="Estreias que acompanho" on={r.releases} onChange={(releases) => save({ releases })} />
-          {(r.dues || r.releases) && time('noticeAt', 'Hora de contas, prazos e estreias')}
+          <Toggle label="Anotações com dia marcado" on={r.notes} onChange={(notes) => save({ notes })} />
+          {(r.events || r.dues || r.releases || r.notes) && time('noticeAt', 'Hora do que não tem horário')}
+          <Field label="Água, das 9h às 21h">{() => <Pick label="Água, das 9h às 21h" value={r.water} options={[[0, 'não avisar'], [2, 'a cada 2 h'], [3, 'a cada 3 h'], [4, 'a cada 4 h']]} onPick={(water) => water !== undefined && save({ water })} />}</Field>
         </div></Card>
       </div>
       {store.guest && <><details className="card"><summary>Pôr o app na tela do celular</summary><ul className="plain"><li>Android: abra no Chrome, toque nos três pontinhos e em Instalar app ou Adicionar à tela inicial. Se os avisos atrasarem, deixe a bateria do app em Sem restrições nas configurações do aparelho.</li><li>iPhone e iPad: abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início.</li></ul></details>
@@ -109,20 +114,20 @@ export function Aviso() {
     if (action === 'feito') done(); else if (action === 'adiar') later(60, 'daqui a 1 hora');
   });
   if (!n) return <Card><p>{sync === 'syncing' ? 'Procurando.' : 'Isso já não está mais aqui.'} <Link to="/">Voltar para hoje</Link></p></Card>;
-  const open = () => { store.run((d, c) => R.seen(d, c, ref)); if (n.kind === 'event') { leave(); ui.event(n.id); } else if (n.kind === 'media') { leave(); ui.media(n.id); } else if (n.kind === 'bill') go('/dinheiro', { replace: true }); else if (ref.startsWith('project|')) go(`/projetos/${n.id}`, { replace: true }); else { leave(); ui.task(n.id); } };
-  const doable = n.kind === 'task' || n.kind === 'habit';
+  const open = () => { store.run((d, c) => R.seen(d, c, ref)); if (n.kind === 'event') { leave(); ui.event(n.id); } else if (n.kind === 'media') { leave(); ui.media(n.id); } else if (n.kind === 'note') go(`/notas/${n.id}`, { replace: true }); else if (n.kind === 'water') go('/habitos', { replace: true }); else if (ref.startsWith('goal|')) go(`/metas/${n.id}`, { replace: true }); else if (n.kind === 'bill') go('/dinheiro', { replace: true }); else if (ref.startsWith('project|')) go(`/projetos/${n.id}`, { replace: true }); else { leave(); ui.task(n.id); } };
+  const doable = n.kind === 'task' || n.kind === 'habit' || n.kind === 'water';
   return (
     <Card className="answer">
       <Icon name="aviso" scale={3} />
       <h1>{n.title}</h1>
       <p>{n.open ? n.body : 'Já está feito.'}</p>
       {n.open ? <>
-        <div className="actions">{doable ? <Button kind="main" onClick={done}>Feito</Button> : <Button kind="main" onClick={() => run((d, c) => R.seen(d, c, ref), 'Combinado')}>Já vi</Button>}
+        <div className="actions">{doable ? <Button kind="main" onClick={done}>{n.kind === 'water' ? 'Bebi um copo' : 'Feito'}</Button> : <Button kind="main" onClick={() => run((d, c) => R.seen(d, c, ref), 'Combinado')}>Já vi</Button>}
           {n.kind !== 'habit' && <Button onClick={open}>Abrir</Button>}</div>
         <p className="fine">Me avise de novo</p>
         <div className="actions"><Button onClick={() => later(10, 'daqui a 10 minutos')}>10 min</Button><Button onClick={() => later(60, 'daqui a 1 hora')}>1 h</Button><Button onClick={() => later(180, 'daqui a 3 horas')}>3 h</Button>
           {n.kind === 'task' && <Button onClick={() => run((d, c) => R.toTomorrow(d, c, ref), 'Foi para amanhã')}>Amanhã</Button>}</div>
-        {doable && <Button kind="text" onClick={() => run((d, c) => R.seen(d, c, ref), 'Sem mais avisos disso hoje')}>{ref.split('|')[2] === today ? 'Hoje não' : 'Parar de avisar'}</Button>}
+        {doable && n.kind !== 'water' && <Button kind="text" onClick={() => run((d, c) => R.seen(d, c, ref), 'Sem mais avisos disso hoje')}>{ref.split('|')[2] === today ? 'Hoje não' : 'Parar de avisar'}</Button>}
       </> : <Button kind="main" onClick={leave}>Ir para hoje</Button>}
     </Card>
   );

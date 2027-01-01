@@ -2,11 +2,12 @@ import { categoryOf, toneOf } from './category';
 import { completeTask, logFocus, makeCtx, newNote, newWish, setHabit, setHabitAmount, type Change, type Ctx } from './actions';
 import { acceptBank, newBank, pendingBank } from './bank';
 import { addDays, longDay, minutesOf, niceTime, range, relativeDay, toDate, WEEKDAYS, weekday, type Day } from './dates';
-import { eventsOn, habitCounts, habits, habitsOn, isLive, itemByKey, itemsOn, logOf, nextEvent } from './items';
+import { houseOf, turnIn } from './house';
+import { eventsOn, frequent, habitCounts, habits, habitsOn, isLive, itemByKey, itemsOn, logOf, nextEvent, usual } from './items';
 import { active, newMedia, where } from './library';
 import { faceOf, facesOf, families, firstDay, habitFacts, habitTone, meterText, onDay } from './meter';
 import { findLink, guessType, restUntil } from './link';
-import { eventOf, kpopItems, labelOf, nameOf, upcoming, whoIn, KNOWN, type Item } from './kpop';
+import { eventOf, kpopItems, labelOf, nameOf, tours, upcoming, whoIn, KNOWN, type Item } from './kpop';
 import { all, get, isApart, settingsOf, type CalEvent, type Db, type Energy, type Habit, type HabitLog, type Rec, type Task } from './model';
 import { brl, jarBalance, jarOfWish, newMoney, overview, parseMoney } from './money';
 import { daySummary } from './reminders';
@@ -173,7 +174,7 @@ export function metersOf(db: Db, c: Ctx, goth: boolean, marks?: Marks) {
   });
 }
 export interface UsRaw { name?: string; post?: { id: string; text?: string; photo?: string; card?: string; at: string }; plans?: UsRow[] }
-const kpopLine = (i: Item, today: Day) => ({ who: i.act ?? (i.who[0] ? nameOf(i.who[0]) : ''), name: i.own ? i.title : eventOf(i), when: relativeDay(i.day < today ? today : i.day, today), time: i.time ? niceTime(i.time) : undefined, day: i.day });
+const kpopLine = (i: Item, today: Day) => ({ who: i.act ?? (i.who[0] ? nameOf(i.who[0]) : ''), name: i.own ? i.title : [eventOf(i), i.city].filter(Boolean).join(', '), when: relativeDay(i.day < today ? today : i.day, today), time: i.time ? niceTime(i.time) : undefined, day: i.day });
 /** Tudo que os cartões da tela do celular mostram, em uma resposta só. Nada de atrasadas, porcentagem ou contagem. */
 export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | null, marks?: Marks) {
   const s = settingsOf(db), busy = busyNow(db, c), now = nowList(db, c), items = itemsOn(db, c.today), next = nextEvent(db, c.today, c.time, 30);
@@ -192,8 +193,11 @@ export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | nu
     water: { ready: !!get(db, 'habit', WATER), ml: waterOn(db, c.today), goal: waterGoal(db), now: liters(waterOn(db, c.today)), of: liters(waterGoal(db)) },
     tasks: items.filter((i) => !i.done).slice(0, 8).map((i) => ({ key: i.key, title: i.task.title, time: i.time ? niceTime(i.time) : undefined, tone: tone(i.task) })), any: items.length > 0,
     next: next && { title: next.event.title, tone: tone(next.event), when: [relativeDay(next.day, c.today), next.event.time && niceTime(next.event.time)].filter(Boolean).join(', '), short: next.event.time && next.day === c.today ? niceTime(next.event.time) : relativeDay(next.day, c.today) },
-    week: range(c.today, addDays(c.today, 6)).map((day) => ({ day, name: WEEKDAYS[weekday(day)].slice(0, 3), n: Number(day.slice(8)), items: [...eventsOn(db, day).filter((e) => !e.block).map((e) => ({ id: e.id, title: e.title, event: true, time: e.time && niceTime(e.time), tone: tone(e) })), ...itemsOn(db, day).filter((i) => !i.done).map((i) => ({ id: i.key, title: i.task.title, event: false, time: i.time && niceTime(i.time), tone: tone(i.task) }))].slice(0, 6) })),
-    kpop: upcoming(kpopOf(db, tz), c.today).slice(0, 7).map((i) => kpopLine(i, c.today)),
+    // O que se repete quase todo dia aparece só em hoje, como na agenda. Assim o que é diferente na semana não fica escondido.
+    week: range(c.today, addDays(c.today, 6)).map((day) => ({ day, name: WEEKDAYS[weekday(day)].slice(0, 3), n: Number(day.slice(8)), items: [...eventsOn(db, day).filter((e) => !e.block && (day === c.today || !frequent(e))).map((e) => ({ id: e.id, title: e.title, event: true, time: e.time && niceTime(e.time), tone: tone(e) })), ...itemsOn(db, day).filter((i) => !i.done && (day === c.today || !frequent(i.task) || !usual(i))).map((i) => ({ id: i.key, title: i.task.title, event: false, time: i.time && niceTime(i.time), tone: tone(i.task) }))].slice(0, 6) })),
+    // Uma turnê com várias cidades ocupa uma linha só, com a mais perto.
+    kpop: tours(upcoming(kpopOf(db, tz), c.today)).slice(0, 7).map((t) => kpopLine(t.item, c.today)),
+    house: homeOn(db, c),
     money: known ? { label: o.after >= 0 ? 'Deve sobrar' : 'Vai faltar', value: minus(o.after) } : { label: 'Dinheiro', value: 'Falta o saldo' },
     bank: { count: bank.length, first: bank[0] && { id: bank[0].id, title: bank[0].title || 'Aviso do banco', value: brl(bank[0].cents ?? 0), in: bank[0].flow === 'in' } },
     wish: wish && { id: wish.id, title: wish.title, price: wish.cents ? brl(wish.cents) : wish.abroad, saved: jar ? brl(jarBalance(db, jar.id)) : undefined },
@@ -201,6 +205,12 @@ export function board(db: Db, c: Ctx, tz: string, goth: boolean, us?: UsRaw | nu
     memo, phrase: phraseOf(home.find((w) => w.type === 'quote')?.text, c.today), photo: home.filter((w) => w.type === 'photo').map((w) => `photo:w-${w.id}`)[0],
     us: us ? { name: us.name || 'us', post: us.post && { id: us.post.id, text: us.post.text || us.post.card || '', photo: us.post.photo, when: (() => { const h = here(us.post!.at); return h.day === c.today ? niceTime(h.time) : relativeDay(h.day, c.today); })() }, plan: plan && { title: plan.title ?? 'Plano', when: (() => { const h = here(plan.start); return `${relativeDay(h.day, c.today)}, ${niceTime(h.time)}`; })() } } : null,
   };
+}
+/** As tarefas da casa: uma por cômodo que pede algo hoje e, se sobrar lugar, o que vem depois. */
+export function homeOn(db: Db, c: Ctx) {
+  const rooms = houseOf(db, c.today), line = (r: (typeof rooms)[number], now: boolean) => { const i = turnIn(db, r); return i && { key: i.key, title: i.task.title, room: r.name, now, time: now && i.time ? niceTime(i.time) : undefined }; };
+  const busy = rooms.filter((r) => r.today).map((r) => line(r, true)), later = rooms.filter((r) => !r.today).map((r) => line(r, false));
+  return { left: rooms.reduce((n, r) => n + r.today, 0), shining: rooms.filter((r) => r.shining).length, items: [...busy, ...later].filter((x) => !!x).slice(0, 6) };
 }
 export type Board = ReturnType<typeof board>;
 
